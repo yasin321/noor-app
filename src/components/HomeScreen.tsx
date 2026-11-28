@@ -4,7 +4,8 @@ import { adhans, playAdhanPreview, stopAdhanPreview, getAdhanDurationMode, getAd
 const QiblaCompass = lazy(() => import('@/components/QiblaCompass').then((m) => ({ default: m.QiblaCompass })));
 const VipAnalyticsModal = lazy(() => import('@/components/VipAnalyticsModal').then((m) => ({ default: m.VipAnalyticsModal })));
 import { CompactHeaderWeatherPill } from '@/components/WeatherCuteCard';
-import { NastaliqMahdiCrown, CelestialPrayerArcGauge, ThemePatternWatermark, DynamicShrineHorizonArt, VerticalJalaliDayCounterCard } from '@/components/FigmaLuxuryElements';
+import { NastaliqMahdiCrown, ThemePatternWatermark, DynamicShrineHorizonArt, VerticalJalaliDayCounterCard } from '@/components/FigmaLuxuryElements';
+import { NoorLivingSkyCard } from '@/components/NoorLivingSkyCard';
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, Bell, BellOff, Compass, Sparkles, LocateFixed, Navigation, BookOpen, Sliders, Calendar } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
@@ -823,23 +824,20 @@ export function HomeScreen({ onNavigate }: { onNavigate: (tab: any) => void }) {
       {/* ۲. بدنه اصلی صفحه خانه */}
       <div className="max-w-lg mx-auto px-4 -mt-4 relative z-10 space-y-3.5">
         <div className="flex items-stretch gap-2.5">
-          <div
-            className="flex-1 rounded-[28px] p-3.5 relative overflow-hidden border shadow-2xl flex flex-col justify-center"
-            style={{
-              background: theme.card,
-              borderColor: theme.border,
-              boxShadow: '0 12px 32px rgba(0, 0, 0, 0.38), 0 0 20px ' + theme.primaryGlow,
-            }}
-          >
-            <ThemePatternWatermark themeId={theme.id} className="opacity-70" />
-            <CelestialPrayerArcGauge
-              progressPercent={nextPrayer.progress}
-              remainingText={nextPrayer.remaining}
-              nextPrayerName={nextPrayer.nameLabel}
-              nextPrayerTime={nextPrayer.time}
-              accentColor={theme.accent}
-              primaryColor={theme.primary}
-            />
+          <div className="flex-1 min-w-0 flex">
+            {times ? (
+              <NoorLivingSkyCard
+                times={times}
+                nextPrayer={nextPrayer}
+                timezone={activeTimezone}
+                now={now}
+              />
+            ) : (
+              <div
+                className="flex-1 rounded-[28px] p-3.5 relative overflow-hidden border shadow-2xl flex flex-col justify-center"
+                style={{ background: theme.card, borderColor: theme.border }}
+              />
+            )}
           </div>
 
           <VerticalJalaliDayCounterCard

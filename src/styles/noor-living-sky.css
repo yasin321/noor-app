@@ -1,0 +1,508 @@
+/* ==========================================================================
+   NOOR LIVING SKY — Architectural Animated Prayer Card (60fps GPU / Mobile)
+   ========================================================================== */
+
+.noor-living-sky {
+  --sky-top: #041322;
+  --sky-mid: #082936;
+  --sky-bottom: #08332c;
+  --sky-accent: #52e3b6;
+  --sky-gold: #f7c95c;
+  --sky-glow: rgba(82, 227, 182, 0.24);
+  --sky-window-opacity: 0.92;
+  --sky-cloud-opacity: 0.22;
+  --sky-ray-opacity: 0.14;
+
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0%;
+  width: 100%;
+  min-width: 0;
+  min-height: 224px;
+  border-radius: 28px;
+  overflow: hidden;
+  color: #f8fafc;
+  background: var(--sky-bottom);
+  border: 1px solid rgba(72, 214, 172, 0.34);
+  box-shadow:
+    0 14px 34px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 1.8s ease, box-shadow 1.8s ease;
+}
+
+/* 6 distinct prayer-time atmospheric palettes */
+.noor-living-sky.scene-night {
+  --sky-top: #041221;
+  --sky-mid: #072635;
+  --sky-bottom: #062b26;
+  --sky-accent: #50e3b8;
+  --sky-glow: rgba(74, 214, 188, 0.22);
+  --sky-window-opacity: 0.96;
+  --sky-cloud-opacity: 0.16;
+  --sky-ray-opacity: 0.1;
+  border-color: rgba(72, 214, 176, 0.36);
+}
+
+.noor-living-sky.scene-dawn {
+  --sky-top: #0f2544;
+  --sky-mid: #2c4e64;
+  --sky-bottom: #6e4e4a;
+  --sky-accent: #ffd285;
+  --sky-glow: rgba(255, 189, 108, 0.32);
+  --sky-window-opacity: 0.72;
+  --sky-cloud-opacity: 0.38;
+  --sky-ray-opacity: 0.24;
+  border-color: rgba(255, 200, 124, 0.45);
+}
+
+.noor-living-sky.scene-morning {
+  --sky-top: #0c3d52;
+  --sky-mid: #1c6b66;
+  --sky-bottom: #587f69;
+  --sky-accent: #ffe08a;
+  --sky-glow: rgba(255, 214, 118, 0.3);
+  --sky-window-opacity: 0.24;
+  --sky-cloud-opacity: 0.44;
+  --sky-ray-opacity: 0.26;
+  border-color: rgba(105, 224, 184, 0.44);
+}
+
+.noor-living-sky.scene-noon {
+  --sky-top: #0f5662;
+  --sky-mid: #1d7c71;
+  --sky-bottom: #266053;
+  --sky-accent: #ffe699;
+  --sky-glow: rgba(255, 228, 140, 0.34);
+  --sky-window-opacity: 0.16;
+  --sky-cloud-opacity: 0.48;
+  --sky-ray-opacity: 0.32;
+  border-color: rgba(246, 214, 128, 0.45);
+}
+
+.noor-living-sky.scene-afternoon {
+  --sky-top: #1c3d4d;
+  --sky-mid: #6d5852;
+  --sky-bottom: #42362d;
+  --sky-accent: #ffc27d;
+  --sky-glow: rgba(255, 179, 98, 0.34);
+  --sky-window-opacity: 0.42;
+  --sky-cloud-opacity: 0.46;
+  --sky-ray-opacity: 0.28;
+  border-color: rgba(247, 179, 106, 0.44);
+}
+
+.noor-living-sky.scene-sunset {
+  --sky-top: #1b1738;
+  --sky-mid: #61354e;
+  --sky-bottom: #3c262c;
+  --sky-accent: #ffb178;
+  --sky-glow: rgba(255, 146, 96, 0.38);
+  --sky-window-opacity: 0.9;
+  --sky-cloud-opacity: 0.52;
+  --sky-ray-opacity: 0.22;
+  border-color: rgba(248, 154, 112, 0.48);
+}
+
+/* Atmospheric backdrop */
+.noor-sky-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 58% at 24% 62%, var(--sky-glow), transparent 68%),
+    linear-gradient(175deg, var(--sky-top) 0%, var(--sky-mid) 56%, var(--sky-bottom) 100%);
+  transition: background 2.4s ease;
+}
+
+/* Subtle dark readability halo behind hero typography */
+.noor-sky-readability {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 48% at 54% 48%,
+    rgba(3, 20, 22, 0.42) 0%,
+    rgba(3, 20, 22, 0.14) 55%,
+    transparent 82%
+  );
+}
+
+/* Full-bleed SVG scene (stars, moon/sun, clouds, mosque, foliage) */
+.noor-sky-scene-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Responsive Islamic ogee arch frame + sweeping comet orb */
+.noor-sky-arch-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Stars */
+.nls-stars {
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+
+.nls-stars.is-visible {
+  opacity: 0.92;
+}
+
+.nls-stars.is-dim {
+  opacity: 0.42;
+}
+
+.nls-star {
+  animation: nls-twinkle 3.6s ease-in-out infinite;
+}
+
+@keyframes nls-twinkle {
+  0%, 100% { opacity: 0.24; }
+  50% { opacity: 1; }
+}
+
+/* Separate float wrapper so SVG translate positioning is NEVER overridden */
+.nls-moon-float {
+  animation: nls-moon-bob 7.5s ease-in-out infinite;
+}
+
+@keyframes nls-moon-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.nls-sun-rays-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nls-spin-slow 75s linear infinite;
+}
+
+@keyframes nls-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Volumetric sunlight shaft */
+.nls-volumetric-ray {
+  opacity: var(--sky-ray-opacity);
+  animation: nls-ray-drift 9s ease-in-out infinite;
+}
+
+@keyframes nls-ray-drift {
+  0%, 100% { transform: translateX(-6px); opacity: calc(var(--sky-ray-opacity) * 0.72); }
+  50% { transform: translateX(8px); opacity: calc(var(--sky-ray-opacity) * 1.18); }
+}
+
+/* Clouds */
+.nls-clouds {
+  opacity: var(--sky-cloud-opacity);
+  transition: opacity 2.2s ease;
+}
+
+.nls-cloud-a {
+  animation: nls-cloud-right 44s linear infinite;
+}
+
+.nls-cloud-b {
+  animation: nls-cloud-left 58s linear infinite;
+}
+
+@keyframes nls-cloud-right {
+  0% { transform: translateX(-28px); }
+  50% { transform: translateX(42px); }
+  100% { transform: translateX(-28px); }
+}
+
+@keyframes nls-cloud-left {
+  0% { transform: translateX(30px); }
+  50% { transform: translateX(-38px); }
+  100% { transform: translateX(30px); }
+}
+
+/* Leaf sway (top-left foliage silhouette) */
+.nls-foliage {
+  transform-origin: 0% 0%;
+  animation: nls-leaf-sway 8.5s ease-in-out infinite;
+}
+
+@keyframes nls-leaf-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(2.1deg); }
+}
+
+/* Mosque window & lantern glow */
+.nls-mosque-lights {
+  opacity: var(--sky-window-opacity);
+  transition: opacity 2s ease;
+  animation: nls-lantern-flicker 5.5s ease-in-out infinite;
+}
+
+@keyframes nls-lantern-flicker {
+  0%, 100% { opacity: var(--sky-window-opacity); }
+  50% { opacity: calc(var(--sky-window-opacity) * 0.76); }
+}
+
+/* Luminous comet orb on arch */
+.nls-orb-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nls-orb-breathe 2.8s ease-in-out infinite;
+}
+
+@keyframes nls-orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.16); opacity: 1; }
+}
+
+/* Ambient light motes */
+.nls-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nls-particles span {
+  position: absolute;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: #ffe8a8;
+  box-shadow: 0 0 6px rgba(255, 224, 138, 0.85);
+  opacity: 0;
+  animation: nls-mote-rise 6.8s ease-in-out infinite;
+}
+
+@keyframes nls-mote-rise {
+  0% { opacity: 0; transform: translateY(14px) scale(0.5); }
+  35% { opacity: 0.6; }
+  75% { opacity: 0.2; }
+  100% { opacity: 0; transform: translateY(-28px) scale(1); }
+}
+
+/* Foreground content layout */
+.noor-sky-content {
+  position: relative;
+  z-index: 5;
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 15px 12px 11px;
+  text-align: center;
+}
+
+/* Top arch badge ("نماز بعدی" + pulsing dot + mini mosque) */
+.noor-sky-top-badge {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(4, 38, 33, 0.72);
+  border: 1px solid rgba(68, 226, 178, 0.48);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+  color: #6bf2c7;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.noor-sky-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3bf5be;
+  box-shadow: 0 0 8px #3bf5be, 0 0 14px rgba(59, 245, 190, 0.7);
+  animation: nls-dot-pulse 2.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes nls-dot-pulse {
+  0%, 100% { transform: scale(0.88); opacity: 0.8; }
+  50% { transform: scale(1.2); opacity: 1; }
+}
+
+/* Center prayer hero block */
+.noor-sky-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 2px 4px;
+}
+
+.noor-sky-prayer-name {
+  margin: 0;
+  font-size: clamp(18px, 5vw, 22px);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.3;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.noor-sky-prayer-time {
+  margin-top: 2px;
+  font-size: clamp(32px, 9.2vw, 44px);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.5px;
+  font-variant-numeric: tabular-nums;
+  color: #f9ca57;
+  text-shadow:
+    0 3px 16px rgba(249, 202, 87, 0.42),
+    0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.noor-sky-countdown-row {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(3, 24, 22, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #eefbf6;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  max-width: 100%;
+  backdrop-filter: blur(4px);
+}
+
+.noor-sky-countdown-digits {
+  font-variant-numeric: tabular-nums;
+  color: #ffe8a3;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+
+.noor-sky-countdown-row svg {
+  color: var(--sky-accent);
+  flex-shrink: 0;
+}
+
+/* Bottom glass capsule (Sunrise/Sunset + Live Phase, NO duplicate date) */
+.noor-sky-bottom-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(4, 32, 28, 0.72);
+  border: 1px solid rgba(80, 212, 174, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #e6f7f1;
+}
+
+.noor-sky-pill-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.noor-sky-pill-time {
+  color: #f9ca57;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.noor-sky-pill-divider {
+  width: 1px;
+  height: 13px;
+  background: rgba(255, 255, 255, 0.22);
+  flex-shrink: 0;
+}
+
+.noor-sky-pill-phase {
+  color: var(--sky-accent);
+  font-weight: 900;
+}
+
+/* Adhan arrival golden shimmer */
+.noor-sky-adhan-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 224, 138, 0.65), transparent 68%);
+}
+
+.noor-living-sky.adhan-arrival .noor-sky-adhan-flash {
+  animation: nls-adhan-burst 4s ease-out;
+}
+
+.noor-living-sky.adhan-arrival .noor-sky-prayer-time {
+  animation: nls-adhan-pop 2.2s ease-in-out;
+}
+
+@keyframes nls-adhan-burst {
+  0% { opacity: 0; }
+  18% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+
+@keyframes nls-adhan-pop {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.06); }
+}
+
+/* Background tab battery saver & reduced motion */
+.noor-living-sky.is-paused *,
+.noor-living-sky.is-paused *::before,
+.noor-living-sky.is-paused *::after {
+  animation-play-state: paused !important;
+}
+
+@media (max-width: 375px) {
+  .noor-sky-content {
+    padding: 13px 9px 9px;
+  }
+  .noor-sky-top-badge {
+    font-size: 10px;
+    padding: 3.5px 9px;
+  }
+  .noor-sky-countdown-row {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+  .noor-sky-bottom-pill {
+    font-size: 9.5px;
+    padding: 5px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .noor-living-sky *,
+  .noor-living-sky *::before,
+  .noor-living-sky *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
