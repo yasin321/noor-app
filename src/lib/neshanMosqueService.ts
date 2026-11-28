@@ -238,6 +238,18 @@ function isIranRegion(lat: number, lng: number): boolean {
   return lat >= 24.5 && lat <= 40.2 && lng >= 43.5 && lng <= 63.8;
 }
 
+const NON_WORSHIP_OSM_KEYS = new Set([
+  'highway', 'public_transport', 'railway', 'shop', 'office', 'tourism',
+  'leisure', 'natural', 'waterway', 'landuse', 'boundary', 'place',
+  'healthcare', 'craft', 'man_made', 'aeroway', 'route', 'barrier',
+]);
+
+export function isNonPlaceMosqueTitle(titleStr: string): boolean {
+  return /\b(terrace|tower|road|street|avenue|lane|drive|close|way|station|bus\s*stop|stop|square|plaza|mall|hotel|apartments|residence|parking|pharmacy|clinic|hospital|bank|restaurant|cafe|supermarket|bakery)\b|ایستگاه|ايستگاه|خیابان|خيابان|کوچه|كوچه|بلوار|بولوار|میدان|ميدان|چهارراه|سه‌راه|سه راه|تقاطع|زیرگذر|روگذر|پارکینگ|پاركينگ|داروخانه|بانک|بانك|فروشگاه|سوپرمارکت|نانوایی|نانوايي|مطب|آرایشگاه|تاکسی|تاكسي|پمپ\s*بنزین/i.test(
+    titleStr || ''
+  );
+}
+
 function isNonMuslimWorshipTitle(titleStr: string): boolean {
   return /\b(church|cathedral|chapel|synagogue|temple|gurdwara|pagoda|monastery|abbey|basilica|parish|baptist|methodist|lutheran|presbyterian|orthodox|catholic|anglican|evangelical|kingdom hall)\b|کلیسا|كليسا|کنیسه|كنيسه|آتشکده|معبد/i.test(
     titleStr || ''
@@ -591,7 +603,7 @@ async function fetchOsmDirectMapMosques(
     const url = `https://api.openstreetmap.org/api/0.6/map.json?bbox=${minLng},${minLat},${maxLng},${maxLat}`;
 
     try {
-      const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 5500);
+      const res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 4200);
       const data = await res.json();
       const elements = Array.isArray(data?.elements) ? data.elements : [];
 
@@ -611,15 +623,24 @@ async function fetchOsmDirectMapMosques(
         const building = String(tags.building || '').toLowerCase();
         const religion = String(tags.religion || '').toLowerCase();
         const rawName = String(tags['name:fa'] || tags.name || tags['name:en'] || tags.official_name || '').trim();
+
+        // حذف قطعی خیابان، ایستگاه اتوبوس، فروشگاه، پارکینگ و عوارض غیرعبادی
+        if (
+          tags.highway || tags.public_transport || tags.railway ||
+          tags.shop || tags.office || tags.tourism || tags.leisure || tags.route
+        ) continue;
+        if (amenity && amenity !== 'place_of_worship' && amenity !== 'community_centre') continue;
+
         const isNonMuslim =
           (religion !== '' && religion !== 'muslim' && religion !== 'islam') ||
           isNonMuslimWorshipTitle(rawName);
         const isMuslimTagged = religion === 'muslim' || religion === 'islam' || building === 'mosque';
         const isUnlabeledLocalWorship = amenity === 'place_of_worship' && religion === '' && isIranRegion(lat, lng);
+        const isNamedMosquePlace = isMosqueLikeTitle(rawName) && !isNonPlaceMosqueTitle(rawName);
 
         const isMosque =
           !isNonMuslim &&
-          (isMuslimTagged || isUnlabeledLocalWorship || isMosqueLikeTitle(rawName));
+          (isMuslimTagged || isUnlabeledLocalWorship || isNamedMosquePlace);
         if (!isMosque) continue;
 
         let mLat: number | null = null;
@@ -675,7 +696,13 @@ async function fetchOsmDirectMapMosques(
         durationMs: Math.round(performance.now() - t0),
       };
     } catch (err) {
-      if (err instanceof HttpStatusError) lastCode = err.status;
+      if (err instanceof HttpStatusError) {
+        lastCode = err.status;
+        // فقط در خطای ۴۰۰ (تراکم بالای گره‌های نقشه) باکس کوچکتر امتحان شود؛ نه در تایم‌اوت شبکه
+        if (err.status !== 400) break;
+      } else {
+        break;
+      }
     }
   }
 
@@ -716,8 +743,14 @@ async function fetchPhotonNearbyMosques(
           if (Number.isNaN(mLat) || Number.isNaN(mLng)) continue;
           const p = f.properties || {};
           const name = String(p.name || '').trim();
+          const osmKey = String(p.osm_key || '').toLowerCase();
+          const osmVal = String(p.osm_value || '').toLowerCase();
+          if (NON_WORSHIP_OSM_KEYS.has(osmKey)) continue;
+          if (osmKey === 'amenity' && osmVal !== 'place_of_worship' && osmVal !== 'community_centre') continue;
+          if (osmKey === 'building' && osmVal !== 'mosque' && osmVal !== 'yes' && osmVal !== 'religious') continue;
           if (isNonMuslimWorshipTitle(name)) continue;
-          const isWorship = p.osm_key === 'amenity' && p.osm_value === 'place_of_worship';
+          const isWorship = (osmKey === 'amenity' && osmVal === 'place_of_worship') || (osmKey === 'building' && osmVal === 'mosque');
+          if (!isWorship && isNonPlaceMosqueTitle(name)) continue;
           if (!isMosqueLikeTitle(name) && !(isWorship && isIranRegion(lat, lng))) continue;
 
           const dist = calculateHaversineMeters(lat, lng, mLat, mLng);
@@ -781,8 +814,13 @@ async function fetchNominatimViewboxMosques(
           const mLng = Number(item.lon);
           if (Number.isNaN(mLat) || Number.isNaN(mLng)) continue;
           const name = String(item.name || item.display_name?.split('،')[0] || '').trim();
+          const cls = String(item.class || '').toLowerCase();
+          const typ = String(item.type || '').toLowerCase();
+          if (NON_WORSHIP_OSM_KEYS.has(cls)) continue;
+          if (cls === 'amenity' && typ !== 'place_of_worship' && typ !== 'community_centre') continue;
           if (isNonMuslimWorshipTitle(name)) continue;
-          const isWorship = item.class === 'amenity' && item.type === 'place_of_worship';
+          const isWorship = (cls === 'amenity' && typ === 'place_of_worship') || (cls === 'building' && typ === 'mosque');
+          if (!isWorship && isNonPlaceMosqueTitle(name)) continue;
           if (!isMosqueLikeTitle(name) && !(isWorship && isIranRegion(lat, lng))) continue;
 
           const dist = calculateHaversineMeters(lat, lng, mLat, mLng);
@@ -857,7 +895,7 @@ async function fetchOverpassNearbyMosques(
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       },
-      5500
+      3800
     );
     const data = await res.json();
     const elements = Array.isArray(data?.elements) ? data.elements : [];

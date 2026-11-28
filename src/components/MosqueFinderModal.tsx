@@ -351,8 +351,16 @@ export function MosqueFinderModal({ cityName, defaultLat, defaultLng, onClose, o
     }
   };
 
+  const stopGpsWatch = useCallback(() => {
+    if (watchIdRef.current !== null && 'geolocation' in navigator) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+  }, []);
+
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!mapBoxRef.current) return;
+    stopGpsWatch();
     const rect = mapBoxRef.current.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
@@ -579,6 +587,7 @@ export function MosqueFinderModal({ cityName, defaultLat, defaultLng, onClose, o
                   key={i}
                   type="button"
                   onClick={() => {
+                    stopGpsWatch();
                     setSearchResults([]);
                     void runDiscovery(sr.lat, sr.lng, searchRadius, 5, 'جستجوی محله', sr.title + '، ' + sr.address, false);
                   }}

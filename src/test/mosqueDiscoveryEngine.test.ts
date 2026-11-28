@@ -5,6 +5,7 @@ import {
   normalizePersianMosqueName,
   deduplicateMosquesSmart,
   getInstantLocalMosques,
+  isNonPlaceMosqueTitle,
   type NearbyMosque,
 } from '@/lib/neshanMosqueService';
 
@@ -67,5 +68,22 @@ describe('Mosque Discovery Engine v3 (6-Layer Zero-Miss Radar)', () => {
     expect(src).toContain('nominatim.openstreetmap.org/search');
     expect(src).toContain('nwr["amenity"="place_of_worship"]');
     expect(src).toContain('places.googleapis.com/v1/places:searchNearby');
+  });
+
+  it('rejects streets, towers, and bus stops named after mosques while keeping real mosques', () => {
+    expect(isNonPlaceMosqueTitle('Mosque Terrace')).toBe(true);
+    expect(isNonPlaceMosqueTitle('Mosque Tower')).toBe(true);
+    expect(isNonPlaceMosqueTitle('ایستگاه اتوبوس مسجد ولیعصر')).toBe(true);
+    expect(isNonPlaceMosqueTitle('خیابان مسجد جامع')).toBe(true);
+    expect(isNonPlaceMosqueTitle('East London Mosque')).toBe(false);
+    expect(isNonPlaceMosqueTitle('مسجد و حسینیه ولیعصر')).toBe(false);
+    expect(isNonPlaceMosqueTitle('مسجد المنتظر')).toBe(false);
+
+    const svc = fs.readFileSync(path.join(process.cwd(), 'src/lib/neshanMosqueService.ts'), 'utf8');
+    expect(svc).toContain('NON_WORSHIP_OSM_KEYS');
+    expect(svc).toContain('if (err.status !== 400) break;');
+
+    const modal = fs.readFileSync(path.join(process.cwd(), 'src/components/MosqueFinderModal.tsx'), 'utf8');
+    expect(modal).toContain('stopGpsWatch()');
   });
 });
