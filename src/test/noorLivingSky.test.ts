@@ -24,15 +24,15 @@ const SAMPLE_TIMES: PrayerTimes = {
   location: 'مشهد',
 };
 
-describe('Noor Living Sky Animated Prayer Card', () => {
+describe('Noor Living Sky v2 Animated Prayer Card', () => {
   it('switches accurately across all 6 prayer-time atmospheric scenes', () => {
-    expect(getLivingSkyPhase(2 * 60, SAMPLE_TIMES)).toBe('night');      // 02:00
-    expect(getLivingSkyPhase(5 * 60 + 10, SAMPLE_TIMES)).toBe('dawn');  // 05:10
-    expect(getLivingSkyPhase(8 * 60, SAMPLE_TIMES)).toBe('morning');    // 08:00
-    expect(getLivingSkyPhase(12 * 60, SAMPLE_TIMES)).toBe('noon');      // 12:00
-    expect(getLivingSkyPhase(15 * 60, SAMPLE_TIMES)).toBe('afternoon'); // 15:00
-    expect(getLivingSkyPhase(17 * 60, SAMPLE_TIMES)).toBe('sunset');    // 17:00
-    expect(getLivingSkyPhase(21 * 60, SAMPLE_TIMES)).toBe('night');     // 21:00
+    expect(getLivingSkyPhase(2 * 60, SAMPLE_TIMES)).toBe('night');
+    expect(getLivingSkyPhase(5 * 60 + 10, SAMPLE_TIMES)).toBe('dawn');
+    expect(getLivingSkyPhase(8 * 60, SAMPLE_TIMES)).toBe('morning');
+    expect(getLivingSkyPhase(12 * 60, SAMPLE_TIMES)).toBe('noon');
+    expect(getLivingSkyPhase(15 * 60, SAMPLE_TIMES)).toBe('afternoon');
+    expect(getLivingSkyPhase(17 * 60, SAMPLE_TIMES)).toBe('sunset');
+    expect(getLivingSkyPhase(21 * 60, SAMPLE_TIMES)).toBe('night');
   });
 
   it('tracks solar arc cleanly from 0 before sunrise to 1 after maghrib', () => {
@@ -51,26 +51,37 @@ describe('Noor Living Sky Animated Prayer Card', () => {
     expect(postMidnight).toBeLessThan(1);
   });
 
-  it('moves the glowing orb smoothly along the Islamic ogee arch', () => {
+  it('locks the glowing orb strictly onto the symmetric Cubic Bezier Islamic ogee arch', () => {
     const start = getArchOrbPoint(0);
+    const quarter = getArchOrbPoint(0.25);
     const apex = getArchOrbPoint(0.5);
+    const threeQuarter = getArchOrbPoint(0.75);
     const end = getArchOrbPoint(1);
-    expect(start.x).toBeLessThan(60);
-    expect(apex.x).toBeCloseTo(180, 1);
-    expect(apex.y).toBeLessThan(40);
-    expect(end.x).toBeGreaterThan(300);
+
+    expect(start).toEqual({ x: 16, y: 212 });
+    expect(apex).toEqual({ x: 180, y: 8 });
+    expect(end).toEqual({ x: 344, y: 212 });
+    // تقارن کامل چپ و راست محراب
+    expect(quarter.x + threeQuarter.x).toBeCloseTo(360, 1);
+    expect(quarter.y).toBeCloseTo(threeQuarter.y, 1);
   });
 
-  it('formats live second-by-second countdown in Persian digits and omits duplicate date', () => {
+  it('includes v2 ribbed dome mosque, 6-layer opacity cross-fade sky, circular orb & no duplicate date', () => {
     expect(formatCountdownHMSFa(8 * 3600 + 33 * 60 + 12)).toBe('۰۸:۳۳:۱۲');
 
     const cardSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/NoorLivingSkyCard.tsx'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(process.cwd(), 'src/styles/noor-living-sky.css'), 'utf8');
+    const homeSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/HomeScreen.tsx'), 'utf8');
+
     expect(cardSrc).not.toContain('toJalaliShort');
     expect(cardSrc).not.toContain('نماز {nextPrayer.nameLabel}');
+    expect(cardSrc).toContain('OGEE_ARCH_SEGMENTS');
+    expect(cardSrc).toContain('nls-ribbed-dome');
+    expect(cardSrc).toContain('nls-minaret-twin');
+    expect(cardSrc).toContain('nls-orb-anchor');
     expect(cardSrc).toContain('visibilitychange');
-    expect(cardSrc).toContain('nls-moon-float');
-
-    const homeSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/HomeScreen.tsx'), 'utf8');
+    expect(cssSrc).toContain('noor-sky-layer--sunset');
+    expect(cssSrc).toContain('--sky-readability-alpha: 0.58');
     expect(homeSrc).toContain('<NoorLivingSkyCard');
   });
 });

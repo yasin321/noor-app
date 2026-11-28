@@ -1,136 +1,174 @@
 /* ==========================================================================
-   NOOR LIVING SKY — Architectural Animated Prayer Card (60fps GPU / Mobile)
+   NOOR LIVING SKY v2 — 6-Layer Cross-Fade Sky + Ribbed Mosque + Bézier Orb
+   60fps GPU / Mobile-First / RTL / Battery-Safe
    ========================================================================== */
 
 .noor-living-sky {
-  --sky-top: #041322;
-  --sky-mid: #082936;
-  --sky-bottom: #08332c;
   --sky-accent: #52e3b6;
-  --sky-gold: #f7c95c;
-  --sky-glow: rgba(82, 227, 182, 0.24);
-  --sky-window-opacity: 0.92;
-  --sky-cloud-opacity: 0.22;
-  --sky-ray-opacity: 0.14;
+  --sky-gold: #f8cc5c;
+  --sky-window-opacity: 0.96;
+  --sky-courtyard-opacity: 0.65;
+  --sky-cloud-opacity: 0.18;
+  --sky-ray-opacity: 0.11;
+  --sky-readability-alpha: 0.42;
 
   position: relative;
   isolation: isolate;
   flex: 1 1 0%;
   width: 100%;
   min-width: 0;
-  min-height: 224px;
+  min-height: 228px;
   border-radius: 28px;
   overflow: hidden;
   color: #f8fafc;
-  background: var(--sky-bottom);
-  border: 1px solid rgba(72, 214, 172, 0.34);
+  background: #041322;
+  border: 1px solid rgba(72, 214, 172, 0.36);
   box-shadow:
-    0 14px 34px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+    0 14px 34px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
   display: flex;
   flex-direction: column;
   transition: border-color 1.8s ease, box-shadow 1.8s ease;
 }
 
-/* 6 distinct prayer-time atmospheric palettes */
+/* Scene tokens (border, lights, clouds, readability scrim) */
 .noor-living-sky.scene-night {
-  --sky-top: #041221;
-  --sky-mid: #072635;
-  --sky-bottom: #062b26;
-  --sky-accent: #50e3b8;
-  --sky-glow: rgba(74, 214, 188, 0.22);
-  --sky-window-opacity: 0.96;
+  --sky-accent: #52e6bc;
+  --sky-window-opacity: 0.98;
+  --sky-courtyard-opacity: 0.72;
   --sky-cloud-opacity: 0.16;
-  --sky-ray-opacity: 0.1;
-  border-color: rgba(72, 214, 176, 0.36);
+  --sky-ray-opacity: 0.09;
+  --sky-readability-alpha: 0.38;
+  border-color: rgba(72, 214, 176, 0.38);
 }
 
 .noor-living-sky.scene-dawn {
-  --sky-top: #0f2544;
-  --sky-mid: #2c4e64;
-  --sky-bottom: #6e4e4a;
-  --sky-accent: #ffd285;
-  --sky-glow: rgba(255, 189, 108, 0.32);
-  --sky-window-opacity: 0.72;
+  --sky-accent: #ffd488;
+  --sky-window-opacity: 0.76;
+  --sky-courtyard-opacity: 0.46;
   --sky-cloud-opacity: 0.38;
   --sky-ray-opacity: 0.24;
-  border-color: rgba(255, 200, 124, 0.45);
+  --sky-readability-alpha: 0.44;
+  border-color: rgba(255, 200, 124, 0.48);
 }
 
 .noor-living-sky.scene-morning {
-  --sky-top: #0c3d52;
-  --sky-mid: #1c6b66;
-  --sky-bottom: #587f69;
-  --sky-accent: #ffe08a;
-  --sky-glow: rgba(255, 214, 118, 0.3);
-  --sky-window-opacity: 0.24;
-  --sky-cloud-opacity: 0.44;
-  --sky-ray-opacity: 0.26;
-  border-color: rgba(105, 224, 184, 0.44);
+  --sky-accent: #ffe18c;
+  --sky-window-opacity: 0.2;
+  --sky-courtyard-opacity: 0.14;
+  --sky-cloud-opacity: 0.46;
+  --sky-ray-opacity: 0.28;
+  --sky-readability-alpha: 0.52;
+  border-color: rgba(105, 224, 184, 0.46);
 }
 
 .noor-living-sky.scene-noon {
-  --sky-top: #0f5662;
-  --sky-mid: #1d7c71;
-  --sky-bottom: #266053;
-  --sky-accent: #ffe699;
-  --sky-glow: rgba(255, 228, 140, 0.34);
-  --sky-window-opacity: 0.16;
-  --sky-cloud-opacity: 0.48;
-  --sky-ray-opacity: 0.32;
-  border-color: rgba(246, 214, 128, 0.45);
+  --sky-accent: #ffe89e;
+  --sky-window-opacity: 0.14;
+  --sky-courtyard-opacity: 0.1;
+  --sky-cloud-opacity: 0.5;
+  --sky-ray-opacity: 0.34;
+  --sky-readability-alpha: 0.58;
+  border-color: rgba(246, 214, 128, 0.48);
 }
 
 .noor-living-sky.scene-afternoon {
-  --sky-top: #1c3d4d;
-  --sky-mid: #6d5852;
-  --sky-bottom: #42362d;
   --sky-accent: #ffc27d;
-  --sky-glow: rgba(255, 179, 98, 0.34);
-  --sky-window-opacity: 0.42;
-  --sky-cloud-opacity: 0.46;
+  --sky-window-opacity: 0.46;
+  --sky-courtyard-opacity: 0.28;
+  --sky-cloud-opacity: 0.48;
   --sky-ray-opacity: 0.28;
-  border-color: rgba(247, 179, 106, 0.44);
+  --sky-readability-alpha: 0.48;
+  border-color: rgba(247, 179, 106, 0.46);
 }
 
 .noor-living-sky.scene-sunset {
-  --sky-top: #1b1738;
-  --sky-mid: #61354e;
-  --sky-bottom: #3c262c;
   --sky-accent: #ffb178;
-  --sky-glow: rgba(255, 146, 96, 0.38);
-  --sky-window-opacity: 0.9;
-  --sky-cloud-opacity: 0.52;
+  --sky-window-opacity: 0.94;
+  --sky-courtyard-opacity: 0.68;
+  --sky-cloud-opacity: 0.54;
   --sky-ray-opacity: 0.22;
-  border-color: rgba(248, 154, 112, 0.48);
+  --sky-readability-alpha: 0.46;
+  border-color: rgba(248, 154, 112, 0.5);
 }
 
-/* Atmospheric backdrop */
-.noor-sky-bg {
+/* --------------------------------------------------------------------------
+   True 6-Layer Opacity Cross-Fade Sky (buttery smooth on Android 7–16)
+   -------------------------------------------------------------------------- */
+.noor-sky-layers {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background:
-    radial-gradient(ellipse 80% 58% at 24% 62%, var(--sky-glow), transparent 68%),
-    linear-gradient(175deg, var(--sky-top) 0%, var(--sky-mid) 56%, var(--sky-bottom) 100%);
-  transition: background 2.4s ease;
+  pointer-events: none;
 }
 
-/* Subtle dark readability halo behind hero typography */
+.noor-sky-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 2.2s ease;
+  will-change: opacity;
+}
+
+.noor-sky-layer.is-active {
+  opacity: 1;
+}
+
+.noor-sky-layer--night {
+  background:
+    radial-gradient(ellipse 74% 56% at 24% 60%, rgba(68, 212, 184, 0.24), transparent 66%),
+    radial-gradient(circle at 78% 18%, rgba(72, 102, 186, 0.22), transparent 52%),
+    linear-gradient(175deg, #041120 0%, #072534 54%, #062b26 100%);
+}
+
+.noor-sky-layer--dawn {
+  background:
+    radial-gradient(ellipse 84% 54% at 28% 72%, rgba(255, 178, 104, 0.42), transparent 64%),
+    radial-gradient(circle at 74% 24%, rgba(124, 96, 156, 0.24), transparent 50%),
+    linear-gradient(175deg, #0f2342 0%, #2d4d66 52%, #764f4b 100%);
+}
+
+.noor-sky-layer--morning {
+  background:
+    radial-gradient(ellipse 78% 58% at 32% 56%, rgba(255, 224, 132, 0.36), transparent 64%),
+    linear-gradient(175deg, #0b3c54 0%, #1c6e69 55%, #557e68 100%);
+}
+
+.noor-sky-layer--noon {
+  background:
+    radial-gradient(ellipse 76% 52% at 50% 24%, rgba(255, 236, 158, 0.38), transparent 62%),
+    linear-gradient(175deg, #0e5868 0%, #1b7e73 56%, #245c51 100%);
+}
+
+.noor-sky-layer--afternoon {
+  background:
+    radial-gradient(ellipse 80% 56% at 72% 62%, rgba(255, 178, 96, 0.42), transparent 64%),
+    linear-gradient(175deg, #1b3d4f 0%, #6e5851 56%, #3f332a 100%);
+}
+
+.noor-sky-layer--sunset {
+  background:
+    radial-gradient(ellipse 88% 54% at 62% 70%, rgba(255, 134, 86, 0.48), transparent 64%),
+    radial-gradient(circle at 24% 24%, rgba(92, 54, 120, 0.3), transparent 52%),
+    linear-gradient(175deg, #1a1536 0%, #63344e 54%, #3a232a 100%);
+}
+
+/* Readability halo behind hero text (stronger during bright noon/morning) */
 .noor-sky-readability {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 70% 48% at 54% 48%,
-    rgba(3, 20, 22, 0.42) 0%,
-    rgba(3, 20, 22, 0.14) 55%,
-    transparent 82%
+    ellipse 72% 48% at 55% 47%,
+    rgba(3, 18, 20, var(--sky-readability-alpha)) 0%,
+    rgba(3, 18, 20, calc(var(--sky-readability-alpha) * 0.4)) 56%,
+    transparent 84%
   );
+  transition: background 1.8s ease;
 }
 
-/* Full-bleed SVG scene (stars, moon/sun, clouds, mosque, foliage) */
+/* Full-bleed SVG scene (stars, moon/sun, clouds, ribbed mosque, cypress, foliage) */
 .noor-sky-scene-svg {
   position: absolute;
   inset: 0;
@@ -140,7 +178,7 @@
   pointer-events: none;
 }
 
-/* Responsive Islamic ogee arch frame + sweeping comet orb */
+/* Arch rim + 3-layer Cubic Bézier comet trail */
 .noor-sky-arch-svg {
   position: absolute;
   inset: 0;
@@ -150,6 +188,50 @@
   pointer-events: none;
 }
 
+/* Perfectly circular HTML luminous orb locked to exact SVG Bézier coordinates */
+.nls-orb-anchor {
+  position: absolute;
+  z-index: 4;
+  width: 30px;
+  height: 30px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nls-orb-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 250, 224, 0.96) 0%,
+    rgba(255, 214, 108, 0.72) 34%,
+    rgba(255, 152, 42, 0.34) 64%,
+    transparent 100%
+  );
+  animation: nls-orb-breathe 2.6s ease-in-out infinite;
+}
+
+.nls-orb-ring {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 34%, #ffe082 72%, #ff9d2e 100%);
+  box-shadow:
+    0 0 10px rgba(255, 232, 150, 0.95),
+    0 0 22px rgba(255, 166, 48, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+}
+
+@keyframes nls-orb-breathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.88; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
 /* Stars */
 .nls-stars {
   opacity: 0;
@@ -157,25 +239,25 @@
 }
 
 .nls-stars.is-visible {
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .nls-stars.is-dim {
-  opacity: 0.42;
+  opacity: 0.44;
 }
 
 .nls-star {
-  animation: nls-twinkle 3.6s ease-in-out infinite;
+  animation: nls-twinkle 3.5s ease-in-out infinite;
 }
 
 @keyframes nls-twinkle {
-  0%, 100% { opacity: 0.24; }
+  0%, 100% { opacity: 0.22; }
   50% { opacity: 1; }
 }
 
-/* Separate float wrapper so SVG translate positioning is NEVER overridden */
+/* Moon float wrapper (isolated from SVG translate) */
 .nls-moon-float {
-  animation: nls-moon-bob 7.5s ease-in-out infinite;
+  animation: nls-moon-bob 7.4s ease-in-out infinite;
 }
 
 @keyframes nls-moon-bob {
@@ -186,7 +268,7 @@
 .nls-sun-rays-spin {
   transform-box: fill-box;
   transform-origin: center;
-  animation: nls-spin-slow 75s linear infinite;
+  animation: nls-spin-slow 72s linear infinite;
 }
 
 @keyframes nls-spin-slow {
@@ -194,7 +276,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* Volumetric sunlight shaft */
+/* Volumetric light shaft */
 .nls-volumetric-ray {
   opacity: var(--sky-ray-opacity);
   animation: nls-ray-drift 9s ease-in-out infinite;
@@ -220,18 +302,18 @@
 }
 
 @keyframes nls-cloud-right {
-  0% { transform: translateX(-28px); }
-  50% { transform: translateX(42px); }
-  100% { transform: translateX(-28px); }
+  0% { transform: translateX(-26px); }
+  50% { transform: translateX(40px); }
+  100% { transform: translateX(-26px); }
 }
 
 @keyframes nls-cloud-left {
-  0% { transform: translateX(30px); }
-  50% { transform: translateX(-38px); }
-  100% { transform: translateX(30px); }
+  0% { transform: translateX(28px); }
+  50% { transform: translateX(-36px); }
+  100% { transform: translateX(28px); }
 }
 
-/* Leaf sway (top-left foliage silhouette) */
+/* Top-left foliage subtle breeze */
 .nls-foliage {
   transform-origin: 0% 0%;
   animation: nls-leaf-sway 8.5s ease-in-out infinite;
@@ -239,34 +321,27 @@
 
 @keyframes nls-leaf-sway {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(2.1deg); }
+  50% { transform: rotate(2deg); }
 }
 
-/* Mosque window & lantern glow */
+/* Mosque window, drum & courtyard warm lights */
 .nls-mosque-lights {
   opacity: var(--sky-window-opacity);
   transition: opacity 2s ease;
-  animation: nls-lantern-flicker 5.5s ease-in-out infinite;
+  animation: nls-lantern-flicker 5.4s ease-in-out infinite;
+}
+
+.nls-courtyard-glow {
+  opacity: var(--sky-courtyard-opacity);
+  transition: opacity 2s ease;
 }
 
 @keyframes nls-lantern-flicker {
   0%, 100% { opacity: var(--sky-window-opacity); }
-  50% { opacity: calc(var(--sky-window-opacity) * 0.76); }
+  50% { opacity: calc(var(--sky-window-opacity) * 0.78); }
 }
 
-/* Luminous comet orb on arch */
-.nls-orb-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nls-orb-breathe 2.8s ease-in-out infinite;
-}
-
-@keyframes nls-orb-breathe {
-  0%, 100% { transform: scale(1); opacity: 0.92; }
-  50% { transform: scale(1.16); opacity: 1; }
-}
-
-/* Ambient light motes */
+/* Ambient floating light motes */
 .nls-particles {
   position: absolute;
   inset: 0;
@@ -280,7 +355,7 @@
   width: 2.5px;
   height: 2.5px;
   border-radius: 50%;
-  background: #ffe8a8;
+  background: #ffe9ad;
   box-shadow: 0 0 6px rgba(255, 224, 138, 0.85);
   opacity: 0;
   animation: nls-mote-rise 6.8s ease-in-out infinite;
@@ -288,7 +363,7 @@
 
 @keyframes nls-mote-rise {
   0% { opacity: 0; transform: translateY(14px) scale(0.5); }
-  35% { opacity: 0.6; }
+  35% { opacity: 0.58; }
   75% { opacity: 0.2; }
   100% { opacity: 0; transform: translateY(-28px) scale(1); }
 }
@@ -314,9 +389,9 @@
   padding: 4px 11px;
   margin-top: 4px;
   border-radius: 999px;
-  background: rgba(4, 38, 33, 0.72);
-  border: 1px solid rgba(68, 226, 178, 0.48);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: rgba(4, 38, 33, 0.74);
+  border: 1px solid rgba(68, 226, 178, 0.5);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(6px);
   color: #6bf2c7;
   font-size: 11px;
@@ -329,14 +404,14 @@
   height: 7px;
   border-radius: 50%;
   background: #3bf5be;
-  box-shadow: 0 0 8px #3bf5be, 0 0 14px rgba(59, 245, 190, 0.7);
+  box-shadow: 0 0 8px #3bf5be, 0 0 14px rgba(59, 245, 190, 0.72);
   animation: nls-dot-pulse 2.2s ease-in-out infinite;
   flex-shrink: 0;
 }
 
 @keyframes nls-dot-pulse {
   0%, 100% { transform: scale(0.88); opacity: 0.8; }
-  50% { transform: scale(1.2); opacity: 1; }
+  50% { transform: scale(1.22); opacity: 1; }
 }
 
 /* Center prayer hero block */
@@ -354,7 +429,7 @@
   font-weight: 900;
   color: #ffffff;
   line-height: 1.3;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
 }
 
 .noor-sky-prayer-time {
@@ -364,10 +439,10 @@
   line-height: 1.12;
   letter-spacing: 0.5px;
   font-variant-numeric: tabular-nums;
-  color: #f9ca57;
+  color: #f9cc59;
   text-shadow:
-    0 3px 16px rgba(249, 202, 87, 0.42),
-    0 2px 8px rgba(0, 0, 0, 0.55);
+    0 3px 18px rgba(249, 204, 89, 0.45),
+    0 2px 10px rgba(0, 0, 0, 0.68);
 }
 
 .noor-sky-countdown-row {
@@ -376,16 +451,16 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 3.5px 10px;
   border-radius: 999px;
-  background: rgba(3, 24, 22, 0.56);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  color: #eefbf6;
+  background: rgba(3, 22, 20, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f2fcf8;
   font-size: 11px;
   font-weight: 800;
   line-height: 1.35;
   max-width: 100%;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(5px);
 }
 
 .noor-sky-countdown-digits {
@@ -409,9 +484,9 @@
   margin-top: 6px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(4, 32, 28, 0.72);
-  border: 1px solid rgba(80, 212, 174, 0.32);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.25);
+  background: rgba(4, 30, 27, 0.76);
+  border: 1px solid rgba(80, 212, 174, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(8px);
   font-size: 10.5px;
   font-weight: 800;
@@ -451,7 +526,7 @@
   z-index: 6;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 224, 138, 0.65), transparent 68%);
+  background: radial-gradient(circle at 50% 45%, rgba(255, 224, 138, 0.72), transparent 68%);
 }
 
 .noor-living-sky.adhan-arrival .noor-sky-adhan-flash {
@@ -464,7 +539,7 @@
 
 @keyframes nls-adhan-burst {
   0% { opacity: 0; }
-  18% { opacity: 0.72; }
+  18% { opacity: 0.76; }
   100% { opacity: 0; }
 }
 
