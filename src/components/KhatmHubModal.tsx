@@ -25,6 +25,7 @@ import {
   Clock,
   ExternalLink,
   MessageSquare,
+  Crown,
 } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/hooks/useAuth';
@@ -36,7 +37,10 @@ import type { DuaCatalogEntry } from '@/data/duasCatalog';
 import { loadKhatmSettings } from '@/lib/khatmSettings';
 import {
   listMyKhatms,
+  getMyKhatmQuota,
+  isProfileVip,
   createKhatmCircle,
+  type KhatmQuotaStatus,
   getKhatmByInviteCode,
   recordKhatmContribution,
   undoKhatmContribution,
@@ -61,6 +65,9 @@ import {
   shareKhatmStoryPoster,
 } from '@/lib/khatmShareService';
 import { KhatmWebJoinGate } from '@/components/KhatmWebJoinGate';
+import { KhatmPlusPaywallModal } from '@/components/KhatmPlusPaywallModal';
+import { NoorAvatarBadge } from '@/components/NoorAvatarBadge';
+import { getSavedAvatarId } from '@/lib/khatmAvatars';
 
 const QuranAndMuhasabaModal = lazy(() =>
   import('@/components/QuranAndMuhasabaModal').then((m) => ({ default: m.QuranAndMuhasabaModal }))
@@ -83,7 +90,7 @@ interface Props {
   initialView?: 'list' | 'create' | 'detail';
   initialCircle?: KhatmCircleSnapshot | null;
   onClose: () => void;
-  onOpenAuth?: () => void;
+  onOpenAuth?: (mode?: 'signin' | 'signup', banner?: string) => void;
   onCirclesChanged?: () => void;
 }
 
@@ -137,6 +144,8 @@ export function KhatmHubModal({
   const [cOwnerShare, setCOwnerShare] = useState<number>(5);
   const [cSearch, setCSearch] = useState<string>('');
   const [creating, setCreating] = useState(false);
+  const [quota, setQuota] = useState<KhatmQuotaStatus | null>(null);
+  const [showPaywall, setShowPaywall] = useState(false);
 
   // Lazy Duas catalog for create wizard
   const [duasCatalog, setDuasCatalog] = useState<DuaCatalogEntry[]>([]);
@@ -173,8 +182,12 @@ export function KhatmHubModal({
   const refreshCircles = useCallback(async () => {
     setLoadingList(true);
     try {
-      const list = await listMyKhatms(user?.id);
+      const [list, q] = await Promise.all([
+        listMyKhatms(user?.id),
+        getMyKhatmQuota(user?.id, profile),
+      ]);
       setCircles(list);
+      setQuota(q);
       onCirclesChanged?.();
       setActiveCircle((prev) => {
         if (!prev) return prev;
@@ -183,7 +196,7 @@ export function KhatmHubModal({
     } finally {
       setLoadingList(false);
     }
-  }, [user?.id, onCirclesChanged]);
+  }, [user?.id, profile, onCirclesChanged]);
 
   useEffect(() => {
     void refreshCircles();
@@ -303,7 +316,9 @@ export function KhatmHubModal({
           privacyMode: cPrivacy,
           endsAt,
           ownerDisplayName: cOwnerName || profile?.display_name || 'بانی ختم',
+          ownerAvatarId: profile?.avatar_id || getSavedAvatarId(),
           ownerAssignedCount: cMode === 'assigned' ? cOwnerShare : 0,
+          ownerIsVip: isProfileVip(profile),
         },
         user.id
       );
@@ -314,7 +329,14 @@ export function KhatmHubModal({
       flashToast('حلقه ختم ساخته شد! حالا لینک دعوت را با خانواده به اشتراک بگذارید 🌱');
       void refreshCircles();
     } catch (err) {
-      flashToast(err instanceof Error ? err.message : 'خطا در ساخت حلقه ختم');
+      if (err instanceof Error && err.message === 'KHATM_QUOTA_EXCEEDED') {
+        void getMyKhatmQuota(user?.id, profile).then((q) => {
+          setQuota(q);
+          setShowPaywall(true);
+        });
+      } else {
+        flashToast(err instanceof Error ? err.message : 'خطا در ساخت حلقه ختم');
+      }
     } finally {
       setCreating(false);
     }
@@ -534,6 +556,10 @@ export function KhatmHubModal({
                 <button
                   type="button"
                   onClick={() => {
+                    if (user && quota && !quota.canCreate) {
+                      setShowPaywall(true);
+                      return;
+                    }
                     setCreateStep(1);
                     setView('create');
                   }}
@@ -574,6 +600,33 @@ export function KhatmHubModal({
                   </button>
                 </div>
               </div>
+
+              {user && quota && (
+                <div
+                  className="rounded-2xl px-3.5 py-2 border flex items-center justify-between gap-2 text-[11px]"
+                  style={{
+                    background: quota.isVip ? 'rgba(251, 191, 36, 0.12)' : theme.bg,
+                    borderColor: quota.isVip ? 'rgba(251, 191, 36, 0.45)' : theme.border,
+                  }}
+                >
+                  <span className="font-bold text-app flex items-center gap-1.5">
+                    <Crown size={13} color={quota.isVip ? '#FBBF24' : theme.accent} />
+                    {quota.isVip
+                      ? 'نور پلاس فعال · ساخت ختم نامحدود (تا ۲۰۰ عضو)'
+                      : `سهمیه ساخت ماهانه: ${toFaDigits(quota.monthlyUsed)} از ${toFaDigits(quota.monthlyLimit)} ختم رایگان`}
+                  </span>
+                  {!quota.isVip && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPaywall(true)}
+                      className="px-2.5 py-1 rounded-xl text-[10px] font-black shrink-0"
+                      style={{ background: 'rgba(251, 191, 36, 0.2)', color: '#FDE68A' }}
+                    >
+                      ارتقا
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div
                 className="grid grid-cols-2 gap-1 p-1 rounded-2xl border"
@@ -705,7 +758,7 @@ export function KhatmHubModal({
                   {onOpenAuth && (
                     <button
                       type="button"
-                      onClick={onOpenAuth}
+                      onClick={() => onOpenAuth('signup')}
                       className="w-full py-3 rounded-2xl text-xs font-black shadow-md"
                       style={{ background: theme.primary, color: theme.bg }}
                     >
@@ -1591,7 +1644,7 @@ export function KhatmHubModal({
                             </p>
                             <button
                               type="button"
-                              onClick={onOpenAuth}
+                              onClick={() => onOpenAuth('signup')}
                               className="w-full py-2.5 rounded-xl text-xs font-black"
                               style={{ background: theme.primary, color: theme.bg }}
                             >
@@ -1683,12 +1736,7 @@ export function KhatmHubModal({
                         }}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0"
-                            style={{ background: theme.surface, color: theme.accent, border: `1px solid ${theme.border}` }}
-                          >
-                            {m.displayName.slice(0, 1)}
-                          </span>
+                          <NoorAvatarBadge avatarId={m.avatarId} displayName={m.displayName} size="sm" />
                           <div className="min-w-0">
                             <p className="text-xs font-black text-app truncate">
                               {m.displayName} {m.isMe ? '(شما)' : ''}{' '}
@@ -1916,6 +1964,10 @@ export function KhatmHubModal({
             onClose={() => setShowReaderModal(false)}
           />
         </Suspense>
+      )}
+
+      {showPaywall && quota && (
+        <KhatmPlusPaywallModal quota={quota} onClose={() => setShowPaywall(false)} />
       )}
 
       {/* Manual Invite Code Join Gate */}

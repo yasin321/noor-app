@@ -46,7 +46,7 @@ function useActiveKhatmCircles() {
   return { circles, activeCircles, leadCircle, showOnHome, reload };
 }
 
-export function RemindersKhatmHeroCard({ onOpenAuth }: { onOpenAuth?: () => void }) {
+export function RemindersKhatmHeroCard({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' | 'signup', banner?: string) => void }) {
   const { theme } = useTheme();
   const { activeCircles, leadCircle, reload } = useActiveKhatmCircles();
   const [modalOpen, setModalOpen] = useState(false);
@@ -222,9 +222,9 @@ export function RemindersKhatmHeroCard({ onOpenAuth }: { onOpenAuth?: () => void
             initialView={initialView}
             initialCircle={selectedCircle}
             onClose={() => setModalOpen(false)}
-            onOpenAuth={() => {
+            onOpenAuth={(m, b) => {
               setModalOpen(false);
-              onOpenAuth?.();
+              onOpenAuth?.(m, b);
             }}
             onCirclesChanged={() => void reload()}
           />
@@ -234,7 +234,7 @@ export function RemindersKhatmHeroCard({ onOpenAuth }: { onOpenAuth?: () => void
   );
 }
 
-export function HomeActiveKhatmStrip({ onOpenAuth }: { onOpenAuth?: () => void }) {
+export function HomeActiveKhatmStrip({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' | 'signup', banner?: string) => void }) {
   const { theme } = useTheme();
   const { leadCircle, showOnHome, reload } = useActiveKhatmCircles();
   const [modalOpen, setModalOpen] = useState(false);
@@ -296,9 +296,9 @@ export function HomeActiveKhatmStrip({ onOpenAuth }: { onOpenAuth?: () => void }
             initialView="detail"
             initialCircle={leadCircle}
             onClose={() => setModalOpen(false)}
-            onOpenAuth={() => {
+            onOpenAuth={(m, b) => {
               setModalOpen(false);
-              onOpenAuth?.();
+              onOpenAuth?.(m, b);
             }}
             onCirclesChanged={() => void reload()}
           />

@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { Users, Check } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { getSavedAvatarId, saveAvatarId } from '@/lib/khatmAvatars';
+import { NoorAvatarBadge, NoorAvatarPicker } from '@/components/NoorAvatarBadge';
 import {
   loadKhatmSettings,
   saveKhatmSettings,
@@ -10,7 +13,8 @@ import {
 
 export function KhatmSettingsCard() {
   const { theme } = useTheme();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
+  const [avatarId, setAvatarId] = useState<string>(() => profile?.avatar_id || getSavedAvatarId());
   const [settings, setSettings] = useState<KhatmGlobalSettings>(() => loadKhatmSettings());
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -19,6 +23,16 @@ export function KhatmSettingsCard() {
       setSettings((prev) => ({ ...prev, defaultDisplayName: profile.display_name || '' }));
     }
   }, [profile?.display_name, settings.defaultDisplayName]);
+
+  const handlePickAvatar = (nextId: string) => {
+    const clean = saveAvatarId(nextId);
+    setAvatarId(clean);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 1600);
+    if (user?.id && isSupabaseConfigured && !user.id.startsWith('local_')) {
+      void supabase.from('profiles').update({ avatar_id: clean }).eq('id', user.id);
+    }
+  };
 
   const update = (patch: Partial<KhatmGlobalSettings>) => {
     const updated = saveKhatmSettings(patch);
@@ -106,6 +120,24 @@ export function KhatmSettingsCard() {
             borderColor: theme.border,
             color: theme.text,
           }}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-muted">
+            آواتار پروفایل شما در حلقه‌های ختم (حرف اول اسم یا نماد معنوی)
+          </span>
+          <NoorAvatarBadge
+            avatarId={avatarId}
+            displayName={settings.defaultDisplayName || profile?.display_name}
+            size="sm"
+          />
+        </div>
+        <NoorAvatarPicker
+          selectedId={avatarId}
+          displayName={settings.defaultDisplayName || profile?.display_name}
+          onSelect={handlePickAvatar}
         />
       </div>
 

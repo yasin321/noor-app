@@ -46,6 +46,13 @@ function AppContent() {
   const [tab, setTab] = useState<Tab>('home');
   const [navigationDirection, setNavigationDirection] = useState<'forward' | 'backward'>('forward');
   const [showAuth, setShowAuth] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState<'signin' | 'signup'>('signin');
+  const [authContextBanner, setAuthContextBanner] = useState<string | null>(null);
+  const openAuthWithContext = (mode: 'signin' | 'signup' = 'signin', banner?: string) => {
+    setAuthInitialMode(mode);
+    setAuthContextBanner(banner ?? null);
+    setShowAuth(true);
+  };
   const [deepLinkKhatmCode, setDeepLinkKhatmCode] = useState<string | null>(() => {
     try {
       const w = window as unknown as { __noorPendingKhatmCode?: string };
@@ -196,6 +203,8 @@ function AppContent() {
   // سینک خودکار استاندارد (Debounce 8s + پس‌زمینه + بازگشت اینترنت) + ادغام خودکار سابقه ختم مهمان
   useEffect(() => {
     if (loading || !user?.id) return;
+    setShowAuth(false);
+    setAuthContextBanner(null);
     void claimGuestKhatmsForUser(user.id);
     return installAutoCloudSync(user.id);
   }, [loading, user?.id]);
@@ -255,7 +264,30 @@ function AppContent() {
   if (showAuth && !user) {
     return (
       <Suspense fallback={<div className="min-h-screen" style={{ background: 'var(--bg)' }} />}>
-        <AuthScreen onBack={() => setShowAuth(false)} />
+        <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg)' }}>
+          {authContextBanner && (
+            <div
+              className="mx-4 mt-3 rounded-2xl px-3.5 py-2.5 border text-xs font-bold text-center leading-relaxed"
+              dir="rtl"
+              style={{
+                background: 'rgba(16, 185, 129, 0.14)',
+                borderColor: 'rgba(52, 211, 153, 0.45)',
+                color: '#A7F3D0',
+              }}
+            >
+              {authContextBanner}
+            </div>
+          )}
+          <div className="flex-1">
+            <AuthScreen
+              initialMode={authInitialMode}
+              onBack={() => {
+                setShowAuth(false);
+                setAuthContextBanner(null);
+              }}
+            />
+          </div>
+        </div>
       </Suspense>
     );
   }
@@ -292,10 +324,10 @@ function AppContent() {
             </div>
           }
         >
-          {tab === 'home' && <HomeScreen onNavigate={navigateTo} onOpenAuth={() => setShowAuth(true)} />}
+          {tab === 'home' && <HomeScreen onNavigate={navigateTo} onOpenAuth={openAuthWithContext} />}
           {tab === 'tasbih' && <TasbihCounter onNavigate={navigateTo} />}
           {tab === 'library' && <LibraryScreen onNavigate={navigateTo} />}
-          {tab === 'reminders' && <RemindersScreen onOpenAuth={() => setShowAuth(true)} />}
+          {tab === 'reminders' && <RemindersScreen onOpenAuth={openAuthWithContext} />}
           {tab === 'settings' && <SettingsScreen onExitGuest={() => setShowAuth(true)} />}
         </Suspense>
       </main>
@@ -304,7 +336,7 @@ function AppContent() {
           <KhatmWebJoinGate
             inviteCode={deepLinkKhatmCode}
             onClose={() => setDeepLinkKhatmCode(null)}
-            onOpenAuth={() => setShowAuth(true)}
+            onOpenAuth={openAuthWithContext}
             onJoined={(joined) => {
               setDeepLinkKhatmCode(null);
               setDeepLinkCircle(joined);
@@ -318,7 +350,7 @@ function AppContent() {
             initialView="detail"
             initialCircle={deepLinkCircle}
             onClose={() => setDeepLinkCircle(null)}
-            onOpenAuth={() => setShowAuth(true)}
+            onOpenAuth={openAuthWithContext}
           />
         </Suspense>
       )}

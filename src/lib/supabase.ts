@@ -44,4 +44,7 @@ export type Profile = {
   theme_id: string;
   adhan_id: string;
   phone?: string | null;
+  avatar_id?: string | null;
+  subscription_tier?: 'free' | 'plus' | 'pro' | null;
+  subscription_expires_at?: string | null;
 };

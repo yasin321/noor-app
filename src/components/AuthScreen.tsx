@@ -30,12 +30,18 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { jalaliMonths } from '@/lib/jalali';
 import type { UserBirthday } from '@/lib/inboxService';
 
-export function AuthScreen({ onBack }: { onBack?: () => void }) {
+export function AuthScreen({
+  onBack,
+  initialMode = 'signin',
+}: {
+  onBack?: () => void;
+  initialMode?: 'signin' | 'signup';
+}) {
   const { theme } = useTheme();
   const { signIn, signUp } = useAuth();
   const { lang, dir, isRtl, t, formatDigits } = useI18n();
 
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>(initialMode);
   const [phoneInput, setPhoneInput] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

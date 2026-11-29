@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { loadKhatmSettings, saveKhatmSettings } from '@/lib/khatmSettings';
+import { getSavedAvatarId, saveAvatarId } from '@/lib/khatmAvatars';
 import {
   loadAdhanStudio,
   loadQuranContinuity,
@@ -136,6 +137,7 @@ export async function syncLocalStateToCloud(userId: string | null | undefined): 
       adhanStudio: loadAdhanStudio(),
       mosqueTravel: loadMosqueAndTravel(),
       khatmSettings: loadKhatmSettings(),
+      avatarId: getSavedAvatarId(),
       device_snapshot: collectDeviceUserSnapshot(),
     };
     const quranState = loadQuranContinuity();
@@ -244,6 +246,11 @@ export async function pullCloudStateToLocal(userId: string | null | undefined): 
       if (settings.khatmSettings && typeof settings.khatmSettings === 'object') {
         if (freshDevice || !localStorage.getItem('noor_khatm_settings_v1')) {
           saveKhatmSettings(settings.khatmSettings as Record<string, unknown>);
+        }
+      }
+      if (typeof settings.avatarId === 'string') {
+        if (freshDevice || !localStorage.getItem('noor_profile_avatar_id_v1')) {
+          saveAvatarId(settings.avatarId);
         }
       }
 

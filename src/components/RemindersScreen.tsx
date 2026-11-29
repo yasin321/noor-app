@@ -198,7 +198,7 @@ const SMART_PRESETS: SmartPresetItem[] = [
   },
 ];
 
-export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: () => void } = {}) {
+export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' | 'signup', banner?: string) => void } = {}) {
   const { theme } = useTheme();
   const { profile } = useAuth();
   const { lang, dir, isRtl, t, formatDigits } = useI18n();

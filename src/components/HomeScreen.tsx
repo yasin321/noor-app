@@ -353,7 +353,7 @@ function getDynamicDailyHourlySuggestion(now: Date): DailyHourlySuggestion {
 }
 
 // === START_2026_MASTER_HOMESCREEN ===
-export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) => void; onOpenAuth?: () => void }) {
+export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) => void; onOpenAuth?: (mode?: 'signin' | 'signup', banner?: string) => void }) {
   const { theme } = useTheme();
   const { profile } = useAuth();
   const { lang, dir, isRtl, t, formatDigits, prayerName } = useI18n();

@@ -1,4 +1,5 @@
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { supabase, isSupabaseConfigured, type Profile } from '@/lib/supabase';
+import { getSavedAvatarId, sanitizeAvatarId } from '@/lib/khatmAvatars';
 import { loadKhatmSettings } from '@/lib/khatmSettings';
 
 export type KhatmType = 'salawat' | 'dhikr' | 'surah' | 'dua';
@@ -7,9 +8,37 @@ export type KhatmParticipationMode = 'free' | 'assigned';
 export type KhatmPrivacyMode = 'public' | 'private' | 'selectable';
 export type KhatmNoteType = 'quick' | 'system' | 'milestone' | 'memorial' | 'owner';
 
+export const KHATM_FREE_MONTHLY_LIMIT = 2;
+export const KHATM_FREE_ACTIVE_LIMIT = 2;
+export const KHATM_FREE_MAX_MEMBERS = 25;
+export const KHATM_VIP_MAX_MEMBERS = 200;
+export const REQUIRE_AUTH_FOR_KHATM_JOIN = true;
+
+export interface KhatmQuotaStatus {
+  tier: 'free' | 'plus' | 'pro';
+  isVip: boolean;
+  monthlyUsed: number;
+  monthlyLimit: number;
+  activeOwnedCount: number;
+  activeLimit: number;
+  maxMembersPerKhatm: number;
+  canCreate: boolean;
+  expiresAt: string | null;
+}
+
+export function isProfileVip(profile?: Pick<Profile, 'subscription_tier' | 'subscription_expires_at'> | null): boolean {
+  if (!profile) return false;
+  const tier = profile.subscription_tier;
+  if (tier !== 'plus' && tier !== 'pro') return false;
+  if (!profile.subscription_expires_at) return true;
+  const exp = new Date(profile.subscription_expires_at).getTime();
+  return Number.isFinite(exp) && exp > Date.now();
+}
+
 export interface KhatmMemberView {
   id: string;
   displayName: string;
+  avatarId?: string;
   role: 'owner' | 'member';
   isMe: boolean;
   hideCount: boolean;
@@ -52,6 +81,7 @@ export interface KhatmCircleSnapshot {
   myAssignedCount: number;
   myHideCount: boolean;
   memberCount: number;
+  maxMembers?: number;
   members: KhatmMemberView[];
   notes: KhatmNote[];
   syncMode?: 'cloud' | 'local';
@@ -69,8 +99,10 @@ export interface CreateKhatmInput {
   privacyMode?: KhatmPrivacyMode;
   endsAt?: string | null;
   ownerDisplayName?: string;
+  ownerAvatarId?: string;
   ownerHideCount?: boolean;
   ownerAssignedCount?: number;
+  ownerIsVip?: boolean;
 }
 
 export interface RecordContributionResult {
@@ -105,6 +137,7 @@ interface LocalMemberRecord {
   userId: string | null;
   guestToken: string | null;
   displayName: string;
+  avatarId?: string;
   role: 'owner' | 'member';
   hideCount: boolean;
   contributedCount: number;
@@ -249,6 +282,7 @@ function buildLocalSnapshot(
     return {
       id: m.id,
       displayName: m.displayName,
+      avatarId: sanitizeAvatarId(m.avatarId),
       role: m.role,
       isMe,
       hideCount: m.hideCount,
@@ -306,6 +340,44 @@ function normalizeCloudSnapshot(raw: unknown): KhatmCircleSnapshot | null {
     members: Array.isArray(obj.members) ? obj.members : [],
     notes: Array.isArray(obj.notes) ? obj.notes : [],
     syncMode: 'cloud',
+  };
+}
+
+export async function getMyKhatmQuota(
+  userId?: string | null,
+  profile?: Pick<Profile, 'subscription_tier' | 'subscription_expires_at'> | null
+): Promise<KhatmQuotaStatus> {
+  if (userId && (await canUseCloudRpc(userId))) {
+    try {
+      const { data, error } = await supabase.rpc('noor_get_khatm_quota');
+      if (!error && data && typeof data === 'object') {
+        return data as KhatmQuotaStatus;
+      }
+    } catch {}
+  }
+
+  const vip = isProfileVip(profile);
+  const tier: 'free' | 'plus' | 'pro' = vip ? (profile?.subscription_tier === 'pro' ? 'pro' : 'plus') : 'free';
+  const thirtyDaysAgo = Date.now() - 30 * 86_400_000;
+  const db = readLocalDb();
+  const owned = userId ? db.filter((c) => c.ownerUserId === userId) : [];
+  const monthlyUsed = owned.filter(
+    (c) => c.status !== 'cancelled' && new Date(c.createdAt).getTime() >= thirtyDaysAgo
+  ).length;
+  const activeOwnedCount = owned.filter((c) => c.status === 'active' || c.status === 'paused').length;
+  const monthlyLimit = vip ? 9999 : KHATM_FREE_MONTHLY_LIMIT;
+  const activeLimit = vip ? 9999 : KHATM_FREE_ACTIVE_LIMIT;
+
+  return {
+    tier,
+    isVip: vip,
+    monthlyUsed,
+    monthlyLimit,
+    activeOwnedCount,
+    activeLimit,
+    maxMembersPerKhatm: vip ? KHATM_VIP_MAX_MEMBERS : KHATM_FREE_MAX_MEMBERS,
+    canCreate: Boolean(userId) && (vip || (monthlyUsed < monthlyLimit && activeOwnedCount < activeLimit)),
+    expiresAt: profile?.subscription_expires_at ?? null,
   };
 }
 
@@ -379,19 +451,43 @@ export async function createKhatmCircle(
         p_owner_hide_count: ownerHideCount,
         p_owner_assigned_count: ownerAssignedCount,
       });
-      if (!error) {
+      if (error) {
+        const msg = String(error.message || '');
+        if (msg.includes('KHATM_QUOTA_EXCEEDED') || msg.includes('KHATM_ACTIVE_QUOTA_EXCEEDED')) {
+          throw new Error('KHATM_QUOTA_EXCEEDED');
+        }
+        if (msg.includes('AUTH_REQUIRED')) {
+          throw new Error('AUTH_REQUIRED');
+        }
+      } else {
         const snap = normalizeCloudSnapshot(data);
         if (snap) {
           if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('noor-khatm-updated'));
           return snap;
         }
       }
-    } catch {}
+    } catch (err) {
+      if (err instanceof Error && (err.message === 'KHATM_QUOTA_EXCEEDED' || err.message === 'AUTH_REQUIRED')) {
+        throw err;
+      }
+    }
   }
 
   const guestToken = getOrCreateGuestToken();
   const nowIso = new Date().toISOString();
   const db = readLocalDb();
+
+  if (userId && !input.ownerIsVip) {
+    const thirtyDaysAgo = Date.now() - 30 * 86_400_000;
+    const owned = db.filter((c) => c.ownerUserId === userId);
+    const monthlyUsed = owned.filter(
+      (c) => c.status !== 'cancelled' && new Date(c.createdAt).getTime() >= thirtyDaysAgo
+    ).length;
+    const activeOwned = owned.filter((c) => c.status === 'active' || c.status === 'paused').length;
+    if (monthlyUsed >= KHATM_FREE_MONTHLY_LIMIT || activeOwned >= KHATM_FREE_ACTIVE_LIMIT) {
+      throw new Error('KHATM_QUOTA_EXCEEDED');
+    }
+  }
   let code = generateInviteCode();
   while (db.some((c) => c.inviteCode === code)) code = generateInviteCode();
 
@@ -422,6 +518,7 @@ export async function createKhatmCircle(
         userId: userId ?? null,
         guestToken: userId ? null : guestToken,
         displayName: ownerDisplayName,
+        avatarId: sanitizeAvatarId(input.ownerAvatarId || getSavedAvatarId()),
         role: 'owner',
         hideCount: ownerHideCount,
         contributedCount: 0,
@@ -477,6 +574,7 @@ export async function joinKhatmByInviteCode(
   inviteCode: string,
   options: {
     displayName: string;
+    avatarId?: string;
     hideCount?: boolean;
     assignedCount?: number;
     userId?: string | null;
@@ -498,14 +596,22 @@ export async function joinKhatmByInviteCode(
         p_hide_count: hideCount,
         p_assigned_count: assignedCount,
       });
-      if (!error) {
+      if (error) {
+        const msg = String(error.message || '');
+        if (msg.includes('AUTH_REQUIRED_TO_JOIN')) throw new Error('AUTH_REQUIRED_TO_JOIN');
+        if (msg.includes('KHATM_FULL')) throw new Error('ظرفیت این حلقه تکمیل شده است.');
+      } else {
         const snap = normalizeCloudSnapshot(data);
         if (snap) {
           if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('noor-khatm-updated'));
           return snap;
         }
       }
-    } catch {}
+    } catch (err) {
+      if (err instanceof Error && (err.message === 'AUTH_REQUIRED_TO_JOIN' || err.message.includes('ظرفیت'))) {
+        throw err;
+      }
+    }
   }
 
   const db = readLocalDb();
@@ -522,8 +628,10 @@ export async function joinKhatmByInviteCode(
   );
   const nowIso = new Date().toISOString();
 
+  const memberAvatar = sanitizeAvatarId(options.avatarId || getSavedAvatarId());
   if (existing) {
     existing.displayName = displayName;
+    existing.avatarId = memberAvatar;
     existing.hideCount = hideCount;
   } else {
     const activeAssigned = rec.members
@@ -539,6 +647,7 @@ export async function joinKhatmByInviteCode(
       userId: options.userId ?? null,
       guestToken: options.userId ? null : guestToken,
       displayName,
+      avatarId: memberAvatar,
       role: 'member',
       hideCount,
       contributedCount: 0,
