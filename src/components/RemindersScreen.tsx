@@ -21,6 +21,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { useTheme } from '@/hooks/useTheme';
+import { RemindersKhatmHeroCard } from '@/components/KhatmEntryCards';
 import { useBackHandler } from '@/lib/backNavigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useI18n, type AppLang } from '@/i18n';
@@ -197,7 +198,7 @@ const SMART_PRESETS: SmartPresetItem[] = [
   },
 ];
 
-export function RemindersScreen() {
+export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: () => void } = {}) {
   const { theme } = useTheme();
   const { profile } = useAuth();
   const { lang, dir, isRtl, t, formatDigits } = useI18n();
@@ -387,6 +388,9 @@ export function RemindersScreen() {
           );
         })}
       </div>
+
+      {/* ۰. حلقه ختم خانوادگی و ذکر مشترک */}
+      <RemindersKhatmHeroCard onOpenAuth={onOpenAuth} />
 
       {/* ۱. بخش مدیریت یکپارچه سوره‌های کوک‌شده (نمایش مشخصات کامل + سوییچ + ویرایش + حذف) */}
       {showSurahsSection && (

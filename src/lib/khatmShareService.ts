@@ -62,6 +62,11 @@ export function extractKhatmCodeFromUrl(href?: string): string | null {
 
     const pathMatch = parsed.pathname.match(/\/join\/([A-Za-z0-9_-]{4,24})/i);
     if (pathMatch?.[1]) return pathMatch[1].toUpperCase();
+
+    if (parsed.protocol === 'noor:' && parsed.hostname.toLowerCase() === 'khatm') {
+      const seg = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      if (seg && /^[A-Za-z0-9_-]{4,24}$/.test(seg)) return seg.toUpperCase();
+    }
   } catch {
     const fallback = raw.match(/[?&]khatm=([A-Za-z0-9_-]{4,24})/i);
     if (fallback?.[1]) return fallback[1].toUpperCase();

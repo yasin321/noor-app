@@ -9,6 +9,8 @@ const TasbihCounter = lazy(() => import('@/components/TasbihCounter').then((m) =
 const LibraryScreen = lazy(() => import('@/components/LibraryScreen').then((m) => ({ default: m.LibraryScreen })));
 const RemindersScreen = lazy(() => import('@/components/RemindersScreen').then((m) => ({ default: m.RemindersScreen })));
 const SettingsScreen = lazy(() => import('@/components/SettingsScreen').then((m) => ({ default: m.SettingsScreen })));
+const KhatmWebJoinGate = lazy(() => import('@/components/KhatmWebJoinGate').then((m) => ({ default: m.KhatmWebJoinGate })));
+const KhatmHubModal = lazy(() => import('@/components/KhatmHubModal').then((m) => ({ default: m.KhatmHubModal })));
 import { NotificationPermissionModal } from '@/components/NotificationPermissionModal';
 const AppTutorialModal = lazy(() => import('@/components/AppTutorialModal').then((m) => ({ default: m.AppTutorialModal })));
 import { rescheduleAll, purgeLegacyPrePostAdhanReminders } from '@/lib/reminderService';
@@ -26,6 +28,8 @@ import {
 import { logEvent } from '@/lib/logger';
 import { Capacitor } from '@capacitor/core';
 import { useBackHandler } from '@/lib/backNavigation';
+import { claimGuestKhatmsForUser, type KhatmCircleSnapshot } from '@/lib/khatmService';
+import { extractKhatmCodeFromUrl } from '@/lib/khatmShareService';
 
 export function getGuestNotifEnabled(): boolean {
   try {
@@ -42,6 +46,15 @@ function AppContent() {
   const [tab, setTab] = useState<Tab>('home');
   const [navigationDirection, setNavigationDirection] = useState<'forward' | 'backward'>('forward');
   const [showAuth, setShowAuth] = useState(false);
+  const [deepLinkKhatmCode, setDeepLinkKhatmCode] = useState<string | null>(() => {
+    try {
+      const w = window as unknown as { __noorPendingKhatmCode?: string };
+      return extractKhatmCodeFromUrl() || (w.__noorPendingKhatmCode ? String(w.__noorPendingKhatmCode).toUpperCase() : null);
+    } catch {
+      return null;
+    }
+  });
+  const [deepLinkCircle, setDeepLinkCircle] = useState<KhatmCircleSnapshot | null>(null);
   const FIRST_RUN_TUTORIAL_KEY = 'noor_tutorial_seen_v1';
   const [showFirstTimeGuide, setShowFirstTimeGuide] = useState<boolean>(() => {
     try {
@@ -180,11 +193,38 @@ function AppContent() {
     return () => window.clearTimeout(timer);
   }, [loading, user?.id]);
 
-  // سینک خودکار استاندارد (Debounce 8s + پس‌زمینه + بازگشت اینترنت)
+  // سینک خودکار استاندارد (Debounce 8s + پس‌زمینه + بازگشت اینترنت) + ادغام خودکار سابقه ختم مهمان
   useEffect(() => {
     if (loading || !user?.id) return;
+    void claimGuestKhatmsForUser(user.id);
     return installAutoCloudSync(user.id);
   }, [loading, user?.id]);
+
+  // دریافت دیپ‌لینک زنده حلقه ختم از اندروید و پاک‌سازی پارامتر URL مرورگر
+  useEffect(() => {
+    try {
+      const w = window as unknown as { __noorPendingKhatmCode?: string };
+      if (w.__noorPendingKhatmCode) {
+        const code = String(w.__noorPendingKhatmCode).toUpperCase();
+        delete w.__noorPendingKhatmCode;
+        setDeepLinkKhatmCode(code);
+      }
+      if (typeof window !== 'undefined' && window.location.search.includes('khatm=')) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('khatm');
+        window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
+    } catch {}
+
+    const onNativeDeepLink = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      if (typeof detail === 'string' && detail.trim()) {
+        setDeepLinkKhatmCode(detail.trim().toUpperCase());
+      }
+    };
+    window.addEventListener('noor-khatm-deeplink', onNativeDeepLink);
+    return () => window.removeEventListener('noor-khatm-deeplink', onNativeDeepLink);
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -228,7 +268,7 @@ function AppContent() {
       onTouchMoveCapture={handleTouchMove}
       onTouchEndCapture={handleTouchEnd}
     >
-      {showFirstTimeGuide && <Suspense fallback={null}><AppTutorialModal onClose={dismissFirstTimeGuide} /></Suspense>}
+      {showFirstTimeGuide && !deepLinkKhatmCode && !deepLinkCircle && <Suspense fallback={null}><AppTutorialModal onClose={dismissFirstTimeGuide} /></Suspense>}
       {!showFirstTimeGuide && <NotificationPermissionModal />}
       <GlobalUpdateBanner />
       {livePopupMsg && (
@@ -252,13 +292,36 @@ function AppContent() {
             </div>
           }
         >
-          {tab === 'home' && <HomeScreen onNavigate={navigateTo} />}
+          {tab === 'home' && <HomeScreen onNavigate={navigateTo} onOpenAuth={() => setShowAuth(true)} />}
           {tab === 'tasbih' && <TasbihCounter onNavigate={navigateTo} />}
           {tab === 'library' && <LibraryScreen onNavigate={navigateTo} />}
-          {tab === 'reminders' && <RemindersScreen />}
+          {tab === 'reminders' && <RemindersScreen onOpenAuth={() => setShowAuth(true)} />}
           {tab === 'settings' && <SettingsScreen onExitGuest={() => setShowAuth(true)} />}
         </Suspense>
       </main>
+      {deepLinkKhatmCode && (
+        <Suspense fallback={null}>
+          <KhatmWebJoinGate
+            inviteCode={deepLinkKhatmCode}
+            onClose={() => setDeepLinkKhatmCode(null)}
+            onOpenAuth={() => setShowAuth(true)}
+            onJoined={(joined) => {
+              setDeepLinkKhatmCode(null);
+              setDeepLinkCircle(joined);
+            }}
+          />
+        </Suspense>
+      )}
+      {deepLinkCircle && (
+        <Suspense fallback={null}>
+          <KhatmHubModal
+            initialView="detail"
+            initialCircle={deepLinkCircle}
+            onClose={() => setDeepLinkCircle(null)}
+            onOpenAuth={() => setShowAuth(true)}
+          />
+        </Suspense>
+      )}
       <BottomNav active={tab} onChange={navigateTo} />
     </div>
   );

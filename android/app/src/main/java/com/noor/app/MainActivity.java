@@ -1,5 +1,8 @@
 package com.noor.app;
 
+import android.content.Intent;
+import android.net.Uri;
+
 import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.content.pm.PackageManager;
@@ -40,6 +43,7 @@ public class MainActivity extends BridgeActivity {
     private boolean splashDismissed = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastRootBackPressMs = 0L;
+    private String pendingKhatmCode = null;
 
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(
@@ -55,6 +59,8 @@ public class MainActivity extends BridgeActivity {
         attachZeroMillisecondNativeSplash();
         requestStartupNotificationPermission();
         setupSystemBackGesture();
+        captureKhatmDeepLink(getIntent());
+        handler.postDelayed(this::flushPendingKhatmDeepLink, 1200);
         try {
             WebView wv = getBridge() != null ? getBridge().getWebView() : null;
             if (wv != null && wv.getSettings() != null) {
@@ -323,6 +329,7 @@ public class MainActivity extends BridgeActivity {
     private void dismissNativeSplash(ProgressBar progressBar) {
         if (splashDismissed || nativeSplashOverlay == null) return;
         splashDismissed = true;
+        flushPendingKhatmDeepLink();
         try {
             progressBar.setProgress(100);
             ObjectAnimator fadeOut = ObjectAnimator.ofFloat(nativeSplashOverlay, View.ALPHA, 1f, 0f);
@@ -370,6 +377,56 @@ public class MainActivity extends BridgeActivity {
             lastRootBackPressMs = now;
             Toast.makeText(this, "برای خروج از نور، یک بار دیگر بازگشت را بزنید", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureKhatmDeepLink(intent);
+        handler.postDelayed(this::flushPendingKhatmDeepLink, 150);
+    }
+
+    private void captureKhatmDeepLink(Intent intent) {
+        try {
+            if (intent == null) return;
+            Uri data = intent.getData();
+            if (data == null) return;
+            String code = extractKhatmCodeFromUri(data);
+            if (code != null && !code.isEmpty()) {
+                pendingKhatmCode = code;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private String extractKhatmCodeFromUri(Uri uri) {
+        if (uri == null) return null;
+        String candidate = uri.getQueryParameter("khatm");
+        if (candidate == null && "noor".equalsIgnoreCase(uri.getScheme()) && "khatm".equalsIgnoreCase(uri.getHost())) {
+            String pathSeg = uri.getLastPathSegment();
+            if (pathSeg != null && !pathSeg.isEmpty()) candidate = pathSeg;
+        }
+        if (candidate == null && uri.getPath() != null && uri.getPath().contains("/join/")) {
+            String[] parts = uri.getPath().split("/join/");
+            if (parts.length > 1) candidate = parts[1].split("/")[0];
+        }
+        if (candidate == null) return null;
+        String clean = candidate.trim().toUpperCase();
+        return clean.matches("^[A-Z0-9_-]{4,24}$") ? clean : null;
+    }
+
+    private void flushPendingKhatmDeepLink() {
+        try {
+            if (pendingKhatmCode == null) return;
+            WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+            if (wv == null) return;
+            final String code = pendingKhatmCode;
+            pendingKhatmCode = null;
+            wv.evaluateJavascript(
+                    "(function(){ try { window.__noorPendingKhatmCode='" + code + "'; window.dispatchEvent(new CustomEvent('noor-khatm-deeplink',{detail:'" + code + "'})); } catch(e){} })()",
+                    null
+            );
+        } catch (Exception ignored) {}
     }
 
     private void requestStartupNotificationPermission() {

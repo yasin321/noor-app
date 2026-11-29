@@ -9,6 +9,7 @@ import { NoorLivingSkyCard } from '@/components/NoorLivingSkyCard';
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, Bell, BellOff, Compass, Sparkles, LocateFixed, Navigation, BookOpen, Sliders, Calendar } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
+import { HomeActiveKhatmStrip } from '@/components/KhatmEntryCards';
 import { useBackHandler } from '@/lib/backNavigation';
 import { useI18n } from '@/i18n';
 import { getCityDisplayName, getCountryDisplayName, findNearestCity } from '@/lib/cities';
@@ -352,7 +353,7 @@ function getDynamicDailyHourlySuggestion(now: Date): DailyHourlySuggestion {
 }
 
 // === START_2026_MASTER_HOMESCREEN ===
-export function HomeScreen({ onNavigate }: { onNavigate: (tab: any) => void }) {
+export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) => void; onOpenAuth?: () => void }) {
   const { theme } = useTheme();
   const { profile } = useAuth();
   const { lang, dir, isRtl, t, formatDigits, prayerName } = useI18n();
@@ -912,6 +913,9 @@ export function HomeScreen({ onNavigate }: { onNavigate: (tab: any) => void }) {
             <span className="text-[11px] font-black" style={{ color: theme.accent }}>{t('home.dockQibla')}</span>
           </button>
         </div>
+
+        {/* ۳.۵ نوار هوشمند حلقه ختم فعال (فقط در صورت عضویت و فعال بودن در تنظیمات) */}
+        <HomeActiveKhatmStrip onOpenAuth={onOpenAuth} />
 
         {/* ۴. جدول ستونی اوقات شرعی امروز */}
         <div
