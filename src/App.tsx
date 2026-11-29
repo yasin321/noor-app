@@ -56,7 +56,14 @@ function AppContent() {
   const [deepLinkKhatmCode, setDeepLinkKhatmCode] = useState<string | null>(() => {
     try {
       const w = window as unknown as { __noorPendingKhatmCode?: string };
-      return extractKhatmCodeFromUrl() || (w.__noorPendingKhatmCode ? String(w.__noorPendingKhatmCode).toUpperCase() : null);
+      const fromUrl = extractKhatmCodeFromUrl();
+      const fromNative = w.__noorPendingKhatmCode ? String(w.__noorPendingKhatmCode).toUpperCase() : null;
+      const fromSession = sessionStorage.getItem('noor_pending_khatm_code_v1');
+      const resolved = fromUrl || fromNative || (fromSession ? fromSession.trim().toUpperCase() : null);
+      if (resolved) {
+        sessionStorage.setItem('noor_pending_khatm_code_v1', resolved);
+      }
+      return resolved;
     } catch {
       return null;
     }
@@ -205,6 +212,12 @@ function AppContent() {
     if (loading || !user?.id) return;
     setShowAuth(false);
     setAuthContextBanner(null);
+    try {
+      const pending = sessionStorage.getItem('noor_pending_khatm_code_v1');
+      if (pending && pending.trim()) {
+        setDeepLinkKhatmCode((cur) => cur || pending.trim().toUpperCase());
+      }
+    } catch {}
     void claimGuestKhatmsForUser(user.id);
     return installAutoCloudSync(user.id);
   }, [loading, user?.id]);
@@ -228,7 +241,9 @@ function AppContent() {
     const onNativeDeepLink = (ev: Event) => {
       const detail = (ev as CustomEvent<string>).detail;
       if (typeof detail === 'string' && detail.trim()) {
-        setDeepLinkKhatmCode(detail.trim().toUpperCase());
+        const clean = detail.trim().toUpperCase();
+        try { sessionStorage.setItem('noor_pending_khatm_code_v1', clean); } catch {}
+        setDeepLinkKhatmCode(clean);
       }
     };
     window.addEventListener('noor-khatm-deeplink', onNativeDeepLink);

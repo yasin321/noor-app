@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Users,
@@ -23,10 +23,20 @@ import {
   REQUIRE_AUTH_FOR_KHATM_JOIN,
   type KhatmCircleSnapshot,
 } from '@/lib/khatmService';
-import { getSavedAvatarId } from '@/lib/khatmAvatars';
-import { NoorAvatarBadge } from '@/components/NoorAvatarBadge';
 import { detectClientPlatform } from '@/lib/khatmShareService';
 import { getStoreListingUrl } from '@/lib/storeChannel';
+import { getSavedAvatarId } from '@/lib/khatmAvatars';
+import { NoorAvatarBadge } from '@/components/NoorAvatarBadge';
+
+export const PENDING_KHATM_SESSION_KEY = 'noor_pending_khatm_code_v1';
+export const AUTO_JOIN_KHATM_SESSION_KEY = 'noor_khatm_auto_join_v1';
+
+export function clearPendingKhatmSession(): void {
+  try {
+    sessionStorage.removeItem(PENDING_KHATM_SESSION_KEY);
+    sessionStorage.removeItem(AUTO_JOIN_KHATM_SESSION_KEY);
+  } catch {}
+}
 
 interface Props {
   inviteCode: string;
@@ -38,7 +48,16 @@ interface Props {
 export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: Props) {
   const { theme } = useTheme();
   const { user, profile } = useAuth();
-  useBackHandler(true, onClose);
+  const onJoinedRef = useRef(onJoined);
+  onJoinedRef.current = onJoined;
+  const autoJoinAttemptedRef = useRef<string | null>(null);
+
+  const handleManualClose = () => {
+    clearPendingKhatmSession();
+    onClose();
+  };
+
+  useBackHandler(true, handleManualClose);
 
   const [loading, setLoading] = useState(true);
   const [joining, setJoining] = useState(false);
@@ -49,23 +68,28 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
   const [displayName, setDisplayName] = useState<string>(
     profile?.display_name || settings.defaultDisplayName || ''
   );
+  const [hideCount, setHideCount] = useState<boolean>(settings.hideMyCountByDefault);
+  const [assignedCount, setAssignedCount] = useState<number>(1);
   const activeAvatarId = profile?.avatar_id || getSavedAvatarId();
+
+  const platform = detectClientPlatform();
 
   useEffect(() => {
     if (profile?.display_name && !displayName.trim()) {
       setDisplayName(profile.display_name);
     }
-  }, [profile?.display_name]);
-  const [hideCount, setHideCount] = useState<boolean>(settings.hideMyCountByDefault);
-  const [assignedCount, setAssignedCount] = useState<number>(1);
-
-  const platform = detectClientPlatform();
+  }, [profile?.display_name, displayName]);
 
   useEffect(() => {
+    const cleanCode = inviteCode.trim().toUpperCase();
+    try {
+      sessionStorage.setItem(PENDING_KHATM_SESSION_KEY, cleanCode);
+    } catch {}
+
     let alive = true;
     setLoading(true);
     setError(null);
-    void getKhatmByInviteCode(inviteCode, user?.id)
+    void getKhatmByInviteCode(cleanCode, user?.id)
       .then((found) => {
         if (!alive) return;
         if (!found) {
@@ -78,9 +102,9 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
           const freePool = Math.max(0, found.targetCount - found.assignedTotal);
           setAssignedCount(Math.min(Math.max(1, Math.min(5, freePool)), Math.max(1, freePool)));
         }
-        // اگر کاربر همین الان عضو فعال این حلقه است مستقیم وارد صفحه ختم شود
         if (found.myMemberId) {
-          onJoined(found);
+          clearPendingKhatmSession();
+          onJoinedRef.current(found);
         }
       })
       .catch(() => {
@@ -92,10 +116,75 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
     return () => {
       alive = false;
     };
-  }, [inviteCode, user?.id, onJoined]);
+  }, [inviteCode, user?.id]);
+
+  // عضویت و ریدایرکت خودکار پس از بازگشت از ثبت‌نام یا ورود (برای ختم‌های آزاد)
+  useEffect(() => {
+    if (!user || !circle || circle.myMemberId || joining) return;
+    if (circle.status !== 'active' && circle.status !== 'completed') return;
+    if (circle.participationMode !== 'free') return;
+
+    const cleanCode = circle.inviteCode.toUpperCase();
+    let wantsAutoJoin = false;
+    try {
+      wantsAutoJoin = sessionStorage.getItem(AUTO_JOIN_KHATM_SESSION_KEY) === cleanCode;
+    } catch {}
+    if (!wantsAutoJoin) return;
+
+    const attemptKey = `${user.id}:${cleanCode}`;
+    if (autoJoinAttemptedRef.current === attemptKey) return;
+
+    const resolvedName = (profile?.display_name || displayName || loadKhatmSettings().defaultDisplayName || '').trim();
+    if (!resolvedName && !profile) return;
+
+    autoJoinAttemptedRef.current = attemptKey;
+    const finalName = resolvedName || 'همراه نور';
+    setJoining(true);
+    setError(null);
+
+    void joinKhatmByInviteCode(circle.inviteCode, {
+      displayName: finalName,
+      avatarId: activeAvatarId,
+      hideCount,
+      assignedCount: 0,
+      userId: user.id,
+    })
+      .then((joined) => {
+        saveKhatmSettings({ defaultDisplayName: finalName });
+        clearPendingKhatmSession();
+        onJoinedRef.current(joined);
+      })
+      .catch((err) => {
+        try {
+          sessionStorage.removeItem(AUTO_JOIN_KHATM_SESSION_KEY);
+        } catch {}
+        setError(err instanceof Error ? err.message : 'امکان پیوستن خودکار فراهم نشد. دوباره تلاش کنید.');
+      })
+      .finally(() => {
+        setJoining(false);
+      });
+  }, [user, profile, circle, displayName, activeAvatarId, hideCount, joining]);
+
+  const triggerAuthFlow = (mode: 'signin' | 'signup') => {
+    if (!circle) return;
+    const cleanCode = circle.inviteCode.toUpperCase();
+    try {
+      sessionStorage.setItem(PENDING_KHATM_SESSION_KEY, cleanCode);
+      sessionStorage.setItem(AUTO_JOIN_KHATM_SESSION_KEY, cleanCode);
+    } catch {}
+    const banner =
+      mode === 'signup'
+        ? `🌙 دعوت به «${circle.title}» — پس از ثبت‌نام خودکار وارد این حلقه می‌شوید.`
+        : `🌙 ورود برای پیوستن خودکار به حلقه «${circle.title}»`;
+    onOpenAuth?.(mode, banner);
+  };
 
   const handleJoin = async () => {
     if (!circle) return;
+    if (REQUIRE_AUTH_FOR_KHATM_JOIN && !user) {
+      triggerAuthFlow('signup');
+      return;
+    }
     const cleanName = displayName.trim();
     if (!cleanName) {
       setError('لطفاً یک نام نمایشی کوتاه وارد کنید تا خانواده شما را بشناسند.');
@@ -105,10 +194,6 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
     setError(null);
     try {
       saveKhatmSettings({ defaultDisplayName: cleanName });
-      if (REQUIRE_AUTH_FOR_KHATM_JOIN && !user) {
-        onOpenAuth?.('signup', `برای پیوستن به «${circle.title}» ابتدا در ۱۰ ثانیه حساب نور بسازید یا وارد شوید.`);
-        return;
-      }
       const joined = await joinKhatmByInviteCode(circle.inviteCode, {
         displayName: cleanName,
         avatarId: activeAvatarId,
@@ -116,7 +201,8 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
         assignedCount: circle.participationMode === 'assigned' ? assignedCount : 0,
         userId: user?.id ?? null,
       });
-      onJoined(joined);
+      clearPendingKhatmSession();
+      onJoinedRef.current(joined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'امکان عضویت در حلقه فراهم نشد.');
     } finally {
@@ -135,7 +221,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
       className="fixed inset-0 z-[1010] flex items-center justify-center p-4 animate-fade-in"
       style={{ background: 'rgba(2, 12, 11, 0.86)', backdropFilter: 'blur(10px)' }}
       dir="rtl"
-      onClick={onClose}
+      onClick={handleManualClose}
     >
       <div
         className="w-full max-w-md rounded-[28px] border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
@@ -162,7 +248,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleManualClose}
             aria-label="بستن"
             className="w-8 h-8 rounded-xl flex items-center justify-center border"
             style={{ background: theme.bg, borderColor: theme.border, color: theme.textMuted }}
@@ -183,7 +269,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
               <p className="text-xs font-bold text-app leading-relaxed">{error}</p>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleManualClose}
                 className="px-5 py-2.5 rounded-2xl text-xs font-black"
                 style={{ background: theme.primary, color: theme.bg }}
               >
@@ -192,7 +278,6 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
             </div>
           ) : (
             <>
-              {/* پیش‌نمایش بازِ نیت و پیشرفت زنده (Value First بدون دیوار لاگین) */}
               <div
                 className="rounded-3xl p-4 border space-y-3"
                 style={{ background: theme.bg, borderColor: theme.border }}
@@ -221,14 +306,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
 
                   <div className="relative w-[74px] h-[74px] shrink-0 flex items-center justify-center">
                     <svg className="w-full h-full -rotate-90" viewBox="0 0 76 76">
-                      <circle
-                        cx="38"
-                        cy="38"
-                        r={radius}
-                        fill="none"
-                        stroke="rgba(255,255,255,0.12)"
-                        strokeWidth="6"
-                      />
+                      <circle cx="38" cy="38" r={radius} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="6" />
                       <circle
                         cx="38"
                         cy="38"
@@ -270,7 +348,6 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                 </div>
               )}
 
-              {/* دروازه احراز هویت پیش از ورود به حلقه (آیفون وب + اندروید) */}
               {circle.status === 'active' || circle.status === 'completed' ? (
                 REQUIRE_AUTH_FOR_KHATM_JOIN && !user ? (
                   <div
@@ -288,17 +365,12 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                         برای پیوستن به حلقه ابتدا ثبت‌نام یا ورود کنید
                       </h4>
                       <p className="text-[11px] text-muted leading-relaxed">
-                        پس از ثبت‌نام کوتاه در مرورگر (آیفون یا اندروید) یا اپلیکیشن، به‌صورت خودکار به همین حلقه برمی‌گردید و سهم شما برای همیشه ذخیره می‌شود.
+                        پس از ثبت‌نام کوتاه در مرورگر (آیفون یا اندروید) یا اپلیکیشن، به‌صورت خودکار وارد همین حلقه می‌شوید و سهم شما برای همیشه ذخیره می‌ماند.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        onOpenAuth?.(
-                          'signup',
-                          `🌙 دعوت به «${circle.title}» — پس از ثبت‌نام خودکار به این حلقه برمی‌گردید.`
-                        )
-                      }
+                      onClick={() => triggerAuthFlow('signup')}
                       className="w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 shadow-lg"
                       style={{ background: theme.primary, color: theme.bg }}
                     >
@@ -307,12 +379,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        onOpenAuth?.(
-                          'signin',
-                          `🌙 ورود برای پیوستن به حلقه «${circle.title}»`
-                        )
-                      }
+                      onClick={() => triggerAuthFlow('signin')}
                       className="w-full py-2.5 rounded-2xl text-xs font-bold border"
                       style={{ borderColor: theme.border, color: theme.accent }}
                     >
@@ -323,128 +390,112 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                     </p>
                   </div>
                 ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2.5 rounded-2xl p-2.5 border" style={{ background: theme.bg, borderColor: theme.border }}>
-                    <NoorAvatarBadge avatarId={activeAvatarId} displayName={displayName} size="md" />
-                    <div className="min-w-0 text-right">
-                      <p className="text-[11px] font-black text-app truncate">{displayName || 'عضو نور'}</p>
-                      <p className="text-[10px] text-muted">حساب شما متصل است · آماده پیوستن به حلقه</p>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="khatm-join-display-name"
-                      className="block text-xs font-black text-app"
-                    >
-                      نام نمایشی شما در حلقه
-                    </label>
-                    <input
-                      id="khatm-join-display-name"
-                      type="text"
-                      maxLength={40}
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="مثلاً: مریم، مامان، رضا..."
-                      className="w-full rounded-2xl px-3.5 py-3 text-xs font-bold border outline-none"
-                      style={{ background: theme.bg, borderColor: theme.border, color: theme.text }}
-                    />
-                  </div>
-
-                  {circle.participationMode === 'assigned' && circle.status === 'active' && freePool > 0 && (
-                    <div
-                      className="rounded-2xl p-3 border space-y-2"
-                      style={{ background: theme.bg, borderColor: theme.border }}
-                    >
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-app">سهم پیشنهادی شما ({circle.unitLabel})</span>
-                        <span className="text-[11px]" style={{ color: theme.accent }}>
-                          باقی‌مانده آزاد: {toFaDigits(freePool)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {[1, 2, 5, 10]
-                          .filter((n) => n <= freePool)
-                          .map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              onClick={() => setAssignedCount(n)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-black border"
-                              style={{
-                                background: assignedCount === n ? theme.primary : theme.surface,
-                                color: assignedCount === n ? theme.bg : theme.textMuted,
-                                borderColor: assignedCount === n ? theme.primary : theme.border,
-                              }}
-                            >
-                              {toFaDigits(n)}
-                            </button>
-                          ))}
-                        <input
-                          type="number"
-                          min={0}
-                          max={freePool}
-                          value={assignedCount}
-                          onChange={(e) =>
-                            setAssignedCount(Math.max(0, Math.min(freePool, Number(e.target.value) || 0)))
-                          }
-                          className="w-20 rounded-xl px-2.5 py-1.5 text-xs font-black border text-center outline-none"
-                          style={{ background: theme.surface, borderColor: theme.border, color: theme.text }}
-                        />
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2.5 rounded-2xl p-2.5 border" style={{ background: theme.bg, borderColor: theme.border }}>
+                      <NoorAvatarBadge avatarId={activeAvatarId} displayName={displayName} size="md" />
+                      <div className="min-w-0 text-right">
+                        <p className="text-[11px] font-black text-app truncate">{displayName || 'عضو نور'}</p>
+                        <p className="text-[10px] text-muted">حساب شما متصل است · آماده پیوستن به حلقه</p>
                       </div>
                     </div>
-                  )}
 
-                  {circle.privacyMode === 'selectable' && (
-                    <button
-                      type="button"
-                      onClick={() => setHideCount((v) => !v)}
-                      className="w-full rounded-2xl p-3 border flex items-center justify-between gap-2 text-right"
-                      style={{
-                        background: theme.bg,
-                        borderColor: hideCount ? theme.primary : theme.border,
-                      }}
-                    >
-                      <span className="text-[11px] font-bold text-app">
-                        عدد سهم من برای بقیه اعضا مخفی بماند (فقط نام من دیده شود)
-                      </span>
-                      <span
-                        className="w-5 h-5 rounded-lg flex items-center justify-center border shrink-0"
+                    <div className="space-y-1.5">
+                      <label htmlFor="khatm-join-display-name" className="block text-xs font-black text-app">
+                        نام نمایشی شما در حلقه
+                      </label>
+                      <input
+                        id="khatm-join-display-name"
+                        type="text"
+                        maxLength={40}
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        placeholder="مثلاً: مریم، مامان، رضا..."
+                        className="w-full rounded-2xl px-3.5 py-3 text-xs font-bold border outline-none"
+                        style={{ background: theme.bg, borderColor: theme.border, color: theme.text }}
+                      />
+                    </div>
+
+                    {circle.participationMode === 'assigned' && circle.status === 'active' && freePool > 0 && (
+                      <div className="rounded-2xl p-3 border space-y-2" style={{ background: theme.bg, borderColor: theme.border }}>
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span className="text-app">سهم پیشنهادی شما ({circle.unitLabel})</span>
+                          <span className="text-[11px]" style={{ color: theme.accent }}>
+                            باقی‌مانده آزاد: {toFaDigits(freePool)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {[1, 2, 5, 10]
+                            .filter((n) => n <= freePool)
+                            .map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => setAssignedCount(n)}
+                                className="px-3 py-1.5 rounded-xl text-xs font-black border"
+                                style={{
+                                  background: assignedCount === n ? theme.primary : theme.surface,
+                                  color: assignedCount === n ? theme.bg : theme.textMuted,
+                                  borderColor: assignedCount === n ? theme.primary : theme.border,
+                                }}
+                              >
+                                {toFaDigits(n)}
+                              </button>
+                            ))}
+                          <input
+                            type="number"
+                            min={0}
+                            max={freePool}
+                            value={assignedCount}
+                            onChange={(e) =>
+                              setAssignedCount(Math.max(0, Math.min(freePool, Number(e.target.value) || 0)))
+                            }
+                            className="w-20 rounded-xl px-2.5 py-1.5 text-xs font-black border text-center outline-none"
+                            style={{ background: theme.surface, borderColor: theme.border, color: theme.text }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {circle.privacyMode === 'selectable' && (
+                      <button
+                        type="button"
+                        onClick={() => setHideCount((v) => !v)}
+                        className="w-full rounded-2xl p-3 border flex items-center justify-between gap-2 text-right"
                         style={{
-                          background: hideCount ? theme.primary : 'transparent',
+                          background: theme.bg,
                           borderColor: hideCount ? theme.primary : theme.border,
                         }}
                       >
-                        {hideCount && <Check size={13} color={theme.bg} />}
-                      </span>
-                    </button>
-                  )}
+                        <span className="text-[11px] font-bold text-app">
+                          عدد سهم من برای بقیه اعضا مخفی بماند (فقط نام من دیده شود)
+                        </span>
+                        <span
+                          className="w-5 h-5 rounded-lg flex items-center justify-center border shrink-0"
+                          style={{
+                            background: hideCount ? theme.primary : 'transparent',
+                            borderColor: hideCount ? theme.primary : theme.border,
+                          }}
+                        >
+                          {hideCount && <Check size={13} color={theme.bg} />}
+                        </span>
+                      </button>
+                    )}
 
-                  <button
-                    type="button"
-                    disabled={joining}
-                    onClick={() => void handleJoin()}
-                    className="w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 shadow-lg disabled:opacity-60"
-                    style={{ background: theme.primary, color: theme.bg }}
-                  >
-                    <Users size={16} />
-                    <span>{joining ? 'در حال پیوستن...' : 'پیوستن به حلقه و ثبت سهم'}</span>
-                  </button>
-
-                  {!user && onOpenAuth && (
                     <button
                       type="button"
-                      onClick={() => onOpenAuth('signin')}
-                      className="w-full py-2 rounded-xl text-[11px] font-bold text-center underline"
-                      style={{ color: theme.accent }}
+                      disabled={joining}
+                      onClick={() => void handleJoin()}
+                      className="w-full py-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 shadow-lg disabled:opacity-60"
+                      style={{ background: theme.primary, color: theme.bg }}
                     >
-                      حساب نور دارید؟ ورود به حساب برای ذخیره همیشگی سوابق
+                      <Users size={16} />
+                      <span>{joining ? 'در حال پیوستن...' : 'پیوستن به حلقه و ثبت سهم'}</span>
                     </button>
-                  )}
 
-                  <p className="text-[10px] text-muted flex items-center justify-center gap-1">
-                    <Shield size={11} /> شماره موبایل و اطلاعات شخصی شما هرگز نمایش داده نمی‌شود.
-                  </p>
-                </div>
+                    <p className="text-[10px] text-muted flex items-center justify-center gap-1">
+                      <Shield size={11} /> شماره موبایل و اطلاعات شخصی شما هرگز نمایش داده نمی‌شود.
+                    </p>
+                  </div>
                 )
               ) : (
                 <div className="text-center text-xs text-muted py-3">
@@ -452,7 +503,6 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                 </div>
               )}
 
-              {/* راهنمای هوشمند پلتفرم: آیفون (PWA) در برابر اندروید (نصب اپ) */}
               {platform === 'ios-web' && (
                 <div
                   className="rounded-2xl p-3 border space-y-1"

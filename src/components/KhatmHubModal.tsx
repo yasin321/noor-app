@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
@@ -179,16 +179,20 @@ export function KhatmHubModal({
     }
   }, []);
 
+  const onCirclesChangedRef = useRef(onCirclesChanged);
+  onCirclesChangedRef.current = onCirclesChanged;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
   const refreshCircles = useCallback(async () => {
     setLoadingList(true);
     try {
       const [list, q] = await Promise.all([
         listMyKhatms(user?.id),
-        getMyKhatmQuota(user?.id, profile),
+        getMyKhatmQuota(user?.id, profileRef.current),
       ]);
       setCircles(list);
       setQuota(q);
-      onCirclesChanged?.();
       setActiveCircle((prev) => {
         if (!prev) return prev;
         return list.find((c) => c.id === prev.id) ?? prev;
@@ -196,11 +200,18 @@ export function KhatmHubModal({
     } finally {
       setLoadingList(false);
     }
-  }, [user?.id, profile, onCirclesChanged]);
+  }, [user?.id, profile?.subscription_tier, profile?.subscription_expires_at]);
 
   useEffect(() => {
     void refreshCircles();
   }, [refreshCircles]);
+
+  useEffect(() => {
+    if (view === 'create' && user && quota && !quota.canCreate) {
+      setShowPaywall(true);
+      setView('list');
+    }
+  }, [view, user, quota]);
 
   // Lazy load Duas only when user picks Dua type in wizard
   useEffect(() => {
@@ -327,6 +338,7 @@ export function KhatmHubModal({
       setDetailTab('share');
       setCreateStep(1);
       flashToast('حلقه ختم ساخته شد! حالا لینک دعوت را با خانواده به اشتراک بگذارید 🌱');
+      onCirclesChangedRef.current?.();
       void refreshCircles();
     } catch (err) {
       if (err instanceof Error && err.message === 'KHATM_QUOTA_EXCEEDED') {
@@ -352,7 +364,7 @@ export function KhatmHubModal({
       });
       setActiveCircle(res.khatm);
       setCircles((prev) => prev.map((c) => (c.id === res.khatm.id ? res.khatm : c)));
-      onCirclesChanged?.();
+      onCirclesChangedRef.current?.();
       triggerHaptic(res.milestoneReached === 100 ? 'complete' : res.milestoneReached ? 'milestone' : 'bead');
 
       if (!res.duplicate) {
@@ -392,7 +404,7 @@ export function KhatmHubModal({
       });
       setActiveCircle(updated);
       setCircles((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      onCirclesChanged?.();
+      onCirclesChangedRef.current?.();
       flashToast('ثبت قبلی با موفقیت بازگردانی شد.');
     } catch (err) {
       flashToast(err instanceof Error ? err.message : 'مهلت بازگشت فوری گذشته است.');
@@ -484,6 +496,9 @@ export function KhatmHubModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="حلقه‌های ختم خانوادگی"
         className="w-full max-w-lg rounded-[28px] border shadow-2xl overflow-hidden max-h-[92vh] flex flex-col relative"
         style={{ background: theme.surface, borderColor: theme.border }}
         onClick={(e) => e.stopPropagation()}

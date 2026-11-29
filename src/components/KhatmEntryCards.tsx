@@ -226,7 +226,7 @@ export function RemindersKhatmHeroCard({ onOpenAuth }: { onOpenAuth?: (mode?: 's
               setModalOpen(false);
               onOpenAuth?.(m, b);
             }}
-            onCirclesChanged={() => void reload()}
+            onCirclesChanged={reload}
           />
         </Suspense>
       )}
@@ -300,7 +300,7 @@ export function HomeActiveKhatmStrip({ onOpenAuth }: { onOpenAuth?: (mode?: 'sig
               setModalOpen(false);
               onOpenAuth?.(m, b);
             }}
-            onCirclesChanged={() => void reload()}
+            onCirclesChanged={reload}
           />
         </Suspense>
       )}

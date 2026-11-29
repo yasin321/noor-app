@@ -257,6 +257,10 @@ function writeLocalDb(records: LocalCircleRecord[]): void {
   } catch {}
 }
 
+function isExpiredActiveRecord(rec: LocalCircleRecord): boolean {
+  return rec.status === 'active' && Boolean(rec.endsAt) && new Date(rec.endsAt as string).getTime() < Date.now();
+}
+
 function buildLocalSnapshot(
   rec: LocalCircleRecord,
   callerUserId: string | null,
@@ -617,6 +621,10 @@ export async function joinKhatmByInviteCode(
   const db = readLocalDb();
   const rec = db.find((c) => c.inviteCode.toUpperCase() === cleanCode);
   if (!rec) throw new Error('لینک دعوت معتبر نیست یا منقضی شده است.');
+  if (isExpiredActiveRecord(rec)) {
+    rec.status = 'expired';
+    writeLocalDb(db);
+  }
   if (rec.status === 'cancelled' || rec.status === 'expired') {
     throw new Error('این حلقه ختم دیگر فعال نیست.');
   }
@@ -717,6 +725,10 @@ export async function recordKhatmContribution(
   const db = readLocalDb();
   const rec = db.find((c) => c.id === khatmId);
   if (!rec) throw new Error('حلقه ختم پیدا نشد.');
+  if (isExpiredActiveRecord(rec)) {
+    rec.status = 'expired';
+    writeLocalDb(db);
+  }
   if (rec.status !== 'active') throw new Error('این حلقه ختم در حال اجرا نیست.');
 
   const member = rec.members.find(
