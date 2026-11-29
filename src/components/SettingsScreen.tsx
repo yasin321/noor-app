@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { Hero30SelectorModal, loadHeroConfig, saveHeroConfig, resolveActiveHeroDesign, RenderHeroArtworkScene } from '@/components/HeroHorizon30Gallery';
 import { ThemePatternWatermark } from '@/components/FigmaLuxuryElements';
+import { KhatmSettingsCard } from '@/components/KhatmSettingsCard';
 import { getTemperatureUnit, setTemperatureUnit, type TempUnit } from '@/lib/weatherService';
 
 
@@ -2166,6 +2167,9 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             {isRtl ? t('settings.supportBtn') + ' ←' : t('settings.supportBtn') + ' →'}
           </span>
         </div>
+
+        {/* تنظیمات سراسری حلقه ختم خانوادگی */}
+        <KhatmSettingsCard />
 
         {/* مودال اختصاصی ارسال پیام به ایمیل سازنده (ycnakbari@gmail.com) */}
         {showContactDeveloperModal && <ContactYasinModal onClose={() => setShowContactDeveloperModal(false)} />}

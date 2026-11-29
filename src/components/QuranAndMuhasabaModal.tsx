@@ -39,10 +39,14 @@ import {
 } from '@/lib/surahAlarmService';
 import { toFaDigits, toJalaliShort } from '@/lib/jalali';
 import { ZARRAB_SURAH_NUMBER, ZARRAB_ESFAHANI_PHRASES } from '@/lib/zarrabEsfahaniData';
+import type { DuaCatalogEntry } from '@/data/duasCatalog';
 
 interface Props {
-  initialMode?: 'quran' | 'muhasaba';
+  initialMode?: 'quran' | 'duas' | 'muhasaba';
   initialSurahNumber?: number;
+  initialDuaId?: string;
+  khatmCompleteLabel?: string;
+  onCompleteForKhatm?: () => void;
   onClose: () => void;
   onUpdated?: () => void;
 }
@@ -282,17 +286,56 @@ function buildAyahCandidateUrls(surahNumber: number, ayahNum: number): string[] 
 export function QuranAndMuhasabaModal({
   initialMode = 'quran',
   initialSurahNumber,
+  initialDuaId,
+  khatmCompleteLabel,
+  onCompleteForKhatm,
   onClose,
   onUpdated,
 }: Props) {
   const { theme } = useTheme();
   const { lang, dir, isRtl, t, formatDigits } = useI18n();
   const [showAllSurahsGrid, setShowAllSurahsGrid] = useState<boolean>(false);
-  const [mode, setMode] = useState<'quran' | 'bookmarks' | 'muhasaba'>(initialMode);
+  const opensZarrabAsDua = initialSurahNumber === ZARRAB_SURAH_NUMBER;
+  const [mode, setMode] = useState<'quran' | 'duas' | 'bookmarks' | 'muhasaba'>(
+    initialDuaId || opensZarrabAsDua ? 'duas' : initialMode
+  );
+  const [duasList, setDuasList] = useState<DuaCatalogEntry[]>([]);
+  const [loadingDuas, setLoadingDuas] = useState(false);
+  const [selectedDuaId, setSelectedDuaId] = useState<string>(
+    initialDuaId || 'salawat_zarrab'
+  );
+  const [isPlayingDuaAudio, setIsPlayingDuaAudio] = useState(false);
+  const duaAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'duas' || duasList.length > 0) return;
+    let alive = true;
+    setLoadingDuas(true);
+    void import('@/data/duasCatalog')
+      .then((mod) => {
+        if (!alive) return;
+        setDuasList(mod.DUAS_CATALOG);
+      })
+      .finally(() => {
+        if (alive) setLoadingDuas(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [mode, duasList.length]);
+
+  useEffect(() => {
+    return () => {
+      if (duaAudioRef.current) {
+        duaAudioRef.current.pause();
+        duaAudioRef.current = null;
+      }
+    };
+  }, []);
   const [qState, setQState] = useState(() => {
     const loaded = loadQuranContinuity();
     if (typeof initialSurahNumber === 'number') {
-      const matched = CURATED_SURAHS.find((s) => s.number === initialSurahNumber);
+      const matched = initialSurahNumber === ZARRAB_SURAH_NUMBER ? undefined : CURATED_SURAHS.find((s) => s.number === initialSurahNumber);
       if (matched) {
         const next = {
           ...loaded,
@@ -338,7 +381,7 @@ export function QuranAndMuhasabaModal({
   const [toast, setToast] = useState<string | null>(null);
 
   const currentSurah =
-    CURATED_SURAHS.find((s) => s.number === qState.surahIndex) ?? CURATED_SURAHS[0];
+    CURATED_SURAHS.find((s) => s.number === qState.surahIndex && s.number !== ZARRAB_SURAH_NUMBER) ?? CURATED_SURAHS.find((s) => s.number !== ZARRAB_SURAH_NUMBER) ?? CURATED_SURAHS[0];
   const activeSurahAlarm = surahAlarms[currentSurah.number];
 
   const showToast = useCallback((m: string) => {
@@ -816,41 +859,52 @@ export function QuranAndMuhasabaModal({
         )}
 
         <div
-          className="grid grid-cols-3 gap-1 p-1 rounded-2xl mb-3.5"
+          className="grid grid-cols-4 gap-1 p-1 rounded-2xl mb-3.5"
           style={{ background: 'color-mix(in srgb, ' + theme.primary + ' 10%, transparent)' }}
         >
           <button
             type="button"
             onClick={() => setMode('quran')}
-            className="py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1"
+            className="py-2 rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             style={{
               background: mode === 'quran' ? theme.primary : 'transparent',
               color: mode === 'quran' ? theme.bg : theme.textMuted,
             }}
           >
-            <BookOpen size={13} /> سوره‌ها و مصحف
+            <BookOpen size={12} /> سوره‌ها
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('duas')}
+            className="py-2 rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1"
+            style={{
+              background: mode === 'duas' ? theme.primary : 'transparent',
+              color: mode === 'duas' ? theme.bg : theme.textMuted,
+            }}
+          >
+            <Sparkles size={12} /> دعاها
           </button>
           <button
             type="button"
             onClick={() => setMode('bookmarks')}
-            className="py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1"
+            className="py-2 rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             style={{
               background: mode === 'bookmarks' ? theme.accent : 'transparent',
               color: mode === 'bookmarks' ? theme.bg : theme.accent,
             }}
           >
-            <Bookmark size={13} /> نشانک‌ها ({toFaDigits(qState.bookmarks.length)})
+            <Bookmark size={12} /> نشانک ({toFaDigits(qState.bookmarks.length)})
           </button>
           <button
             type="button"
             onClick={() => setMode('muhasaba')}
-            className="py-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1"
+            className="py-2 rounded-xl text-[10.5px] font-bold flex items-center justify-center gap-1"
             style={{
               background: mode === 'muhasaba' ? theme.primary : 'transparent',
               color: mode === 'muhasaba' ? theme.bg : theme.textMuted,
             }}
           >
-            <Heart size={13} /> محاسبه نفس
+            <Heart size={12} /> محاسبه
           </button>
         </div>
 
@@ -877,7 +931,7 @@ export function QuranAndMuhasabaModal({
                   className="flex items-center gap-1.5 overflow-x-auto pb-1.5 touch-pan-x"
                   style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}
                 >
-                  {CURATED_SURAHS.map((s) => {
+                  {CURATED_SURAHS.filter((s) => s.number !== ZARRAB_SURAH_NUMBER).map((s) => {
                     const active = currentSurah.number === s.number;
                     const hasAlarm = Boolean(surahAlarms[s.number]?.enabled);
                     return (
@@ -900,7 +954,7 @@ export function QuranAndMuhasabaModal({
                 </div>
               )}
               <div className={showAllSurahsGrid ? 'grid grid-cols-3 gap-2' : 'hidden'}>
-                {CURATED_SURAHS.map((s) => {
+                {CURATED_SURAHS.filter((s) => s.number !== ZARRAB_SURAH_NUMBER).map((s) => {
                   const active = currentSurah.number === s.number;
                   const hasAlarm = Boolean(surahAlarms[s.number]?.enabled);
                   return (
@@ -1376,6 +1430,158 @@ export function QuranAndMuhasabaModal({
                 <span>تست فوری روی صفحه قفل (۱۰ ثانیه بعد)</span>
               </button>
             </div>
+            {onCompleteForKhatm && (
+              <button
+                type="button"
+                onClick={() => {
+                  onCompleteForKhatm();
+                  onClose();
+                }}
+                className="w-full py-3 rounded-2xl text-xs font-black flex items-center justify-center gap-1.5 shadow-lg"
+                style={{ background: theme.primary, color: theme.bg }}
+              >
+                <Check size={16} />
+                <span>{khatmCompleteLabel || 'تلاوت تمام شد · ثبت در حلقه ختم'}</span>
+              </button>
+            )}
+          </div>
+        ) : mode === 'duas' ? (
+          <div className="space-y-3.5">
+            {loadingDuas ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-muted">
+                <div className="w-6 h-6 rounded-full border-2 border-emerald-400/30 border-t-emerald-400 animate-spin" />
+                <span>در حال بارگذاری گنجینه دعاها...</span>
+              </div>
+            ) : (() => {
+              const activeDua = duasList.find((d) => d.id === selectedDuaId) ?? duasList[0];
+              if (!activeDua) return null;
+              const toggleDuaAudio = () => {
+                if (!activeDua.audioUrl) return;
+                if (isPlayingDuaAudio && duaAudioRef.current) {
+                  duaAudioRef.current.pause();
+                  setIsPlayingDuaAudio(false);
+                  return;
+                }
+                if (duaAudioRef.current) {
+                  duaAudioRef.current.pause();
+                }
+                const audio = new Audio(activeDua.audioUrl);
+                duaAudioRef.current = audio;
+                audio.onended = () => setIsPlayingDuaAudio(false);
+                audio.onerror = () => setIsPlayingDuaAudio(false);
+                setIsPlayingDuaAudio(true);
+                void audio.play().catch(() => setIsPlayingDuaAudio(false));
+              };
+              return (
+                <>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    {duasList.map((d) => {
+                      const active = d.id === activeDua.id;
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => {
+                            if (duaAudioRef.current) {
+                              duaAudioRef.current.pause();
+                              setIsPlayingDuaAudio(false);
+                            }
+                            setSelectedDuaId(d.id);
+                          }}
+                          className="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black border transition-colors"
+                          style={{
+                            background: active ? theme.primary : theme.bg,
+                            color: active ? theme.bg : theme.textMuted,
+                            borderColor: active ? theme.primary : theme.border,
+                          }}
+                        >
+                          ✨ {d.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    className="rounded-2xl p-3.5 border space-y-2"
+                    style={{ background: theme.bg, borderColor: theme.border }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span
+                          className="inline-block text-[10px] font-black px-2 py-0.5 rounded-full mb-1"
+                          style={{ background: theme.primaryGlow, color: theme.primary }}
+                        >
+                          {activeDua.categoryFa}
+                        </span>
+                        <h3 className="text-sm font-black text-app">{activeDua.titleFa}</h3>
+                      </div>
+                      {activeDua.audioUrl && (
+                        <button
+                          type="button"
+                          onClick={toggleDuaAudio}
+                          className="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 border"
+                          style={{
+                            background: isPlayingDuaAudio ? theme.accent : theme.primary,
+                            color: theme.bg,
+                            borderColor: isPlayingDuaAudio ? theme.accent : theme.primary,
+                          }}
+                        >
+                          {isPlayingDuaAudio ? <Square size={12} /> : <Play size={12} />}
+                          <span>{isPlayingDuaAudio ? 'توقف صوت' : 'پخش صوت'}</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted leading-relaxed">{activeDua.virtueFa}</p>
+                    <p className="text-[10px] font-bold" style={{ color: theme.accent }}>
+                      🕒 بهترین زمان: {activeDua.bestTimeFa}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-[48vh] overflow-y-auto pr-0.5">
+                    {activeDua.phrases.map((phrase) => (
+                      <div
+                        key={phrase.number}
+                        className="rounded-2xl p-4 border space-y-2.5"
+                        style={{ background: theme.card, borderColor: theme.border }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className="text-[10px] font-black px-2 py-0.5 rounded-full"
+                            style={{ background: theme.primaryGlow, color: theme.primary }}
+                          >
+                            فراز ﴿{toFaDigits(phrase.number)}﴾
+                          </span>
+                        </div>
+                        <p
+                          className="text-right text-base sm:text-lg font-bold leading-[2.25] text-app"
+                          dir="rtl"
+                        >
+                          {phrase.arabic}
+                        </p>
+                        <p className="text-xs text-muted leading-relaxed border-t pt-2" style={{ borderColor: theme.border }}>
+                          {phrase.translationFa}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {onCompleteForKhatm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCompleteForKhatm();
+                        onClose();
+                      }}
+                      className="w-full py-3 rounded-2xl text-xs font-black flex items-center justify-center gap-1.5 shadow-lg"
+                      style={{ background: theme.primary, color: theme.bg }}
+                    >
+                      <Check size={16} />
+                      <span>{khatmCompleteLabel || 'قرائت تمام شد · ثبت در حلقه ختم'}</span>
+                    </button>
+                  )}
+                </>
+              );
+            })()}
           </div>
         ) : mode === 'bookmarks' ? (
           <div className="space-y-3">
@@ -1403,8 +1609,13 @@ export function QuranAndMuhasabaModal({
                               (s) => s.nameFa === bm.surahNameFa || s.number === bm.surahNumber
                             );
                             if (foundSurah) {
-                              updateQuranPosition(foundSurah.number, bm.ayahNumber);
-                              setMode('quran');
+                              if (foundSurah.number === ZARRAB_SURAH_NUMBER) {
+                                setSelectedDuaId('salawat_zarrab');
+                                setMode('duas');
+                              } else {
+                                updateQuranPosition(foundSurah.number, bm.ayahNumber);
+                                setMode('quran');
+                              }
                             }
                           }}
                           className="px-2.5 py-1 rounded-lg text-[10px] font-bold"
