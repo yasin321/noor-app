@@ -1,5 +1,9 @@
 package com.noor.app;
 
+import android.content.ClipData;
+import android.util.Base64;
+import androidx.core.content.FileProvider;
+
 import android.Manifest;
 import android.os.VibratorManager;
 import android.os.Vibrator;
@@ -1537,6 +1541,62 @@ public class NoorAlarmPlugin extends Plugin {
             ctx.startActivity(intent);
         } catch (Exception ignored) {}
         call.resolve();
+    }
+
+    @PluginMethod
+    public void shareContent(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            String title = call.getString("title", "نور");
+            String text = call.getString("text", "");
+            String imageBase64 = call.getString("imageBase64", null);
+            String rawFileName = call.getString("fileName", "noor_khatm_story.png");
+            String safeFileName = rawFileName == null ? "noor_khatm_story.png" : rawFileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+            if (!safeFileName.endsWith(".png")) safeFileName = safeFileName + ".png";
+
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            if (imageBase64 != null && !imageBase64.isEmpty()) {
+                int commaIdx = imageBase64.indexOf(',');
+                String cleanB64 = commaIdx >= 0 ? imageBase64.substring(commaIdx + 1) : imageBase64;
+                byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
+                File outFile = new File(ctx.getCacheDir(), safeFileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                    fos.flush();
+                }
+                Uri contentUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", outFile);
+                shareIntent.setType("image/png");
+                shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                if (text != null && !text.isEmpty()) {
+                    shareIntent.putExtra(Intent.EXTRA_TEXT, text);
+                }
+                if (title != null && !title.isEmpty()) {
+                    shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+                }
+                shareIntent.setClipData(ClipData.newRawUri(title, contentUri));
+                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                shareIntent.setType("text/plain");
+                shareIntent.putExtra(Intent.EXTRA_TEXT, text != null ? text : "");
+                if (title != null && !title.isEmpty()) {
+                    shareIntent.putExtra(Intent.EXTRA_SUBJECT, title);
+                }
+            }
+
+            Intent chooser = Intent.createChooser(shareIntent, title != null && !title.isEmpty() ? title : "اشتراک‌گذاری");
+            if (getActivity() != null) {
+                getActivity().startActivity(chooser);
+            } else {
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(chooser);
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("shared", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("SHARE_FAILED: " + e.getMessage());
+        }
     }
 
     @Override
