@@ -248,37 +248,20 @@ const monthList =
 
         <div className="flex flex-col items-center mb-6">
           <div
-            className="w-20 h-20 rounded-[26px] flex items-center justify-center mb-3.5 border shadow-2xl relative"
+            className="w-20 h-20 rounded-[24px] p-1.5 flex items-center justify-center mb-3.5 border-2 shadow-2xl relative overflow-hidden"
             style={{
-              background:
-                'radial-gradient(circle at 50% 30%, color-mix(in srgb, ' +
-                theme.accent +
-                ' 28%, ' +
-                theme.surface +
-                '), ' +
-                theme.surface +
-                ')',
-              borderColor: 'color-mix(in srgb, ' + theme.accent + ' 50%, ' + theme.border + ')',
-              boxShadow: '0 12px 32px color-mix(in srgb, ' + theme.primary + ' 24%, transparent)',
+              background: '#092C23',
+              borderColor: 'color-mix(in srgb, ' + theme.accent + ' 75%, ' + theme.border + ')',
+              boxShadow: '0 14px 34px color-mix(in srgb, ' + theme.primary + ' 26%, rgba(0,0,0,0.55))',
             }}
           >
-            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-              <path
-                d="M11 39V22C11 13.5 17 8.5 24 6C31 8.5 37 13.5 37 22V39"
-                stroke={theme.accent}
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <path
-                d="M16.5 39V23.5C16.5 17.8 19.8 14 24 12.2C28.2 14 31.5 17.8 31.5 23.5V39"
-                stroke={theme.primary}
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                opacity="0.85"
-              />
-              <circle cx="24" cy="24" r="4.2" fill={theme.accent} />
-              <path d="M9 39H39" stroke={theme.accent} strokeWidth="2.2" strokeLinecap="round" />
-            </svg>
+            <img
+              src={import.meta.env.BASE_URL + 'icon-192.png'}
+              alt={t('auth.title')}
+              width={68}
+              height={68}
+              className="w-full h-full rounded-[17px] object-cover block"
+            />
           </div>
 
           <h1 className="text-2xl font-black text-app tracking-tight">{t('auth.title')}</h1>
