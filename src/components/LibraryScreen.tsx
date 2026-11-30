@@ -399,12 +399,14 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
     <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir="rtl">
       {showAddCustom && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[999] overflow-y-auto flex items-center justify-center p-4 animate-fade-in"
+          className="fixed inset-0 z-[999] overflow-hidden flex items-center justify-center p-4 animate-fade-in"
           style={{ background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(6px)' }}
           dir="rtl"
         >
           <div
-            className="w-full max-w-md rounded-3xl p-5 border shadow-2xl space-y-3"
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl p-5 border shadow-2xl space-y-3"
             style={{ background: theme.surface, borderColor: theme.border }}
           >
             <div className="flex items-center justify-between mb-1">

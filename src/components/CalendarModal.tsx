@@ -235,15 +235,17 @@ export function CalendarModal({ cityLat, cityLng, cityTimezone, cityName, onClos
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[999] overflow-y-auto flex items-stretch sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[999] overflow-hidden flex items-stretch sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       style={{ background: 'rgba(0,0,0,0.84)', backdropFilter: 'blur(7px)' }}
       dir="rtl"
     >
       <div
-        className="w-full sm:max-w-lg min-h-[100dvh] sm:min-h-0 sm:rounded-3xl p-4 sm:p-5 border-0 sm:border shadow-2xl overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        className="w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl px-4 pb-4 sm:px-5 sm:pb-5 pt-0 border-0 sm:border shadow-2xl overflow-y-auto overscroll-contain"
         style={{ background: theme.surface, borderColor: theme.border }}
       >
-        <div className="flex items-center justify-between pb-3 mb-3 border-b" style={{ borderColor: theme.border }}>
+        <div className="sticky top-0 z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 mb-3 flex items-center justify-between border-b" style={{ background: theme.surface, borderColor: theme.border }}>
           <div className="flex items-center gap-2">
             <Calendar size={20} color={theme.primary} />
             <h2 className="text-base font-black text-app">تقویم و مناسبت‌ها</h2>

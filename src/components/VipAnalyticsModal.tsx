@@ -146,12 +146,14 @@ export function VipAnalyticsModal({ onClose, initialTab }: Props) {
 
   const modalNode = (
     <div
-      className="fixed inset-0 z-[999] overflow-y-auto flex items-stretch sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[999] overflow-hidden flex items-stretch sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       style={{ background: 'rgba(5, 5, 12, 0.94)', backdropFilter: 'blur(12px)' }}
       dir="rtl"
     >
       <div
-        className="w-full sm:max-w-xl min-h-[100dvh] sm:min-h-0 sm:max-h-[93vh] sm:rounded-3xl p-4 sm:p-6 overflow-y-auto border-0 sm:border shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        className="w-full sm:max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl p-4 sm:p-6 overflow-y-auto overscroll-contain border-0 sm:border shadow-2xl"
         style={{
           background: 'radial-gradient(circle at 50% 0%, #171126 0%, #0B0914 60%, #07060C 100%)',
           borderColor: 'rgba(168, 85, 247, 0.28)',

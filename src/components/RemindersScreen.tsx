@@ -769,7 +769,9 @@ function EditSurahAlarmModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl p-5 border shadow-2xl space-y-4"
+        role="dialog"
+          aria-modal="true"
+          className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl p-5 border shadow-2xl space-y-4"
         style={{ background: theme.surface, borderColor: theme.border }}
         onClick={(e) => e.stopPropagation()}
       >

@@ -50,3 +50,23 @@ test('switching between screens does not throw uncaught page errors', async ({ p
   }
   expect(pageErrors).toEqual([]);
 });
+test('Quran and Calendar modals fit inside viewport without clipping top header on desktop and mobile', async ({ page }) => {
+  await page.goto('/');
+  const vp = page.viewportSize()!;
+
+  for (const dockPattern of [/قرآن/, /تقویم/]) {
+    await page.getByRole('button', { name: dockPattern }).first().click();
+    const dialog = page.getByRole('dialog').last();
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(-1);
+    expect(box!.height).toBeLessThanOrEqual(vp.height + 2);
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
+    if (await dialog.isVisible().catch(() => false)) {
+      await dialog.locator('button').first().click();
+    }
+    await expect(dialog).toBeHidden({ timeout: 5000 });
+  }
+});

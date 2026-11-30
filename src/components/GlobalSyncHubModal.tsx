@@ -233,7 +233,7 @@ export function GlobalSyncHubModal({ onClose, onOpenAuth, onAppliedAdhan }: Prop
 
   const node = (
     <div
-      className="fixed inset-0 z-[999] overflow-y-auto flex items-stretch sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[999] overflow-hidden flex items-stretch sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       style={{ background: 'rgba(0,0,0,0.88)', backdropFilter: 'blur(10px)' }}
       dir={dir}
       onClick={() => {
@@ -242,7 +242,9 @@ export function GlobalSyncHubModal({ onClose, onOpenAuth, onAppliedAdhan }: Prop
       }}
     >
       <div
-        className="w-full sm:max-w-lg min-h-[100dvh] sm:min-h-0 sm:rounded-3xl p-5 border-0 sm:border shadow-2xl overflow-y-auto space-y-4"
+        role="dialog"
+        aria-modal="true"
+        className="w-full sm:max-w-xl h-[100dvh] sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl p-5 border-0 sm:border shadow-2xl overflow-y-auto overscroll-contain space-y-4"
         style={{ background: theme.surface, borderColor: theme.border }}
         onClick={(e) => e.stopPropagation()}
       >
