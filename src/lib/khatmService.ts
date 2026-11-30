@@ -286,7 +286,7 @@ function buildLocalSnapshot(
     return {
       id: m.id,
       displayName: m.displayName,
-      avatarId: sanitizeAvatarId(m.avatarId),
+      avatarId: isMe ? getSavedAvatarId() : sanitizeAvatarId(m.avatarId),
       role: m.role,
       isMe,
       hideCount: m.hideCount,
@@ -383,6 +383,56 @@ export async function getMyKhatmQuota(
     canCreate: Boolean(userId) && (vip || (monthlyUsed < monthlyLimit && activeOwnedCount < activeLimit)),
     expiresAt: profile?.subscription_expires_at ?? null,
   };
+}
+
+export async function syncMyAvatarAcrossKhatms(
+  avatarId: string,
+  userId?: string | null,
+  displayName?: string
+): Promise<void> {
+  const cleanAvatar = sanitizeAvatarId(avatarId);
+  const cleanName = displayName?.trim() || undefined;
+  const guestToken = getOrCreateGuestToken();
+
+  // 1. Update local cached circles immediately so UI & offline lists reflect it instantly
+  const db = readLocalDb();
+  let changed = false;
+  for (const rec of db) {
+    for (const m of rec.members) {
+      if (m.status !== 'active') continue;
+      if ((userId && m.userId === userId) || m.guestToken === guestToken) {
+        if (m.avatarId !== cleanAvatar) {
+          m.avatarId = cleanAvatar;
+          changed = true;
+        }
+        if (cleanName && m.displayName !== cleanName) {
+          m.displayName = cleanName;
+          changed = true;
+        }
+      }
+    }
+  }
+  if (changed) {
+    writeLocalDb(db);
+  } else if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('noor-khatm-updated'));
+  }
+
+  // 2. Sync to Supabase profiles + active khatm_members via RPC
+  if (userId && (await canUseCloudRpc(userId))) {
+    try {
+      const { error } = await supabase.rpc('noor_sync_my_khatm_avatar', {
+        p_avatar_id: cleanAvatar,
+        p_display_name: cleanName ?? null,
+      });
+      if (error) {
+        await supabase.from('profiles').update({ avatar_id: cleanAvatar }).eq('id', userId);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('noor-khatm-updated'));
+      }
+    } catch {}
+  }
 }
 
 export async function listMyKhatms(userId?: string | null): Promise<KhatmCircleSnapshot[]> {

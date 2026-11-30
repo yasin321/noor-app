@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>نور · انتقال به حلقه ختم</title>
+    <script>
+      (function () {
+        var base = '/noor-app/';
+        var p = window.location.pathname || '';
+        var s = window.location.search || '';
+        var h = window.location.hash || '';
+        var m = p.match(/\/join\/([A-Za-z0-9_-]{4,24})/i);
+        if (m && m[1]) {
+          window.location.replace(base + '?khatm=' + encodeURIComponent(m[1].toUpperCase()));
+          return;
+        }
+        window.location.replace(base + s + h);
+      })();
+    </script>
+  </head>
+  <body style="background:#041511;color:#ECFDF5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;">
+    <p>در حال انتقال به همراه معنوی نور...</p>
+  </body>
+</html>

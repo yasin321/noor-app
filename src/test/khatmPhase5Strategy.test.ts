@@ -7,6 +7,8 @@ import {
   isProfileVip,
   KHATM_FREE_MONTHLY_LIMIT,
   REQUIRE_AUTH_FOR_KHATM_JOIN,
+  syncMyAvatarAcrossKhatms,
+  listMyKhatms,
 } from '@/lib/khatmService';
 import {
   NOOR_AVATAR_CATALOG,
@@ -111,5 +113,21 @@ describe('Khatm Phase 5 Strategy (2/mo Free Quota, VIP Bypass, Spiritual Avatars
     const paywall = fs.readFileSync(path.join(process.cwd(), 'src/components/KhatmPlusPaywallModal.tsx'), 'utf8');
     expect(paywall).toContain('isMarketChannel');
     expect(paywall).not.toContain('zarinpal');
+  });
+
+  it('syncs updated profile avatar immediately across all existing circles and configures GitHub Pages SPA deploy', async () => {
+    await createKhatmCircle(
+      { title: 'ختم تست آواتار زنده', khatmType: 'salawat', targetCount: 100, ownerDisplayName: 'یاسین' },
+      'local_avatar_user'
+    );
+    saveAvatarId('avatar_dome');
+    await syncMyAvatarAcrossKhatms('avatar_dome', 'local_avatar_user');
+    const circles = await listMyKhatms('local_avatar_user');
+    expect(circles[0]?.members[0]?.avatarId).toBe('avatar_dome');
+
+    const deployYml = fs.readFileSync(path.join(process.cwd(), '.github/workflows/deploy-web.yml'), 'utf8');
+    expect(deployYml).toContain('VITE_BASE_PATH: /noor-app/');
+    expect(deployYml).toContain('actions/deploy-pages@v4');
+    expect(fs.existsSync(path.join(process.cwd(), 'public/404.html'))).toBe(true);
   });
 });

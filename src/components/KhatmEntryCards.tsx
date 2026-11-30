@@ -89,7 +89,7 @@ export function RemindersKhatmHeroCard({ onOpenAuth }: { onOpenAuth?: (mode?: 's
                   style={{ background: 'rgba(251, 191, 36, 0.2)', color: '#FDE68A' }}
                 >
                   <Sparkles size={11} />
-                  <span>جدید</span>
+                  <span>{leadCircle ? 'حلقه ختم خانوادگی' : 'ختم گروهی · جدید'}</span>
                 </span>
                 <span className="text-[10.5px] font-bold text-muted">
                   {activeCircles.length > 0

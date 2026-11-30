@@ -55,17 +55,19 @@ export function NoorAvatarPicker({
         type="button"
         onClick={() => onSelect(spec.id)}
         title={spec.labelFa}
-        className="relative flex flex-col items-center gap-1 p-1.5 rounded-2xl border transition-transform active:scale-95"
+        className="relative flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl border transition-transform active:scale-95"
         style={{
-          borderColor: active ? '#FBBF24' : 'rgba(255,255,255,0.08)',
+          borderColor: active ? '#FBBF24' : 'rgba(255,255,255,0.09)',
           background: active ? 'rgba(251, 191, 36, 0.14)' : 'rgba(255,255,255,0.03)',
         }}
       >
-        <NoorAvatarBadge avatarId={spec.id} displayName={displayName} size="sm" />
-        <span className="text-[9px] font-bold text-muted truncate max-w-full">{spec.labelFa}</span>
+        <NoorAvatarBadge avatarId={spec.id} displayName={displayName} size="md" />
+        <span className="text-[10px] font-bold text-app whitespace-nowrap leading-tight">
+          {spec.labelFa}
+        </span>
         {active && (
           <span
-            className="absolute -top-1 -left-1 w-4 h-4 rounded-full flex items-center justify-center"
+            className="absolute -top-1 -left-1 w-4 h-4 rounded-full flex items-center justify-center shadow"
             style={{ background: '#FBBF24', color: '#041311' }}
           >
             <Check size={10} />
@@ -76,7 +78,7 @@ export function NoorAvatarPicker({
   };
 
   return (
-    <div className="grid grid-cols-7 gap-1.5">
+    <div className="grid grid-cols-4 gap-2">
       {NOOR_AVATAR_CATALOG.map(renderOption)}
     </div>
   );

@@ -179,7 +179,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
 
     // Go to Reminders tab -> create Circle #1
     await page.getByRole('button', { name: 'یادآوری', exact: true }).click();
-    await expect(page.getByText('حلقه ختم خانوادگی')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'حلقه ختم خانوادگی' })).toBeVisible();
     await page.getByRole('button', { name: 'ساخت ختم جدید' }).click();
     const dialog = page.getByRole('dialog', { name: 'حلقه‌های ختم خانوادگی' });
     await expect(dialog).toBeVisible();
@@ -228,8 +228,9 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
 
     await page.getByRole('button', { name: 'بستن' }).first().click();
 
-    // Pick Spiritual Avatar in Settings and verify persistence after reload
+    // Open sleek Khatm Settings modal in Settings, pick Spiritual Avatar & verify persistence
     await page.getByRole('button', { name: 'تنظیمات', exact: true }).click();
+    await page.getByRole('button', { name: /تنظیمات حلقه ختم خانوادگی/ }).click();
     await page.getByTitle('گنبد سبز').click();
     const savedAvatar = await page.evaluate(() => localStorage.getItem('noor_profile_avatar_id_v1'));
     expect(savedAvatar).toBe('avatar_dome');

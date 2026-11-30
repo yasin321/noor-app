@@ -361,6 +361,9 @@ export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' 
         </button>
       </div>
 
+      {/* ۰. حلقه ختم خانوادگی و ذکر مشترک (کارت ویژه بالای نوار فیلتر برنامه‌های فردی) */}
+      <RemindersKhatmHeroCard onOpenAuth={onOpenAuth} />
+
       {/* نوار فیلتر یکپارچه: همه / سوره‌های کوک‌شده / برنامه‌های من */}
       <div
         className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl border mb-4"
@@ -389,11 +392,8 @@ export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' 
         })}
       </div>
 
-      {/* ۰. حلقه ختم خانوادگی و ذکر مشترک */}
-      <RemindersKhatmHeroCard onOpenAuth={onOpenAuth} />
-
       {/* ۱. بخش مدیریت یکپارچه سوره‌های کوک‌شده (نمایش مشخصات کامل + سوییچ + ویرایش + حذف) */}
-      {showSurahsSection && (
+      {showSurahsSection && (surahAlarms.length > 0 || activeTab === 'surahs') && (
         <section className="mb-5">
           <div className="flex items-center justify-between gap-2 mb-2 px-1">
             <span className="text-xs font-black text-accent flex items-center gap-1.5">

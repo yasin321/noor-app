@@ -1751,7 +1751,7 @@ export function KhatmHubModal({
                         }}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <NoorAvatarBadge avatarId={m.avatarId} displayName={m.displayName} size="sm" />
+                          <NoorAvatarBadge avatarId={m.isMe ? getSavedAvatarId() : m.avatarId} displayName={m.displayName} size="sm" />
                           <div className="min-w-0">
                             <p className="text-xs font-black text-app truncate">
                               {m.displayName} {m.isMe ? '(شما)' : ''}{' '}

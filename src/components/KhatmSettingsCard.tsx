@@ -1,48 +1,69 @@
 import { useState, useEffect } from 'react';
-import { Users, Check } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Users, Check, X, ChevronLeft } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import { getSavedAvatarId, saveAvatarId } from '@/lib/khatmAvatars';
-import { NoorAvatarBadge, NoorAvatarPicker } from '@/components/NoorAvatarBadge';
+import { useBackHandler } from '@/lib/backNavigation';
 import {
   loadKhatmSettings,
   saveKhatmSettings,
   type KhatmGlobalSettings,
 } from '@/lib/khatmSettings';
+import { getSavedAvatarId, saveAvatarId } from '@/lib/khatmAvatars';
+import { syncMyAvatarAcrossKhatms } from '@/lib/khatmService';
+import { NoorAvatarBadge, NoorAvatarPicker } from '@/components/NoorAvatarBadge';
 
 export function KhatmSettingsCard() {
   const { theme } = useTheme();
   const { user, profile } = useAuth();
-  const [avatarId, setAvatarId] = useState<string>(() => profile?.avatar_id || getSavedAvatarId());
   const [settings, setSettings] = useState<KhatmGlobalSettings>(() => loadKhatmSettings());
+  const [avatarId, setAvatarId] = useState<string>(() => getSavedAvatarId() || profile?.avatar_id || 'monogram_emerald');
+  const [open, setOpen] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  useBackHandler(open, () => setOpen(false));
+
   useEffect(() => {
-    if (!settings.defaultDisplayName && profile?.display_name) {
-      setSettings((prev) => ({ ...prev, defaultDisplayName: profile.display_name || '' }));
+    const onAvatar = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      if (typeof detail === 'string') setAvatarId(detail);
+    };
+    window.addEventListener('noor-avatar-updated', onAvatar);
+    return () => window.removeEventListener('noor-avatar-updated', onAvatar);
+  }, []);
+
+  const flashSaved = () => {
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 1600);
+  };
+
+  const update = (patch: Partial<KhatmGlobalSettings>) => {
+    const next = saveKhatmSettings(patch);
+    setSettings(next);
+    flashSaved();
+    if (typeof patch.defaultDisplayName === 'string' && patch.defaultDisplayName.trim()) {
+      void syncMyAvatarAcrossKhatms(avatarId, user?.id ?? null, patch.defaultDisplayName.trim());
     }
-  }, [profile?.display_name, settings.defaultDisplayName]);
+  };
 
   const handlePickAvatar = (nextId: string) => {
     const clean = saveAvatarId(nextId);
     setAvatarId(clean);
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 1600);
-    if (user?.id && isSupabaseConfigured && !user.id.startsWith('local_')) {
-      void supabase.from('profiles').update({ avatar_id: clean }).eq('id', user.id);
-    }
+    flashSaved();
+    void syncMyAvatarAcrossKhatms(
+      clean,
+      user?.id ?? null,
+      (settings.defaultDisplayName || profile?.display_name || '').trim() || undefined
+    );
   };
 
-  const update = (patch: Partial<KhatmGlobalSettings>) => {
-    const updated = saveKhatmSettings(patch);
-    setSettings(updated);
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 1600);
-  };
+  const shownName = settings.defaultDisplayName || profile?.display_name || 'نام نمایشی تنظیم نشده';
 
-  const toggles: Array<{
-    key: keyof Omit<KhatmGlobalSettings, 'defaultDisplayName'>;
+  const rows: Array<{
+    key: keyof Pick<
+      KhatmGlobalSettings,
+      'showActiveStripOnHome' | 'hideMyCountByDefault' | 'milestoneNotifications' | 'tasbihHapticInKhatm'
+    >;
     title: string;
     desc: string;
   }> = [
@@ -68,112 +89,159 @@ export function KhatmSettingsCard() {
     },
   ];
 
-  return (
-    <section
-      className="rounded-3xl p-4 border space-y-3.5 mt-4"
-      style={{ background: theme.card, borderColor: theme.border }}
-      aria-label="تنظیمات حلقه ختم خانوادگی"
+  const modal = open ? (
+    <div
+      className="fixed inset-0 z-[1015] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+      style={{ background: 'rgba(2, 12, 11, 0.88)', backdropFilter: 'blur(10px)' }}
+      dir="rtl"
+      onClick={() => setOpen(false)}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
-            style={{ background: theme.primaryGlow, border: `1px solid ${theme.primary}` }}
-          >
-            <Users color={theme.primary} size={18} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="تنظیمات حلقه ختم خانوادگی"
+        className="w-full max-w-md rounded-[28px] border shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+        style={{ background: theme.surface, borderColor: theme.border }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="px-4 py-3.5 border-b flex items-center justify-between gap-2 shrink-0"
+          style={{ borderColor: theme.border }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <NoorAvatarBadge avatarId={avatarId} displayName={shownName} size="md" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-black text-app truncate">تنظیمات حلقه ختم خانوادگی</h3>
+              <p className="text-[10.5px] text-muted truncate">پروفایل، آواتار، حریم خصوصی و اعلان‌ها</p>
+            </div>
           </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {savedNotice && (
+              <span
+                className="text-[10px] font-black px-2 py-1 rounded-full flex items-center gap-1"
+                style={{ background: theme.primaryGlow, color: theme.primary }}
+              >
+                <Check size={11} /> ذخیره شد
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="بستن"
+              className="w-8 h-8 rounded-xl border flex items-center justify-center"
+              style={{ background: theme.bg, borderColor: theme.border, color: theme.textMuted }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 overflow-y-auto space-y-4">
+          {/* نام نمایشی */}
+          <div className="space-y-1.5">
+            <label htmlFor="khatm-default-display-name" className="block text-xs font-black text-app">
+              نام نمایشی پیش‌فرض در حلقه‌های ختم
+            </label>
+            <input
+              id="khatm-default-display-name"
+              type="text"
+              maxLength={40}
+              value={settings.defaultDisplayName}
+              onChange={(e) => update({ defaultDisplayName: e.target.value })}
+              placeholder={profile?.display_name || 'مثلاً: مریم، رضا، مامان...'}
+              className="w-full rounded-2xl px-3.5 py-2.5 text-xs font-bold border outline-none"
+              style={{
+                background: theme.bg,
+                borderColor: theme.border,
+                color: theme.text,
+              }}
+            />
+          </div>
+
+          {/* انتخابگر آواتار (۴ ستونه خوانا) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-app">آواتار پروفایل شما در حلقه‌ها</span>
+              <span className="text-[10px] text-muted">تغییر آنی در همه ختم‌ها</span>
+            </div>
+            <NoorAvatarPicker
+              selectedId={avatarId}
+              displayName={shownName}
+              onSelect={handlePickAvatar}
+            />
+          </div>
+
+          {/* سوییچ‌های حریم خصوصی و اعلان */}
+          <div className="space-y-2.5">
+            <span className="block text-xs font-black text-app">حریم خصوصی و نمایش</span>
+            {rows.map((row) => {
+              const checked = settings[row.key];
+              return (
+                <button
+                  key={row.key}
+                  type="button"
+                  onClick={() => update({ [row.key]: !checked } as Partial<KhatmGlobalSettings>)}
+                  className="w-full rounded-2xl p-3 border flex items-center justify-between gap-3 text-right transition-colors"
+                  style={{
+                    background: theme.bg,
+                    borderColor: checked ? theme.primary : theme.border,
+                  }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-app">{row.title}</p>
+                    <p className="text-[10.5px] text-muted leading-relaxed mt-0.5">{row.desc}</p>
+                  </div>
+                  <div
+                    className="w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center"
+                    style={{
+                      background: checked ? theme.primary : 'rgba(255,255,255,0.12)',
+                      justifyContent: checked ? 'flex-end' : 'flex-start',
+                    }}
+                  >
+                    <div className="w-5 h-5 rounded-full bg-white shadow-sm" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="تنظیمات حلقه ختم خانوادگی"
+        className="w-full rounded-3xl p-4 border flex items-center justify-between gap-3 text-right transition-transform active:scale-[0.99]"
+        style={{ background: theme.surface, borderColor: theme.border }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <NoorAvatarBadge avatarId={avatarId} displayName={shownName} size="md" />
           <div className="min-w-0">
-            <h2 className="text-sm font-black text-app">حلقه ختم خانوادگی</h2>
-            <p className="text-[11px] text-muted mt-0.5">
-              تنظیمات حریم خصوصی، اعلان‌های هوشمند و نام نمایشی شما در ختم‌ها
+            <h3 className="text-sm font-black text-app flex items-center gap-1.5">
+              <span>حلقه ختم خانوادگی</span>
+              <Users size={13} color={theme.primary} />
+            </h3>
+            <p className="text-[11px] text-muted truncate mt-0.5">
+              {shownName} · آواتار، حریم خصوصی و اعلان‌ها
             </p>
           </div>
         </div>
-        {savedNotice && (
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black shrink-0"
-            style={{ background: 'rgba(16,185,129,0.18)', color: '#6EE7B7' }}
-          >
-            <Check size={12} /> ذخیره شد
-          </span>
-        )}
-      </div>
 
-      <div className="space-y-1.5">
-        <label
-          htmlFor="noor-khatm-default-name"
-          className="block text-[11px] font-bold text-muted"
+        <span
+          className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 inline-flex items-center gap-1"
+          style={{ background: theme.primaryGlow, color: theme.primary, border: `1px solid ${theme.primary}` }}
         >
-          نام نمایشی پیش‌فرض در حلقه‌های ختم
-        </label>
-        <input
-          id="noor-khatm-default-name"
-          type="text"
-          maxLength={40}
-          value={settings.defaultDisplayName}
-          placeholder={profile?.display_name || 'مثلاً: مریم، مامان، علی...'}
-          onChange={(e) => setSettings((prev) => ({ ...prev, defaultDisplayName: e.target.value }))}
-          onBlur={() => update({ defaultDisplayName: settings.defaultDisplayName })}
-          className="w-full rounded-2xl px-3.5 py-2.5 text-xs font-bold border outline-none"
-          style={{
-            background: theme.bg,
-            borderColor: theme.border,
-            color: theme.text,
-          }}
-        />
-      </div>
+          <span>تنظیمات</span>
+          <ChevronLeft size={13} />
+        </span>
+      </button>
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold text-muted">
-            آواتار پروفایل شما در حلقه‌های ختم (حرف اول اسم یا نماد معنوی)
-          </span>
-          <NoorAvatarBadge
-            avatarId={avatarId}
-            displayName={settings.defaultDisplayName || profile?.display_name}
-            size="sm"
-          />
-        </div>
-        <NoorAvatarPicker
-          selectedId={avatarId}
-          displayName={settings.defaultDisplayName || profile?.display_name}
-          onSelect={handlePickAvatar}
-        />
-      </div>
-
-      <div className="space-y-2.5">
-        {toggles.map((item) => {
-          const active = settings[item.key];
-          return (
-            <button
-              key={item.key}
-              type="button"
-              role="switch"
-              aria-checked={active}
-              onClick={() => update({ [item.key]: !active })}
-              className="w-full rounded-2xl p-3 border flex items-center justify-between gap-3 text-right transition-colors"
-              style={{
-                background: theme.bg,
-                borderColor: active ? theme.primary : theme.border,
-              }}
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-black text-app">{item.title}</p>
-                <p className="text-[10.5px] text-muted mt-0.5 leading-relaxed">{item.desc}</p>
-              </div>
-              <span
-                className="w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center"
-                style={{
-                  background: active ? theme.primary : 'rgba(148,163,184,0.28)',
-                  justifyContent: active ? 'flex-start' : 'flex-end',
-                }}
-              >
-                <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
+      {modal && (typeof document !== 'undefined' ? createPortal(modal, document.body) : modal)}
+    </>
   );
 }
