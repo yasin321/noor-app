@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#041511" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="icon" type="image/svg+xml" href="/noor-glass-icon-2026.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="%BASE_URL%icon-192.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.json" />
     <title>همراه معنوی نور</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -89,48 +91,10 @@
             </g>
           </svg>
 
-          <!-- قاب شیشه‌ای آیفونی وسط با گنبد و مناره سه‌بعدی طلایی -->
-          <svg viewBox="0 0 160 160" style="position:relative; z-index:5; width:146px; height:146px; filter:drop-shadow(0 14px 28px rgba(0,0,0,0.65));">
-            <defs>
-              <radialGradient id="splashGlassBg" cx="48%" cy="30%" r="72%">
-                <stop offset="0%" stop-color="#186B55" />
-                <stop offset="52%" stop-color="#09382C" />
-                <stop offset="100%" stop-color="#031712" />
-              </radialGradient>
-              <linearGradient id="splashDomeGold" x1="15%" y1="10%" x2="85%" y2="90%">
-                <stop offset="0%" stop-color="#FFFBEB" />
-                <stop offset="35%" stop-color="#FDE047" />
-                <stop offset="70%" stop-color="#D97706" />
-                <stop offset="100%" stop-color="#78350F" />
-              </linearGradient>
-              <linearGradient id="splashRimGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#FFFBEB" />
-                <stop offset="50%" stop-color="#FBBF24" />
-                <stop offset="100%" stop-color="#34D399" />
-              </linearGradient>
-            </defs>
-            <rect x="8" y="8" width="144" height="144" rx="36" fill="url(#splashGlassBg)" stroke="url(#splashRimGold)" stroke-width="3" />
-            <!-- ستاره‌های چهارپر -->
-            <path d="M 48 38 L 50 44 L 56 46 L 50 48 L 48 54 L 46 48 L 40 46 L 46 44 Z" fill="#FEF08A" />
-            <circle cx="84" cy="34" r="2" fill="#FEF08A" />
-            <!-- مناره طلایی راست -->
-            <rect x="98" y="48" width="10" height="54" rx="2" fill="url(#splashDomeGold)" />
-            <rect x="95" y="45" width="16" height="3.5" rx="1.5" fill="#FEF08A" />
-            <path d="M 98 45 C 98 37, 108 37, 108 45 Z" fill="url(#splashDomeGold)" />
-            <!-- گنبد طلایی سه‌بعدی در مرکز -->
-            <path d="M 44 88 C 44 54, 94 54, 94 88 Z" fill="url(#splashDomeGold)" />
-            <path d="M 52 84 C 52 62, 72 58, 78 58 C 66 63, 58 72, 56 84 Z" fill="#FFFBEB" opacity="0.55" />
-            <line x1="69" y1="45" x2="69" y2="58" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round" />
-            <circle cx="69" cy="49" r="2.5" fill="#FEF08A" />
-            <!-- ایوان و طاق‌ها -->
-            <rect x="40" y="87" width="68" height="23" rx="3" fill="url(#splashDomeGold)" />
-            <path d="M 63 110 L 63 97 C 63 92, 75 92, 75 97 L 75 110 Z" fill="#05241C" />
-            <path d="M 47 110 L 47 99 C 47 95, 55 95, 55 99 L 55 110 Z" fill="#05241C" />
-            <path d="M 83 110 L 83 99 C 83 95, 91 95, 91 99 L 91 110 Z" fill="#05241C" />
-            <!-- موج نور طلایی دور گنبد -->
-            <path d="M 20 116 C 48 110, 88 94, 138 64" stroke="#FBBF24" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.85" />
-            <path d="M 26 122 C 54 114, 92 98, 138 68" stroke="#FFFBEB" stroke-width="2" stroke-linecap="round" fill="none" />
-          </svg>
+          <!-- آیکون اصلی یکپارچه نور (مشابه اسپلش نیتیو اندروید) -->
+          <div style="position:relative; z-index:5; width:132px; height:132px; border-radius:30px; padding:7px; background:#092C23; border:2px solid #FBBF24; box-shadow:0 16px 34px rgba(0,0,0,0.62); display:flex; align-items:center; justify-content:center; box-sizing:border-box;">
+            <img src="%BASE_URL%icon-192.png" alt="همراه معنوی نور" width="116" height="116" style="width:100%; height:100%; border-radius:22px; object-fit:cover; display:block;" />
+          </div>
         </div>
 
         <h1 style="margin:12px 0 4px; font-size:28px; font-weight:900; color:#FFFFFF; text-shadow:0 4px 18px rgba(0,0,0,0.6);">همراه معنوی نور</h1>
