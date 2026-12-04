@@ -491,75 +491,228 @@ public class NoorAlarmPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private String sanitizeAssetId(String rawId, String fallback) {
+        if (rawId == null || rawId.trim().isEmpty()) return fallback;
+        String clean = rawId.trim().replaceAll("[^A-Za-z0-9_\\-]", "_");
+        return clean.isEmpty() ? fallback : clean;
+    }
+
+    private String detectAssetExtension(String urlStr, boolean isImage) {
+        String clean = urlStr == null
+                ? ""
+                : urlStr.split("\\?")[0].split("#")[0].toLowerCase(java.util.Locale.US);
+        if (isImage) {
+            if (clean.endsWith(".png")) return ".png";
+            if (clean.endsWith(".webp")) return ".webp";
+            if (clean.endsWith(".jpeg")) return ".jpeg";
+            return ".jpg";
+        }
+        if (clean.endsWith(".ogg")) return ".ogg";
+        if (clean.endsWith(".m4a")) return ".m4a";
+        return ".mp3";
+    }
+
+    private File getOfflineVaultDir(boolean isImage) {
+        File dir = new File(getContext().getFilesDir(), isImage ? "ota_images" : "adhans");
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
     @PluginMethod
     public void downloadAdhanAudio(PluginCall call) {
-        final String adhanId = call.getString("adhanId", "ahlolbait_30");
+        final String adhanId = sanitizeAssetId(call.getString("adhanId", "ahlolbait_30"), "ahlolbait_30");
         final String audioUrl = call.getString("audioUrl", "");
         final String fallbackUrl = call.getString("fallbackUrl", "");
-        if (audioUrl == null || audioUrl.isEmpty()) {
+        performAtomicAssetDownload(call, adhanId, audioUrl, fallbackUrl, false);
+    }
+
+    @PluginMethod
+    public void downloadOfflineAsset(PluginCall call) {
+        final String category = call.getString("category", "audio");
+        final boolean isImage = "image".equalsIgnoreCase(category);
+        final String assetId = sanitizeAssetId(call.getString("assetId", ""), "");
+        final String url = call.getString("url", "");
+        final String fallbackUrl = call.getString("fallbackUrl", "");
+        if (assetId.isEmpty()) {
             JSObject ret = new JSObject();
             ret.put("downloaded", false);
+            ret.put("error", "شناسه فایل معتبر نیست.");
+            call.resolve(ret);
+            return;
+        }
+        performAtomicAssetDownload(call, assetId, url, fallbackUrl, isImage);
+    }
+
+    private void performAtomicAssetDownload(
+            PluginCall call,
+            final String assetId,
+            final String primaryUrl,
+            final String fallbackUrl,
+            final boolean isImage
+    ) {
+        if (primaryUrl == null || primaryUrl.trim().isEmpty()) {
+            JSObject ret = new JSObject();
+            ret.put("downloaded", false);
+            ret.put("error", "نشانی دانلود خالی است.");
             call.resolve(ret);
             return;
         }
         new Thread(() -> {
-            File dir = new File(getContext().getFilesDir(), "adhans");
-            if (!dir.exists()) dir.mkdirs();
-            String ext = audioUrl.endsWith(".ogg") ? ".ogg" : ".mp3";
-            File outFile = new File(dir, adhanId + ext);
-            boolean ok = downloadFileUrl(audioUrl, outFile);
-            if (!ok && fallbackUrl != null && !fallbackUrl.isEmpty()) {
-                ok = downloadFileUrl(fallbackUrl, outFile);
+            File dir = getOfflineVaultDir(isImage);
+            String ext = detectAssetExtension(primaryUrl.trim(), isImage);
+            File outFile = new File(dir, assetId + ext);
+            boolean ok = downloadFileUrlAtomic(primaryUrl.trim(), outFile);
+            if (!ok && fallbackUrl != null && !fallbackUrl.trim().isEmpty() && !fallbackUrl.trim().equals(primaryUrl.trim())) {
+                String fbExt = detectAssetExtension(fallbackUrl.trim(), isImage);
+                outFile = new File(dir, assetId + fbExt);
+                ok = downloadFileUrlAtomic(fallbackUrl.trim(), outFile);
             }
             JSObject ret = new JSObject();
             ret.put("downloaded", ok);
-            if (ok) ret.put("path", outFile.getAbsolutePath());
+            if (ok && outFile.exists()) {
+                ret.put("path", outFile.getAbsolutePath());
+                ret.put("sizeBytes", outFile.length());
+            } else {
+                ret.put("error", "دانلود کامل نشد؛ لطفاً اتصال اینترنت را بررسی کنید.");
+            }
             call.resolve(ret);
         }).start();
     }
 
-    private boolean downloadFileUrl(String urlStr, File dest) {
+    private boolean downloadFileUrlAtomic(String urlStr, File dest) {
+        File parent = dest.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        File tmpFile = new File(parent, dest.getName() + ".tmp");
+        if (tmpFile.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            tmpFile.delete();
+        }
+        HttpURLConnection conn = null;
+        InputStream is = null;
+        FileOutputStream fos = null;
+        boolean success = false;
         try {
-            URL url = new URL(urlStr);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(15000);
-            conn.connect();
-            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return false;
-            InputStream is = conn.getInputStream();
-            FileOutputStream fos = new FileOutputStream(dest);
-            byte[] buf = new byte[8192];
+            String currentUrl = urlStr;
+            int redirects = 0;
+            while (redirects < 5) {
+                URL url = new URL(currentUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(45000);
+                conn.setRequestProperty("User-Agent", "NoorApp-Android/3.0");
+                conn.setRequestProperty("Accept", "*/*");
+                conn.connect();
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_SEE_OTHER
+                        || code == 307
+                        || code == 308) {
+                    String location = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    if (location == null || location.trim().isEmpty()) return false;
+                    currentUrl = new URL(url, location.trim()).toString();
+                    redirects += 1;
+                    continue;
+                }
+                if (code != HttpURLConnection.HTTP_OK) return false;
+                break;
+            }
+            if (conn == null || conn.getResponseCode() != HttpURLConnection.HTTP_OK) return false;
+
+            long expectedLen = -1L;
+            try {
+                String cl = conn.getHeaderField("Content-Length");
+                if (cl != null && !cl.trim().isEmpty()) {
+                    expectedLen = Long.parseLong(cl.trim());
+                }
+            } catch (Exception ignored) {}
+
+            is = conn.getInputStream();
+            fos = new FileOutputStream(tmpFile);
+            byte[] buf = new byte[16384];
             int len;
+            long totalWritten = 0L;
             while ((len = is.read(buf)) > 0) {
                 fos.write(buf, 0, len);
+                totalWritten += len;
             }
             fos.flush();
+            try {
+                fos.getFD().sync();
+            } catch (Exception ignored) {}
             fos.close();
+            fos = null;
             is.close();
-            return dest.length() > 1024;
+            is = null;
+
+            if (totalWritten <= 1024L) return false;
+            if (expectedLen > 0L && totalWritten < expectedLen) return false;
+
+            if (dest.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dest.delete();
+            }
+            if (tmpFile.renameTo(dest) && dest.exists() && dest.length() > 1024L) {
+                success = true;
+                return true;
+            }
+            return false;
         } catch (Exception e) {
             return false;
+        } finally {
+            try { if (fos != null) fos.close(); } catch (Exception ignored) {}
+            try { if (is != null) is.close(); } catch (Exception ignored) {}
+            try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}
+            if (!success && tmpFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                tmpFile.delete();
+            }
         }
     }
 
-    @PluginMethod
-    public void listDownloadedAdhans(PluginCall call) {
-        File dir = new File(getContext().getFilesDir(), "adhans");
+    private void resolveOfflineVaultListing(PluginCall call, boolean isImage) {
+        File dir = getOfflineVaultDir(isImage);
         JSArray arr = new JSArray();
+        JSObject paths = new JSObject();
         if (dir.exists() && dir.isDirectory()) {
             File[] files = dir.listFiles();
             if (files != null) {
                 for (File f : files) {
-                    if (f.length() > 1024) {
-                        String name = f.getName().replace(".mp3", "").replace(".ogg", "");
-                        arr.put(name);
+                    if (!f.isFile()) continue;
+                    String fname = f.getName();
+                    if (fname.endsWith(".tmp")) continue;
+                    if (f.length() > 1024L) {
+                        String id = fname
+                                .replace(".mp3", "")
+                                .replace(".ogg", "")
+                                .replace(".m4a", "")
+                                .replace(".jpeg", "")
+                                .replace(".jpg", "")
+                                .replace(".png", "")
+                                .replace(".webp", "");
+                        arr.put(id);
+                        paths.put(id, f.getAbsolutePath());
                     }
                 }
             }
         }
         JSObject ret = new JSObject();
         ret.put("ids", arr);
+        ret.put("paths", paths);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void listDownloadedAdhans(PluginCall call) {
+        resolveOfflineVaultListing(call, false);
+    }
+
+    @PluginMethod
+    public void listOfflineAssets(PluginCall call) {
+        String category = call.getString("category", "audio");
+        resolveOfflineVaultListing(call, "image".equalsIgnoreCase(category));
     }
 
     @PluginMethod

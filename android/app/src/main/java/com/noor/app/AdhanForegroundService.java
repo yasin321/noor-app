@@ -295,15 +295,31 @@ public class AdhanForegroundService extends Service {
 
                 boolean loaded = false;
                 File downloadedDir = new File(getFilesDir(), "adhans");
-                File customMp3 = new File(downloadedDir, adhanId + ".mp3");
-                File customOgg = new File(downloadedDir, adhanId + ".ogg");
-
-                if (customMp3.exists() && customMp3.length() > 1024) {
-                    mp.setDataSource(customMp3.getAbsolutePath());
-                    loaded = true;
-                } else if (customOgg.exists() && customOgg.length() > 1024) {
-                    mp.setDataSource(customOgg.getAbsolutePath());
-                    loaded = true;
+                File[] localCandidates = new File[] {
+                        new File(downloadedDir, adhanId + ".mp3"),
+                        new File(downloadedDir, adhanId + ".ogg"),
+                        new File(downloadedDir, adhanId + ".m4a")
+                };
+                for (File localFile : localCandidates) {
+                    if (localFile.exists() && localFile.length() > 1024) {
+                        try {
+                            mp.setDataSource(localFile.getAbsolutePath());
+                            loaded = true;
+                            break;
+                        } catch (Exception corrupt) {
+                            try { mp.reset(); } catch (Exception ignored) {}
+                            try {
+                                mp.setAudioAttributes(
+                                        new AudioAttributes.Builder()
+                                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                .build()
+                                );
+                            } catch (Exception ignored) {}
+                            //noinspection ResultOfMethodCallIgnored
+                            localFile.delete();
+                        }
+                    }
                 }
 
                 if (!loaded) {
@@ -413,14 +429,29 @@ public class AdhanForegroundService extends Service {
                     }
                 };
 
+                final String offlineEmergencyAsset = isPreOrPostChantOrSurah
+                        ? "public/adhans/rabbana.mp3"
+                        : "public/adhans/ahlolbait_01.mp3";
+                final float safeVol = vol;
+
                 if (usingRemoteStream) {
-                    mp.setOnPreparedListener(player -> applyRateAndStart.run());
-                    mp.setOnErrorListener((player, what, extra) -> {
+                    final boolean[] streamHandled = new boolean[]{false};
+                    final Runnable fallbackToOfflineAsset = () -> {
                         synchronized (PLAYER_LOCK) {
-                            if (activePlayer != mp) return true;
+                            if (activePlayer != mp || streamHandled[0]) return;
+                            streamHandled[0] = true;
                             try {
                                 mp.reset();
-                                AssetFileDescriptor afd = getAssets().openFd("public/adhans/post_kursi.mp3");
+                                mp.setAudioAttributes(
+                                        new AudioAttributes.Builder()
+                                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                .build()
+                                );
+                                mp.setVolume(safeVol, safeVol);
+                                mp.setLooping(false);
+                                mp.setOnCompletionListener(player -> stopAlarmAndCloseUi());
+                                AssetFileDescriptor afd = getAssets().openFd(offlineEmergencyAsset);
                                 mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
                                 afd.close();
                                 mp.prepare();
@@ -429,8 +460,21 @@ public class AdhanForegroundService extends Service {
                                 stopAlarmAndCloseUi();
                             }
                         }
+                    };
+
+                    mp.setOnPreparedListener(player -> {
+                        synchronized (PLAYER_LOCK) {
+                            if (activePlayer != mp || streamHandled[0]) return;
+                            streamHandled[0] = true;
+                        }
+                        applyRateAndStart.run();
+                    });
+                    mp.setOnErrorListener((player, what, extra) -> {
+                        fallbackToOfflineAsset.run();
                         return true;
                     });
+                    // نگهبان ۱۰ ثانیه‌ای: اگر اینترنت ضعیف یا قطع بود، آلارم بی‌صدا نماند
+                    stopHandler.postDelayed(fallbackToOfflineAsset, 10000L);
                     mp.prepareAsync();
                 } else {
                     mp.prepare();

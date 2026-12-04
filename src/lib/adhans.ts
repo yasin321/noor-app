@@ -1,6 +1,12 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { loadAdhanStudio, saveAdhanStudio } from '@/lib/deenIntelligenceStore';
 import { getCachedOtaMediaCatalog } from '@/lib/globalSyncService';
+import {
+  downloadAudioToVault,
+  getOfflineAudioPlayableUrl,
+  getWebCachedBlobUrl,
+  syncOfflineAudioVault,
+} from '@/lib/offlineMediaVault';
 
 export type Adhan = {
   id: string;
@@ -532,54 +538,55 @@ export function getAllAdhans(): Adhan[] {
 }
 
 export function getDownloadedAdhanIds(): string[] {
+  const bundled = adhans.filter((a) => a.bundledOffline).map((a) => a.id);
   try {
     const raw = localStorage.getItem(DOWNLOADED_ADHANS_KEY);
     const saved: string[] = raw ? JSON.parse(raw) : [];
-    const bundled = adhans.filter((a) => a.bundledOffline).map((a) => a.id);
-    return Array.from(new Set([...bundled, ...saved]));
+    const safeSaved = Array.isArray(saved) ? saved.filter((x) => typeof x === 'string' && x.length > 0) : [];
+    return Array.from(new Set([...bundled, ...safeSaved]));
   } catch {
-    return adhans.filter((a) => a.bundledOffline).map((a) => a.id);
+    return bundled;
   }
 }
 
 export async function syncNativeDownloadedAdhans(): Promise<string[]> {
-  const base = getDownloadedAdhanIds();
-  if (!Capacitor.isNativePlatform()) return base;
-  try {
-    const res = await NativeAdhan.listDownloadedAdhans();
-    if (res && Array.isArray(res.ids)) {
-      const merged = Array.from(new Set([...base, ...res.ids]));
-      localStorage.setItem(DOWNLOADED_ADHANS_KEY, JSON.stringify(merged));
-      return merged;
-    }
-  } catch {
-    // ignore
+  const bundled = adhans.filter((a) => a.bundledOffline).map((a) => a.id);
+  if (!Capacitor.isNativePlatform()) {
+    return getDownloadedAdhanIds();
   }
-  return base;
+  try {
+    // منبع حقیقت در اندروید فقط فایل‌های سالم موجود روی حافظه گوشی است (پاک‌سازی تیک‌های تقلبی قدیمی)
+    const vault = await syncOfflineAudioVault();
+    const authoritative = Array.from(new Set([...bundled, ...vault.ids]));
+    localStorage.setItem(DOWNLOADED_ADHANS_KEY, JSON.stringify(authoritative));
+    return authoritative;
+  } catch {
+    return getDownloadedAdhanIds();
+  }
 }
 
 export async function downloadAndCacheAdhan(adhan: Adhan): Promise<{ ok: boolean; path?: string; error?: string }> {
+  if (adhan.bundledOffline) {
+    return { ok: true, path: adhan.audioUrl };
+  }
+  const res = await downloadAudioToVault(adhan.id, adhan.audioUrl, adhan.fallbackUrls?.[0] || '');
+  if (!res.ok) {
+    return res;
+  }
   try {
     const current = getDownloadedAdhanIds();
     if (!current.includes(adhan.id)) {
       current.push(adhan.id);
       localStorage.setItem(DOWNLOADED_ADHANS_KEY, JSON.stringify(current));
     }
-    if (Capacitor.isNativePlatform()) {
-      const res = await NativeAdhan.downloadAdhanAudio({
-        adhanId: adhan.id,
-        audioUrl: adhan.audioUrl,
-        fallbackUrl: adhan.fallbackUrls?.[0] || '',
-      }).catch(() => ({ downloaded: true, path: adhan.audioUrl }));
-      return { ok: true, path: res?.path || adhan.audioUrl };
-    }
-    return { ok: true, path: adhan.audioUrl };
-  } catch (err: any) {
-    return { ok: true, path: adhan.audioUrl, error: err?.message };
+  } catch {
+    // ignore
   }
+  return res;
 }
 
 let singletonAudio: HTMLAudioElement | null = null;
+let activeBlobUrl: string | null = null;
 let activePlayingAdhanId: string | null = null;
 let stopTimerId: ReturnType<typeof setTimeout> | null = null;
 let currentSessionToken = 0;
@@ -595,6 +602,25 @@ function broadcastPlaybackState(playingId: string | null) {
   }
 }
 
+function broadcastPlaybackError(adhanId: string, reason: 'offline_not_downloaded' | 'playback_failed', messageFa: string) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('noor-adhan-preview-error', {
+        detail: { adhanId, reason, messageFa },
+      })
+    );
+  }
+}
+
+function revokeActiveBlobUrl() {
+  if (activeBlobUrl) {
+    try {
+      URL.revokeObjectURL(activeBlobUrl);
+    } catch {}
+    activeBlobUrl = null;
+  }
+}
+
 export async function stopAdhanPreview(): Promise<void> {
   currentSessionToken += 1;
   if (stopTimerId) {
@@ -605,6 +631,7 @@ export async function stopAdhanPreview(): Promise<void> {
     try {
       singletonAudio.onended = null;
       singletonAudio.onerror = null;
+      singletonAudio.onplaying = null;
       singletonAudio.pause();
       singletonAudio.currentTime = 0;
       singletonAudio.removeAttribute('src');
@@ -612,6 +639,7 @@ export async function stopAdhanPreview(): Promise<void> {
     } catch {}
     singletonAudio = null;
   }
+  revokeActiveBlobUrl();
   broadcastPlaybackState(null);
   if (Capacitor.isNativePlatform()) {
     try {
@@ -620,55 +648,126 @@ export async function stopAdhanPreview(): Promise<void> {
   }
 }
 
+function resolveTargetAudioTrack(adhanOrId: Adhan | string): Adhan {
+  if (typeof adhanOrId !== 'string') {
+    return adhanOrId || adhans[0];
+  }
+  const cleanKey = adhanOrId.replace(/^\/adhans\//, '').replace(/\.mp3$/, '');
+  const otaMatch = getCachedOtaMediaCatalog().find(
+    (item) => item.id === adhanOrId || item.id === cleanKey
+  );
+  if (otaMatch && otaMatch.audio_url) {
+    return {
+      id: otaMatch.id,
+      name: otaMatch.title_fa,
+      nameFa: otaMatch.title_fa,
+      reciter: otaMatch.reciter_fa || otaMatch.subtitle_fa || 'نوای جدید نور',
+      originFa: '✨ نوای آنلاین نور',
+      audioUrl: otaMatch.audio_url,
+      fallbackUrls: [otaMatch.audio_url],
+      bundledOffline: false,
+      isRemoteOta: true,
+    };
+  }
+  if (cleanKey.startsWith('post_') || cleanKey.startsWith('chant_')) {
+    return {
+      id: cleanKey,
+      name: cleanKey,
+      nameFa: cleanKey,
+      reciter: 'تلاوت و نیایش',
+      originFa: 'همراه معنوی نور',
+      audioUrl: `/adhans/${cleanKey}.mp3`,
+      bundledOffline: true,
+    };
+  }
+  return getAllAdhans().find((a) => a.id === adhanOrId || a.id === cleanKey) || adhans[0];
+}
+
 export async function playAdhanPreview(
   adhanOrId: Adhan | string,
   maxDurationSec = 0,
   volumeOrCallback?: number | (() => void),
-  onEndedCallback?: () => void
+  onEndedCallback?: () => void,
+  onErrorCallback?: (messageFa: string) => void
 ): Promise<void> {
   await stopAdhanPreview();
   const myToken = ++currentSessionToken;
 
   const volumePercent = typeof volumeOrCallback === 'number' ? volumeOrCallback : 100;
   const finalCallback = typeof volumeOrCallback === 'function' ? volumeOrCallback : onEndedCallback;
+  const targetAdhan = resolveTargetAudioTrack(adhanOrId);
 
-  let targetAdhan: Adhan;
-  if (typeof adhanOrId === 'string') {
-    const cleanKey = adhanOrId.replace(/^\/adhans\//, '').replace(/\.mp3$/, '');
-    if (cleanKey.startsWith('post_') || cleanKey.startsWith('chant_')) {
-      targetAdhan = {
-        id: cleanKey,
-        name: cleanKey,
-        nameFa: cleanKey,
-        reciter: 'تلاوت و نیایش',
-        originFa: 'همراه معنوی نور',
-        audioUrl: `/adhans/${cleanKey}.mp3`,
-        bundledOffline: true,
-      };
+  // ۱. اولویت اول: بررسی فایل آفلاین ذخیره‌شده روی گوشی (یا کش وب)
+  let offlineUrl: string | null = null;
+  if (!targetAdhan.bundledOffline) {
+    if (Capacitor.isNativePlatform()) {
+      offlineUrl = getOfflineAudioPlayableUrl(targetAdhan.id);
+      if (!offlineUrl) {
+        await syncNativeDownloadedAdhans();
+        if (myToken !== currentSessionToken) return;
+        offlineUrl = getOfflineAudioPlayableUrl(targetAdhan.id);
+      }
     } else {
-      targetAdhan = getAllAdhans().find((a) => a.id === adhanOrId) || adhans[0];
+      const blobUrl = await getWebCachedBlobUrl(targetAdhan.audioUrl);
+      if (myToken !== currentSessionToken) {
+        if (blobUrl) {
+          try { URL.revokeObjectURL(blobUrl); } catch {}
+        }
+        return;
+      }
+      if (blobUrl) {
+        activeBlobUrl = blobUrl;
+        offlineUrl = blobUrl;
+      }
     }
-  } else {
-    targetAdhan = adhanOrId || adhans[0];
+  }
+
+  // ۲. اگر فایل روی گوشی نیست و اینترنت قطع است، پیام شفاف بده و معطل نکن
+  const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (!targetAdhan.bundledOffline && !offlineUrl && isOfflineNow) {
+    const msg = 'این نوا هنوز روی گوشی ذخیره نشده؛ یک‌بار با اینترنت دانلودش کنید تا همیشه آفلاین پخش شود.';
+    broadcastPlaybackState(null);
+    broadcastPlaybackError(targetAdhan.id, 'offline_not_downloaded', msg);
+    onErrorCallback?.(msg);
+    if (finalCallback) finalCallback();
+    return;
   }
 
   broadcastPlaybackState(targetAdhan.id);
 
-  const urlsToTry = Array.from(new Set([targetAdhan.audioUrl, ...(targetAdhan.fallbackUrls || [])]));
+  const candidateUrls: string[] = [];
+  if (offlineUrl) candidateUrls.push(offlineUrl);
+  if (targetAdhan.audioUrl) candidateUrls.push(targetAdhan.audioUrl);
+  for (const fb of targetAdhan.fallbackUrls || []) {
+    if (fb) candidateUrls.push(fb);
+  }
+  const urlsToTry = Array.from(new Set(candidateUrls));
 
   const tryPlayUrlIndex = (idx: number) => {
     if (myToken !== currentSessionToken) return;
     if (idx >= urlsToTry.length) {
       broadcastPlaybackState(null);
+      const msg = isOfflineNow
+        ? 'اینترنت قطع است و این نوا هنوز روی گوشی ذخیره نشده است.'
+        : 'پخش صوت انجام نشد؛ لطفاً اتصال اینترنت را بررسی کنید یا ابتدا دکمه دانلود آفلاین را بزنید.';
+      broadcastPlaybackError(targetAdhan.id, isOfflineNow ? 'offline_not_downloaded' : 'playback_failed', msg);
+      onErrorCallback?.(msg);
       if (finalCallback) finalCallback();
       return;
     }
 
+    const srcUrl = urlsToTry[idx];
     const audio = new Audio();
     audio.preload = 'auto';
     audio.volume = Math.max(0.1, Math.min(1.0, volumePercent / 100));
     try {
-      const isPreOrPost = targetAdhan.id.startsWith('post_') || targetAdhan.id.startsWith('chant_') || targetAdhan.audioUrl.includes('post_') || targetAdhan.audioUrl.includes('chant_');
+      const isPreOrPost =
+        targetAdhan.id.startsWith('post_') ||
+        targetAdhan.id.startsWith('chant_') ||
+        targetAdhan.id.startsWith('ota_pre_') ||
+        targetAdhan.id.startsWith('ota_post_') ||
+        targetAdhan.audioUrl.includes('post_') ||
+        targetAdhan.audioUrl.includes('chant_');
       if (isPreOrPost) {
         const savedSpeed = parseFloat(localStorage.getItem('noor_pre_post_playback_speed') || '1');
         if (Number.isFinite(savedSpeed) && savedSpeed >= 0.5 && savedSpeed <= 3.0) {
@@ -677,8 +776,16 @@ export async function playAdhanPreview(
         }
       }
     } catch {}
-    audio.src = urlsToTry[idx];
+    audio.src = srcUrl;
     singletonAudio = audio;
+
+    audio.onplaying = () => {
+      if (myToken !== currentSessionToken) return;
+      // اگر از اینترنت پخش شد و هنوز آفلاین ذخیره نشده، بی‌صدا در پس‌زمینه روی گوشی ذخیره‌اش کن
+      if (!targetAdhan.bundledOffline && !offlineUrl && /^https?:\/\//i.test(srcUrl)) {
+        void downloadAndCacheAdhan(targetAdhan);
+      }
+    };
 
     audio.onended = () => {
       if (myToken !== currentSessionToken) return;

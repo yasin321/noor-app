@@ -1,3 +1,4 @@
+import { downloadAudioToVault, downloadImageToVault, resolveOfflineImageUrl, syncOfflineAudioVault, syncOfflineImageVault, warmUpOtaImagesOffline } from '@/lib/offlineMediaVault';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 
@@ -117,12 +118,28 @@ export function getCachedOtaMediaCatalog(): OtaMediaItem[] {
   }
 }
 
+function applyOfflineUrlsToWallpapers(list: RemoteWallpaperItem[]): RemoteWallpaperItem[] {
+  return list.map((wp) => ({
+    ...wp,
+    image_url: resolveOfflineImageUrl(`wp_${wp.id}`, wp.image_url),
+  }));
+}
+
+function applyOfflineUrlsToThemes(list: RemoteThemeItem[]): RemoteThemeItem[] {
+  return list.map((th) => ({
+    ...th,
+    wallpaper_url: th.wallpaper_url
+      ? resolveOfflineImageUrl(`theme_${th.id}`, th.wallpaper_url)
+      : th.wallpaper_url,
+  }));
+}
+
 export function getCachedRemoteWallpapers(): RemoteWallpaperItem[] {
   try {
     const raw = localStorage.getItem(OTA_WALLPAPERS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as RemoteWallpaperItem[]) : [];
+    return Array.isArray(parsed) ? applyOfflineUrlsToWallpapers(parsed as RemoteWallpaperItem[]) : [];
   } catch {
     return [];
   }
@@ -133,7 +150,7 @@ export function getCachedRemoteThemes(): RemoteThemeItem[] {
     const raw = localStorage.getItem(OTA_THEMES_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as RemoteThemeItem[]) : [];
+    return Array.isArray(parsed) ? applyOfflineUrlsToThemes(parsed as RemoteThemeItem[]) : [];
   } catch {
     return [];
   }
@@ -148,8 +165,8 @@ export function getCachedGlobalSyncSnapshot(): GlobalSyncSnapshot {
         syncedAtIso: parsed.syncedAtIso ?? null,
         catalogVersion: typeof parsed.catalogVersion === 'number' ? parsed.catalogVersion : 0,
         mediaItems: Array.isArray(parsed.mediaItems) ? parsed.mediaItems : getCachedOtaMediaCatalog(),
-        wallpapers: Array.isArray(parsed.wallpapers) ? parsed.wallpapers : getCachedRemoteWallpapers(),
-        themes: Array.isArray(parsed.themes) ? parsed.themes : getCachedRemoteThemes(),
+        wallpapers: Array.isArray(parsed.wallpapers) ? applyOfflineUrlsToWallpapers(parsed.wallpapers) : getCachedRemoteWallpapers(),
+        themes: Array.isArray(parsed.themes) ? applyOfflineUrlsToThemes(parsed.themes) : getCachedRemoteThemes(),
         latestRelease: parsed.latestRelease ?? null,
         updateAvailable: Boolean(parsed.updateAvailable),
         forceUpdate: Boolean(parsed.forceUpdate),
@@ -214,26 +231,23 @@ export function dismissAnnouncementBanner(text: string): void {
 }
 
 export async function downloadOtaMediaToDevice(item: OtaMediaItem): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) return false;
-  try {
-    const res = await NoorAlarmMedia.downloadAdhanAudio({
-      adhanId: item.id,
-      audioUrl: item.audio_url,
-    });
-    return Boolean(res?.downloaded);
-  } catch {
-    return false;
-  }
+  const res = await downloadAudioToVault(item.id, item.audio_url);
+  return Boolean(res.ok);
+}
+
+export async function downloadOtaWallpaperToDevice(wp: RemoteWallpaperItem): Promise<boolean> {
+  const res = await downloadImageToVault(`wp_${wp.id}`, wp.image_url);
+  return Boolean(res.ok);
 }
 
 export async function listOfflineOtaMediaIds(): Promise<string[]> {
-  if (!Capacitor.isNativePlatform()) return [];
-  try {
-    const res = await NoorAlarmMedia.listDownloadedAdhans();
-    return Array.isArray(res?.ids) ? res.ids : [];
-  } catch {
-    return [];
-  }
+  const vault = await syncOfflineAudioVault();
+  return vault.ids;
+}
+
+export async function listOfflineOtaImageIds(): Promise<string[]> {
+  const vault = await syncOfflineImageVault();
+  return vault.ids;
 }
 
 export async function runGlobalSync(opts?: {
@@ -357,6 +371,16 @@ export async function runGlobalSync(opts?: {
     };
 
     saveGlobalSyncSnapshot(nextSnap);
+    // ذخیره خودکار و پس‌زمینه‌ای همه والپیپرها و تصاویر تم‌های OTA روی گوشی برای نمایش ۱۰۰٪ آفلاین
+    const imagesToWarm: Array<{ id: string; url: string }> = [
+      ...wallpapers
+        .filter((wp) => Boolean(wp.image_url))
+        .map((wp) => ({ id: `wp_${wp.id}`, url: wp.image_url })),
+      ...themes
+        .filter((th) => Boolean(th.wallpaper_url))
+        .map((th) => ({ id: `theme_${th.id}`, url: th.wallpaper_url })),
+    ];
+    void warmUpOtaImagesOffline(imagesToWarm);
     return { ok: true, snapshot: nextSnap, newTracksCount, newWallpapersCount, newThemesCount };
   } catch {
     return {

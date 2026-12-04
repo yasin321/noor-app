@@ -1440,28 +1440,41 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
 
     const handleDownloadAdhan = async (a: Adhan) => {
       setDownloadingId(a.id);
+      setAdhanNotice(`⏳ در حال دانلود و ذخیره آفلاین «${a.reciter}» روی گوشی...`);
       const res = await downloadAndCacheAdhan(a);
       const synced = await syncNativeDownloadedAdhans();
       setDownloadedAdhans(synced);
       setDownloadingId(null);
       if (res.ok) {
         await applyAdhan(a.id);
-        setAdhanNotice(`✅ صدای «${a.reciter}» فعال شد!`);
+        setAdhanNotice(`✅ صدای «${a.reciter}» روی گوشی ذخیره و فعال شد (آماده پخش ۱۰۰٪ آفلاین).`);
+      } else {
+        setAdhanNotice(`⚠️ ${res.error || 'دانلود انجام نشد؛ اینترنت گوشی را وصل کنید و دوباره بزنید.'}`);
       }
     };
 
     const handlePreview = async (a: Adhan) => {
       if (previewingId === a.id) {
-        stopAdhanPreview();
+        void stopAdhanPreview();
         setPreviewingId(null);
         return;
       }
       setPreviewingId(a.id);
       const dur = getAdhanDurationSeconds(durationMode);
       try {
-        await playAdhanPreview(a, dur, 100, () => {
-          setPreviewingId((prev) => (prev === a.id ? null : prev));
-        });
+        await playAdhanPreview(
+          a,
+          dur,
+          100,
+          () => {
+            setPreviewingId((prev) => (prev === a.id ? null : prev));
+            void syncNativeDownloadedAdhans().then(setDownloadedAdhans);
+          },
+          (errMsg) => {
+            setPreviewingId((prev) => (prev === a.id ? null : prev));
+            setAdhanNotice(`⚠️ ${errMsg}`);
+          }
+        );
       } catch {
         setPreviewingId(null);
       }
@@ -1652,7 +1665,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                       className="flex-1 py-2.5 rounded-xl text-xs font-bold"
                       style={{ background: theme.primary, color: theme.bg }}
                     >
-                      {isDownloading ? 'در حال دریافت...' : '📥 انتخاب این مؤذن'}
+                      {isDownloading ? 'در حال ذخیره آفلاین...' : '📥 دانلود و ذخیره آفلاین'}
                     </button>
                   ) : (
                     <button
