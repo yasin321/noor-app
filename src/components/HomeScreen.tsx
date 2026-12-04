@@ -10,6 +10,9 @@ import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } fro
 import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, Bell, BellOff, Compass, Sparkles, LocateFixed, Navigation, BookOpen, Sliders, Calendar } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { HomeActiveKhatmStrip } from '@/components/KhatmEntryCards';
+import { HomeMoodStrip } from '@/components/HomeMoodStrip';
+import type { MoodId } from '@/data/moodGuidanceCatalog';
+const MoodGuidanceModal = lazy(() => import('@/components/MoodGuidanceModal'));
 import { useBackHandler } from '@/lib/backNavigation';
 import { useI18n } from '@/i18n';
 import { getCityDisplayName, getCountryDisplayName, findNearestCity } from '@/lib/cities';
@@ -490,6 +493,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   const [showQibla, setShowQibla] = useState(false);
   const [showBiModal, setShowBiModal] = useState(false);
   const [showInbox, setShowInbox] = useState(false);
+  const [activeMoodId, setActiveMoodId] = useState<MoodId | null>(null);
   const [unreadInboxCount, setUnreadInboxCount] = useState(() => getUnreadInboxCount());
   const [showCityPicker, setShowCityPicker] = useState(false);
 
@@ -504,6 +508,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   useBackHandler(showStudioAndTravel, () => setShowStudioAndTravel(false));
   useBackHandler(showBiModal, () => setShowBiModal(false));
   useBackHandler(showInbox, () => setShowInbox(false));
+  useBackHandler(Boolean(activeMoodId), () => setActiveMoodId(null));
   const [modulesVis, setModulesVis] = useState(() => getHomeModulesVisibility());
 
   const showQuickToast = (msg: string) => {
@@ -917,6 +922,9 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
         {/* ۳.۵ نوار هوشمند حلقه ختم فعال (فقط در صورت عضویت و فعال بودن در تنظیمات) */}
         <HomeActiveKhatmStrip onOpenAuth={onOpenAuth} />
 
+        {/* ۳.۶ همراه حال الان تو (آیه، دعا، تنفس آرام‌بخش و کارت استوری) */}
+        <HomeMoodStrip onSelectMood={(id) => setActiveMoodId(id)} />
+
         {/* ۴. جدول ستونی اوقات شرعی امروز */}
         <div
           className="rounded-3xl p-4 border shadow-lg"
@@ -1256,6 +1264,26 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       {showStudioAndTravel && (
         <Suspense fallback={null}><AdhanStudioAndTravelModal
           onClose={() => setShowStudioAndTravel(false)}
+        /></Suspense>
+      )}
+
+      {activeMoodId && (
+        <Suspense fallback={null}><MoodGuidanceModal
+          initialMoodId={activeMoodId}
+          onClose={() => setActiveMoodId(null)}
+          onOpenSurah={(surahNum) => {
+            setActiveMoodId(null);
+            setInitialQuranSurah(surahNum);
+            setShowQuranAndMuhasaba(true);
+          }}
+          onStartDhikr={(preferredDhikrId, targetCount) => {
+            const found = dhikrLibrary.find((d) => d.id === preferredDhikrId) ?? dhikrLibrary[0];
+            if (found) {
+              startSession(found.id, targetCount || found.count || 33);
+            }
+            setActiveMoodId(null);
+            onNavigate('tasbih');
+          }}
         /></Suspense>
       )}
     </div>
