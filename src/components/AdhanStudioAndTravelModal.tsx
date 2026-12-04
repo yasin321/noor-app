@@ -88,6 +88,18 @@ export function AdhanStudioAndTravelModal({ initialSection = 'studio', onClose, 
     setTimeout(() => setSavedNotice(null), 4200);
   };
 
+  useEffect(() => {
+    const onPreviewError = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ messageFa?: string }>).detail;
+      setPlayingAudioId(null);
+      if (detail?.messageFa) {
+        showNotice('⚠️ ' + detail.messageFa);
+      }
+    };
+    window.addEventListener('noor-adhan-preview-error', onPreviewError);
+    return () => window.removeEventListener('noor-adhan-preview-error', onPreviewError);
+  }, []);
+
   const handlePlayPreview = async (id: string, primaryUrl: string, fallbackUrl: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (playingAudioId === id) {

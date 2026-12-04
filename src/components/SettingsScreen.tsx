@@ -42,7 +42,7 @@ import { getCachedGlobalSyncSnapshot } from '@/lib/globalSyncService';
 import { GlobalSyncHubModal } from '@/components/GlobalSyncHubModal';
 const AppTutorialModal = lazy(() => import('@/components/AppTutorialModal').then((m) => ({ default: m.AppTutorialModal })));
 import { AdhanStudioAndTravelModal } from '@/components/AdhanStudioAndTravelModal';
-import { VipAndAnalyticsModal } from '@/components/VipAndAnalyticsModal';
+const VipAnalyticsModal = lazy(() => import('@/components/VipAnalyticsModal').then((m) => ({ default: m.VipAnalyticsModal })));
 import { getDiagnosticLogs, clearDiagnosticLogs, type AppLogEntry } from '@/lib/logger';
 import { toFaDigits } from '@/lib/jalali';
 
@@ -400,6 +400,13 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const [guestNotif, setGuestNotif] = useState(getGuestNotifEnabled());
   const [guestAdhanId, setGuestAdhanId] = useState(getGuestAdhanId());
   const [downloadedAdhans, setDownloadedAdhans] = useState<string[]>(() => getDownloadedAdhanIds());
+  useEffect(() => {
+    const onVaultUpdated = () => {
+      void syncNativeDownloadedAdhans().then(setDownloadedAdhans);
+    };
+    window.addEventListener('noor-offline-media-updated', onVaultUpdated);
+    return () => window.removeEventListener('noor-offline-media-updated', onVaultUpdated);
+  }, []);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [adhanNotice, setAdhanNotice] = useState<string | null>(null);
@@ -1785,7 +1792,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
       {showGuide && <Suspense fallback={null}><AppTutorialModal onClose={() => setShowGuide(false)} /></Suspense>}
       {showPreAdhanModal && <AdhanStudioAndTravelModal initialSection="studio" onClose={() => setShowPreAdhanModal(false)} />}
-      {showVipModal && <VipAndAnalyticsModal initialTab="vip" onClose={() => setShowVipModal(false)} />}
+      {showVipModal && <Suspense fallback={null}><VipAnalyticsModal initialTab="vip" onClose={() => setShowVipModal(false)} /></Suspense>}
       {showGlobalSyncHub && (
         <GlobalSyncHubModal
           onClose={() => setShowGlobalSyncHub(false)}

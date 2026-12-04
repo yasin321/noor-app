@@ -26,7 +26,6 @@ import { dhikrLibrary } from '@/lib/dhikrLibrary';
 import { loadReminders, scheduleReminder, cancelReminder, checkPermission, requestPermission, snoozeReminderByMinutes, NoorAlarm } from '@/lib/reminderService';
 import { Capacitor } from '@capacitor/core';
 import { saveReminder, type LocalReminder } from '@/lib/reminderStorage';
-const VipAndAnalyticsModal = lazy(() => import('@/components/VipAndAnalyticsModal').then((m) => ({ default: m.VipAndAnalyticsModal })));
 const AdhanStudioAndTravelModal = lazy(() => import('@/components/AdhanStudioAndTravelModal').then((m) => ({ default: m.AdhanStudioAndTravelModal })));
 const QuranAndMuhasabaModal = lazy(() => import('@/components/QuranAndMuhasabaModal').then((m) => ({ default: m.QuranAndMuhasabaModal })));
 const MosqueFinderModal = lazy(() => import('@/components/MosqueFinderModal').then((m) => ({ default: m.MosqueFinderModal })));

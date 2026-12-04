@@ -647,9 +647,15 @@ export function QiblaCompass(props: QiblaCompassProps) {
 
     return () => {
       window.removeEventListener('deviceorientationabsolute', onAbs, true);
+      if (iosOrientationHandlerRef.current) {
+        window.removeEventListener('deviceorientation', iosOrientationHandlerRef.current, true);
+        iosOrientationHandlerRef.current = null;
+      }
       window.clearTimeout(webTimer);
     };
   }, [feedLiveHeading]);
+
+  const iosOrientationHandlerRef = useRef<((e: Event) => void) | null>(null);
 
   const requestIosCompassPermission = async () => {
     try {
@@ -660,16 +666,17 @@ export function QiblaCompass(props: QiblaCompassProps) {
         const res = await DOE.requestPermission();
         if (res === 'granted') {
           setNeedsIosPermission(false);
-          window.addEventListener(
-            'deviceorientation',
-            (e) => {
-              const ev = e as DeviceOrientationWithWebkit;
-              if (typeof ev.webkitCompassHeading === 'number') {
-                feedLiveHeading(ev.webkitCompassHeading, ev.beta ?? 0, ev.gamma ?? 0, 'magnetic');
-              }
-            },
-            true
-          );
+          if (iosOrientationHandlerRef.current) {
+            window.removeEventListener('deviceorientation', iosOrientationHandlerRef.current, true);
+          }
+          const onIosOrient = (e: Event) => {
+            const ev = e as DeviceOrientationWithWebkit;
+            if (typeof ev.webkitCompassHeading === 'number') {
+              feedLiveHeading(ev.webkitCompassHeading, ev.beta ?? 0, ev.gamma ?? 0, 'magnetic');
+            }
+          };
+          iosOrientationHandlerRef.current = onIosOrient;
+          window.addEventListener('deviceorientation', onIosOrient, true);
         }
       }
     } catch {}

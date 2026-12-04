@@ -34,193 +34,317 @@ function markTutorialSeen(): void {
 }
 
 function SlideArtwork({ index }: { index: number }) {
+  // اسلاید ۱: آسمان زنده نور + محراب درخشان و اوقات شرعی
   if (index === 0) {
     return (
-      <svg viewBox="0 0 260 148" className="w-full h-36 max-w-[260px] mx-auto" aria-hidden="true">
+      <svg viewBox="0 0 280 156" className="w-full h-40 max-w-[280px] mx-auto drop-shadow-lg" aria-hidden="true">
         <defs>
-          <radialGradient id="noorObGlow1" cx="50%" cy="45%" r="55%">
-            <stop offset="0%" stopColor="rgba(251, 191, 36, 0.34)" />
-            <stop offset="100%" stopColor="rgba(16, 185, 129, 0)" />
+          <linearGradient id="noorSkyBg0" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#082E2D" />
+            <stop offset="55%" stopColor="#062028" />
+            <stop offset="100%" stopColor="#04151B" />
+          </linearGradient>
+          <radialGradient id="noorOrb0" cx="50%" cy="45%" r="55%">
+            <stop offset="0%" stopColor="rgba(251, 191, 36, 0.55)" />
+            <stop offset="60%" stopColor="rgba(52, 211, 153, 0.16)" />
+            <stop offset="100%" stopColor="rgba(4, 21, 27, 0)" />
           </radialGradient>
         </defs>
-        <rect x="8" y="8" width="244" height="132" rx="22" fill="rgba(7, 36, 29, 0.92)" stroke="rgba(251, 191, 36, 0.32)" strokeWidth="1.2" />
-        <ellipse cx="130" cy="70" rx="88" ry="52" fill="url(#noorObGlow1)" />
-        {/* قوس محراب و زمان نماز */}
-        <path d="M 74 96 A 56 56 0 0 1 186 96" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="6" strokeLinecap="round" />
-        <path d="M 74 96 A 56 56 0 0 1 158 48" fill="none" stroke="#FBBF24" strokeWidth="6" strokeLinecap="round" />
-        <circle cx="158" cy="48" r="5.5" fill="#FEF08A" stroke="#041511" strokeWidth="2" />
-        {/* نشان شهر بالا */}
-        <rect x="148" y="18" width="84" height="22" rx="11" fill="rgba(16, 185, 129, 0.2)" stroke="rgba(52, 211, 153, 0.55)" />
-        <circle cx="218" cy="29" r="3.5" fill="#34D399" />
-        <rect x="162" y="26" width="46" height="6" rx="3" fill="#D1FAE5" />
-        {/* زنگوله و آب‌وهوا چپ */}
-        <rect x="28" y="18" width="52" height="22" rx="11" fill="rgba(251, 191, 36, 0.16)" stroke="rgba(251, 191, 36, 0.45)" />
-        <circle cx="42" cy="29" r="5" fill="#FBBF24" />
-        <rect x="52" y="26" width="20" height="6" rx="3" fill="#FEF08A" />
-        {/* نوار اوقات شرعی */}
-        {[30, 74, 118, 162, 206].map((x, idx) => (
+        <rect x="6" y="6" width="268" height="144" rx="26" fill="url(#noorSkyBg0)" stroke="rgba(251, 191, 36, 0.42)" strokeWidth="1.4" />
+        <ellipse cx="140" cy="64" rx="96" ry="52" fill="url(#noorOrb0)" />
+        {/* ستاره‌های چشمک‌زن ظریف */}
+        <circle cx="42" cy="36" r="1.8" fill="#FEF08A" opacity="0.85" />
+        <circle cx="72" cy="24" r="1.3" fill="#A7F3D0" opacity="0.7" />
+        <circle cx="222" cy="30" r="1.7" fill="#FEF08A" opacity="0.8" />
+        <circle cx="242" cy="54" r="1.2" fill="#BAE6FD" opacity="0.7" />
+        <path d="M 52 50 L 54 45 L 56 50 L 61 52 L 56 54 L 54 59 L 52 54 L 47 52 Z" fill="#FEF08A" opacity="0.85" />
+        {/* ابر نرم لطیف */}
+        <path d="M 30 82 Q 36 74 45 77 Q 52 70 62 76 Q 69 77 67 84 Z" fill="rgba(255,255,255,0.12)" />
+        <path d="M 210 74 Q 216 67 224 70 Q 231 64 240 70 Q 246 72 243 78 Z" fill="rgba(255,255,255,0.11)" />
+        {/* قوس محراب و خورشید/هلال زنده */}
+        <path d="M 76 100 A 64 64 0 0 1 204 100" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="6" strokeLinecap="round" />
+        <path d="M 76 100 A 64 64 0 0 1 174 46" fill="none" stroke="#FBBF24" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="174" cy="46" r="11" fill="rgba(251, 191, 36, 0.25)" />
+        <circle cx="174" cy="46" r="6.5" fill="#FEF08A" stroke="#051B1E" strokeWidth="2" />
+        {/* گنبد کوچک فیروزه‌ای در مرکز */}
+        <path d="M 116 98 C 116 74, 140 64, 140 56 C 140 64, 164 74, 164 98 Z" fill="rgba(16, 185, 129, 0.24)" stroke="#34D399" strokeWidth="1.5" />
+        <circle cx="140" cy="52" r="2.2" fill="#FBBF24" />
+        {/* برچسب شهر و هوا */}
+        <rect x="166" y="16" width="88" height="20" rx="10" fill="rgba(16, 185, 129, 0.2)" stroke="rgba(52, 211, 153, 0.55)" />
+        <circle cx="242" cy="26" r="3.2" fill="#34D399" />
+        <rect x="180" y="23.5" width="52" height="5" rx="2.5" fill="#D1FAE5" />
+        {/* ۵ کپسول اوقات شرعی پایین */}
+        {[24, 72, 120, 168, 216].map((x, idx) => (
           <g key={x}>
             <rect
               x={x}
-              y="104"
-              width="34"
-              height="26"
-              rx="8"
-              fill={idx === 2 ? 'rgba(16, 185, 129, 0.28)' : 'rgba(255, 255, 255, 0.05)'}
-              stroke={idx === 2 ? '#34D399' : 'rgba(255, 255, 255, 0.12)'}
+              y="108"
+              width="40"
+              height="30"
+              rx="10"
+              fill={idx === 2 ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255, 255, 255, 0.06)'}
+              stroke={idx === 2 ? '#FBBF24' : 'rgba(255, 255, 255, 0.14)'}
+              strokeWidth={idx === 2 ? '1.5' : '1'}
             />
-            <circle cx={x + 17} cy="117" r="4" fill={idx === 2 ? '#FBBF24' : 'rgba(167, 243, 208, 0.55)'} />
+            <circle cx={x + 20} cy="119" r="3.5" fill={idx === 2 ? '#FEF08A' : '#6EE7B7'} opacity={idx === 2 ? 1 : 0.7} />
+            <rect x={x + 9} y="128" width="22" height="3.5" rx="1.75" fill={idx === 2 ? '#FEF08A' : 'rgba(255,255,255,0.45)'} />
           </g>
         ))}
       </svg>
     );
   }
 
+  // اسلاید ۲: همراه حال الان تو + تنفس ۳۰ثانیه‌ای و کارت استوری
   if (index === 1) {
     return (
-      <svg viewBox="0 0 260 148" className="w-full h-36 max-w-[260px] mx-auto" aria-hidden="true">
-        <rect x="8" y="8" width="244" height="132" rx="22" fill="rgba(7, 36, 29, 0.92)" stroke="rgba(52, 211, 153, 0.35)" strokeWidth="1.2" />
-        {/* خط زمان سه‌مرحله‌ای: پیش از اذان -> اذان -> پس از اذان */}
-        <line x1="48" y1="54" x2="212" y2="54" stroke="rgba(255,255,255,0.18)" strokeWidth="3" strokeDasharray="4 4" />
-        <circle cx="204" cy="54" r="18" fill="rgba(251, 191, 36, 0.18)" stroke="#FBBF24" strokeWidth="1.6" />
-        <circle cx="130" cy="54" r="22" fill="rgba(16, 185, 129, 0.24)" stroke="#34D399" strokeWidth="2" />
-        <circle cx="56" cy="54" r="18" fill="rgba(56, 189, 248, 0.18)" stroke="#38BDF8" strokeWidth="1.6" />
-        {/* موج صوتی وسط */}
-        <rect x="119" y="48" width="4" height="12" rx="2" fill="#FEF08A" />
-        <rect x="128" y="42" width="4" height="24" rx="2" fill="#FBBF24" />
-        <rect x="137" y="47" width="4" height="14" rx="2" fill="#FEF08A" />
-        {/* کارت مصحف و پخش سوره پایین */}
-        <rect x="28" y="92" width="204" height="36" rx="12" fill="rgba(255,255,255,0.05)" stroke="rgba(251,191,36,0.32)" />
-        <rect x="148" y="103" width="68" height="6" rx="3" fill="#FEF08A" />
-        <rect x="164" y="114" width="52" height="4" rx="2" fill="rgba(209,250,229,0.65)" />
-        <circle cx="52" cy="110" r="11" fill="#34D399" />
-        <polygon points="49,105 49,115 58,110" fill="#041511" />
+      <svg viewBox="0 0 280 156" className="w-full h-40 max-w-[280px] mx-auto drop-shadow-lg" aria-hidden="true">
+        <defs>
+          <linearGradient id="noorMoodBg1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#12213B" />
+            <stop offset="55%" stopColor="#092932" />
+            <stop offset="100%" stopColor="#061D22" />
+          </linearGradient>
+          <radialGradient id="noorBreathHalo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(56, 189, 248, 0.45)" />
+            <stop offset="100%" stopColor="rgba(56, 189, 248, 0)" />
+          </radialGradient>
+        </defs>
+        <rect x="6" y="6" width="268" height="144" rx="26" fill="url(#noorMoodBg1)" stroke="rgba(56, 189, 248, 0.42)" strokeWidth="1.4" />
+        {/* هاله تنفس آرام‌بخش سمت راست */}
+        <circle cx="192" cy="76" r="54" fill="url(#noorBreathHalo)" />
+        <circle cx="192" cy="76" r="42" fill="none" stroke="rgba(56, 189, 248, 0.28)" strokeWidth="1.5" strokeDasharray="4 4" />
+        <circle cx="192" cy="76" r="30" fill="rgba(56, 189, 248, 0.18)" stroke="#38BDF8" strokeWidth="2" />
+        {/* قلب لطیف وسط دایره تنفس */}
+        <path
+          d="M 192 89 C 192 89 175 78 175 68 C 175 62.5 179.5 59 184 59 C 187.5 59 190.4 61 192 63.8 C 193.6 61 196.5 59 200 59 C 204.5 59 209 62.5 209 68 C 209 78 192 89 192 89 Z"
+          fill="#F472B6"
+          stroke="#FCE7F3"
+          strokeWidth="1.5"
+        />
+        {/* ۳ چیپ حال و هوا پایین راست */}
+        <rect x="148" y="124" width="26" height="14" rx="7" fill="rgba(56,189,248,0.22)" stroke="#38BDF8" />
+        <rect x="179" y="124" width="26" height="14" rx="7" fill="rgba(52,211,153,0.22)" stroke="#34D399" />
+        <rect x="210" y="124" width="26" height="14" rx="7" fill="rgba(251,191,36,0.22)" stroke="#FBBF24" />
+        {/* مینی کارت استوری طلایی سمت چپ */}
+        <g transform="rotate(-5 74 78)">
+          <rect x="30" y="22" width="84" height="110" rx="18" fill="#062328" stroke="#FBBF24" strokeWidth="1.8" />
+          <path d="M 42 118 L 42 52 C 42 36, 56 30, 72 28 C 88 30, 102 36, 102 52 L 102 118 Z" fill="none" stroke="rgba(251,191,36,0.4)" strokeWidth="1.2" />
+          <circle cx="72" cy="48" r="7" fill="rgba(251,191,36,0.25)" stroke="#FEF08A" strokeWidth="1.2" />
+          <rect x="48" y="66" width="48" height="5.5" rx="2.75" fill="#FFFFFF" opacity="0.9" />
+          <rect x="54" y="77" width="36" height="4.5" rx="2.25" fill="#A7F3D0" opacity="0.8" />
+          <rect x="48" y="94" width="48" height="14" rx="7" fill="rgba(52,211,153,0.2)" stroke="#34D399" strokeWidth="1.1" />
+        </g>
+        {/* جرقه اشتراک‌گذاری */}
+        <path d="M 126 34 L 128.5 28 L 131 34 L 137 36.5 L 131 39 L 128.5 45 L 126 39 L 120 36.5 Z" fill="#FEF08A" />
       </svg>
     );
   }
 
+  // اسلاید ۳: دفترچه نماز و قضای روزه با حالت عذر شرعی (محافظ رکورد)
   if (index === 2) {
     return (
-      <svg viewBox="0 0 260 148" className="w-full h-36 max-w-[260px] mx-auto" aria-hidden="true">
-        <rect x="8" y="8" width="244" height="132" rx="22" fill="rgba(7, 36, 29, 0.92)" stroke="rgba(251, 191, 36, 0.35)" strokeWidth="1.2" />
-        {/* قبله‌نما راست */}
-        <circle cx="182" cy="74" r="44" fill="rgba(4, 21, 17, 0.92)" stroke="rgba(251, 191, 36, 0.6)" strokeWidth="2" />
-        <circle cx="182" cy="74" r="34" fill="none" stroke="rgba(52, 211, 153, 0.25)" strokeDasharray="3 3" />
-        <polygon points="182,38 190,74 182,68 174,74" fill="#FBBF24" />
-        <polygon points="182,110 190,74 182,80 174,74" fill="rgba(255,255,255,0.22)" />
-        <circle cx="182" cy="74" r="4.5" fill="#FEF08A" />
-        {/* نقشه مسجدیاب چپ */}
-        <rect x="26" y="28" width="94" height="92" rx="16" fill="rgba(16, 185, 129, 0.12)" stroke="rgba(52, 211, 153, 0.4)" />
-        <path d="M 36 96 Q 68 78 106 50" fill="none" stroke="#34D399" strokeWidth="2.5" strokeDasharray="4 3" />
-        <circle cx="48" cy="88" r="6" fill="#38BDF8" />
-        <circle cx="96" cy="54" r="9" fill="rgba(251, 191, 36, 0.25)" stroke="#FBBF24" strokeWidth="1.5" />
-        <circle cx="96" cy="54" r="3.5" fill="#FBBF24" />
-      </svg>
-    );
-  }
-
-  if (index === 3) {
-    return (
-      <svg viewBox="0 0 260 148" className="w-full h-36 max-w-[260px] mx-auto" aria-hidden="true">
-        <rect x="8" y="8" width="244" height="132" rx="22" fill="rgba(7, 36, 29, 0.92)" stroke="rgba(52, 211, 153, 0.35)" strokeWidth="1.2" />
-        {/* دایره ذکرشمار */}
-        <circle cx="180" cy="74" r="42" fill="rgba(16, 185, 129, 0.14)" stroke="#34D399" strokeWidth="3" />
-        <circle cx="180" cy="74" r="32" fill="none" stroke="rgba(251, 191, 36, 0.45)" strokeWidth="1.5" strokeDasharray="4 4" />
-        <rect x="164" y="68" width="32" height="12" rx="6" fill="#FEF08A" />
-        {/* کارت‌های پیشنهاد ساعتی و آپدیت آنلاین */}
-        <rect x="24" y="28" width="98" height="38" rx="12" fill="rgba(251, 191, 36, 0.14)" stroke="rgba(251, 191, 36, 0.4)" />
-        <rect x="44" y="39" width="66" height="6" rx="3" fill="#FEF08A" />
-        <rect x="56" y="51" width="54" height="4" rx="2" fill="rgba(254, 240, 138, 0.65)" />
-        <rect x="24" y="78" width="98" height="38" rx="12" fill="rgba(56, 189, 248, 0.14)" stroke="rgba(56, 189, 248, 0.4)" />
-        <rect x="44" y="89" width="66" height="6" rx="3" fill="#BAE6FD" />
-        <rect x="58" y="101" width="52" height="4" rx="2" fill="rgba(186, 230, 253, 0.65)" />
-      </svg>
-    );
-  }
-
-  if (index === 4) {
-    return (
-      <svg viewBox="0 0 260 148" className="w-full h-36 max-w-[260px] mx-auto" aria-hidden="true">
-        <rect x="8" y="8" width="244" height="132" rx="22" fill="rgba(7, 36, 29, 0.92)" stroke="rgba(251, 191, 36, 0.35)" strokeWidth="1.2" />
-        {/* سه ردیف سوییچ شخصی‌سازی */}
-        {[30, 62, 94].map((y, idx) => (
-          <g key={y}>
-            <rect x="28" y={y} width="204" height="24" rx="10" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)" />
-            <rect x="118" y={y + 9} width="96" height="6" rx="3" fill="rgba(236, 253, 245, 0.8)" />
-            <rect
-              x="40"
-              y={y + 5}
-              width="30"
-              height="14"
-              rx="7"
-              fill={idx !== 2 ? '#34D399' : 'rgba(255,255,255,0.18)'}
+      <svg viewBox="0 0 280 156" className="w-full h-40 max-w-[280px] mx-auto drop-shadow-lg" aria-hidden="true">
+        <defs>
+          <linearGradient id="noorQadaBg2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#1D162C" />
+            <stop offset="55%" stopColor="#092425" />
+            <stop offset="100%" stopColor="#051817" />
+          </linearGradient>
+        </defs>
+        <rect x="6" y="6" width="268" height="144" rx="26" fill="url(#noorQadaBg2)" stroke="rgba(244, 114, 182, 0.45)" strokeWidth="1.4" />
+        {/* سپر هلالی حالت عذر شرعی سمت راست */}
+        <path
+          d="M 204 28 L 240 42 L 240 74 C 240 100, 224 118, 204 126 C 184 118, 168 100, 168 74 L 168 42 Z"
+          fill="rgba(244, 114, 182, 0.18)"
+          stroke="#F472B6"
+          strokeWidth="2"
+        />
+        {/* هلال مهربان وسط سپر */}
+        <path
+          d="M 212 58 A 17 17 0 1 0 212 92 A 13 13 0 1 1 212 58 Z"
+          fill="#F9A8D4"
+        />
+        {/* شعله رکورد طلایی بالای سپر */}
+        <circle cx="236" cy="36" r="12" fill="rgba(251, 191, 36, 0.24)" stroke="#FBBF24" strokeWidth="1.4" />
+        <path d="M 236 28 C 240 33, 241 39, 236 42 C 231 39, 232 33, 236 28 Z" fill="#FBBF24" />
+        {/* کارت ۵ نماز روزانه سمت چپ */}
+        <rect x="22" y="24" width="132" height="58" rx="16" fill="rgba(255,255,255,0.06)" stroke="rgba(52, 211, 153, 0.38)" />
+        {[38, 63, 88, 113, 138].map((cx, idx) => (
+          <g key={cx}>
+            <circle
+              cx={cx}
+              cy="53"
+              r="9.5"
+              fill={idx < 4 ? '#10B981' : 'rgba(251, 191, 36, 0.25)'}
+              stroke={idx < 4 ? '#6EE7B7' : '#FBBF24'}
+              strokeWidth="1.4"
             />
-            <circle cx={idx !== 2 ? 47 : 63} cy={y + 12} r="5" fill="#FFFFFF" />
+            {idx < 4 ? (
+              <path d={`M ${cx - 4} 53 L ${cx - 1} 56 L ${cx + 4.5} 49.5`} fill="none" stroke="#041511" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+            ) : (
+              <circle cx={cx} cy="53" r="3" fill="#FEF08A" />
+            )}
           </g>
         ))}
+        {/* کارت دفترچه قضای روزه و نماز پایین چپ */}
+        <rect x="22" y="92" width="132" height="40" rx="14" fill="rgba(16, 185, 129, 0.14)" stroke="rgba(52, 211, 153, 0.35)" />
+        <rect x="34" y="104" width="44" height="6" rx="3" fill="#D1FAE5" />
+        <rect x="34" y="115" width="30" height="4.5" rx="2.25" fill="rgba(209,250,229,0.6)" />
+        <rect x="96" y="102" width="46" height="20" rx="10" fill="rgba(251,191,36,0.2)" stroke="#FBBF24" strokeWidth="1.2" />
+        <circle cx="108" cy="112" r="4" fill="#34D399" />
+        <circle cx="130" cy="112" r="4" fill="#FBBF24" />
       </svg>
     );
   }
 
+  // اسلاید ۴: حلقه ختم خانوادگی (با لینک وب) + قرآن و ذکرشمار
+  if (index === 3) {
+    return (
+      <svg viewBox="0 0 280 156" className="w-full h-40 max-w-[280px] mx-auto drop-shadow-lg" aria-hidden="true">
+        <defs>
+          <linearGradient id="noorKhatmBg3" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0A2B22" />
+            <stop offset="100%" stopColor="#041614" />
+          </linearGradient>
+        </defs>
+        <rect x="6" y="6" width="268" height="144" rx="26" fill="url(#noorKhatmBg3)" stroke="rgba(52, 211, 153, 0.45)" strokeWidth="1.4" />
+        {/* حلقه نورانی اعضای خانواده در مرکز */}
+        <circle cx="140" cy="76" r="46" fill="none" stroke="rgba(251, 191, 36, 0.45)" strokeWidth="2.2" strokeDasharray="6 5" />
+        <circle cx="140" cy="76" r="30" fill="rgba(16, 185, 129, 0.18)" stroke="#34D399" strokeWidth="1.6" />
+        {/* قرآن باز لطیف در مرکز حلقه */}
+        <path d="M 124 84 Q 132 79 140 84 Q 148 79 156 84 L 156 67 Q 148 63 140 68 Q 132 63 124 67 Z" fill="#FEF08A" opacity="0.92" />
+        <line x1="140" y1="68" x2="140" y2="84" stroke="#062018" strokeWidth="1.5" />
+        {/* ۶ آواتار ملوس اعضای خانواده دور حلقه */}
+        {[
+          { x: 140, y: 30, c: '#34D399' },
+          { x: 180, y: 53, c: '#FBBF24' },
+          { x: 180, y: 99, c: '#38BDF8' },
+          { x: 140, y: 122, c: '#F472B6' },
+          { x: 100, y: 99, c: '#A78BFA' },
+          { x: 100, y: 53, c: '#FB923C' },
+        ].map((n) => (
+          <g key={`${n.x}-${n.y}`}>
+            <circle cx={n.x} cy={n.y} r="10" fill="#06221B" stroke={n.c} strokeWidth="2" />
+            <circle cx={n.x} cy={n.y - 2} r="3.2" fill={n.c} />
+            <path d={`M ${n.x - 4.5} ${n.y + 5.5} Q ${n.x} ${n.y + 2} ${n.x + 4.5} ${n.y + 5.5}`} fill="none" stroke={n.c} strokeWidth="1.6" strokeLinecap="round" />
+          </g>
+        ))}
+        {/* نشان لینک دعوت وب سمت چپ */}
+        <rect x="20" y="24" width="56" height="22" rx="11" fill="rgba(56, 189, 248, 0.18)" stroke="#38BDF8" strokeWidth="1.2" />
+        <circle cx="33" cy="35" r="4" fill="#38BDF8" />
+        <rect x="42" y="32.5" width="24" height="5" rx="2.5" fill="#E0F2FE" />
+        {/* دانه‌های تسبیح سمت راست */}
+        <circle cx="242" cy="48" r="6" fill="#FBBF24" />
+        <circle cx="248" cy="64" r="6" fill="#34D399" />
+        <circle cx="246" cy="81" r="6" fill="#38BDF8" />
+        <circle cx="238" cy="96" r="6" fill="#FEF08A" />
+      </svg>
+    );
+  }
+
+  // اسلاید ۵: خزانه ۱۰۰٪ آفلاین اذان و قبل/بعد اذان + قبله‌نما و مسجدیاب
+  if (index === 4) {
+    return (
+      <svg viewBox="0 0 280 156" className="w-full h-40 max-w-[280px] mx-auto drop-shadow-lg" aria-hidden="true">
+        <defs>
+          <linearGradient id="noorOffBg4" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#092822" />
+            <stop offset="100%" stopColor="#04151B" />
+          </linearGradient>
+        </defs>
+        <rect x="6" y="6" width="268" height="144" rx="26" fill="url(#noorOffBg4)" stroke="rgba(251, 191, 36, 0.42)" strokeWidth="1.4" />
+        {/* قبله‌نمای طلایی سمت راست */}
+        <circle cx="198" cy="78" r="44" fill="rgba(4, 21, 17, 0.92)" stroke="#FBBF24" strokeWidth="2" />
+        <circle cx="198" cy="78" r="34" fill="none" stroke="rgba(52, 211, 153, 0.3)" strokeDasharray="3 3" />
+        <polygon points="198,42 206,78 198,72 190,78" fill="#FBBF24" />
+        <polygon points="198,114 206,78 198,84 190,78" fill="rgba(255,255,255,0.22)" />
+        <circle cx="198" cy="78" r="4.5" fill="#FEF08A" />
+        {/* مکعب کوچک کعبه بالای قبله */}
+        <rect x="192" y="21" width="12" height="12" rx="3" fill="#111827" stroke="#FBBF24" strokeWidth="1.4" />
+        <line x1="192" y1="25" x2="204" y2="25" stroke="#FBBF24" strokeWidth="1.2" />
+        {/* کارت خزانه صوت آفلاین سمت چپ بالا */}
+        <rect x="22" y="24" width="114" height="50" rx="16" fill="rgba(16, 185, 129, 0.16)" stroke="#34D399" strokeWidth="1.4" />
+        <rect x="38" y="42" width="5" height="16" rx="2.5" fill="#6EE7B7" />
+        <rect x="48" y="35" width="5" height="30" rx="2.5" fill="#FBBF24" />
+        <rect x="58" y="40" width="5" height="20" rx="2.5" fill="#34D399" />
+        <rect x="68" y="45" width="5" height="10" rx="2.5" fill="#FEF08A" />
+        <circle cx="112" cy="49" r="12" fill="#10B981" />
+        <path d="M 107 49 L 110.5 52.5 L 117.5 45.5" fill="none" stroke="#041511" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        {/* کارت مسجدیاب پایین چپ */}
+        <rect x="22" y="84" width="114" height="48" rx="16" fill="rgba(56, 189, 248, 0.14)" stroke="rgba(56, 189, 248, 0.45)" strokeWidth="1.3" />
+        <path d="M 34 118 Q 66 108 106 96" fill="none" stroke="#34D399" strokeWidth="2.4" strokeDasharray="4 3" />
+        <circle cx="42" cy="115" r="5" fill="#38BDF8" />
+        <circle cx="106" cy="96" r="8" fill="rgba(251, 191, 36, 0.28)" stroke="#FBBF24" strokeWidth="1.5" />
+        <circle cx="106" cy="96" r="3" fill="#FEF08A" />
+      </svg>
+    );
+  }
+
+  // اسلاید ۶: فعال‌سازی دسترسی‌ها و شروع نور
   return (
-    <svg viewBox="0 0 260 110" className="w-full h-24 max-w-[240px] mx-auto" aria-hidden="true">
-      <rect x="10" y="8" width="240" height="94" rx="20" fill="rgba(7, 36, 29, 0.92)" stroke="rgba(251, 191, 36, 0.4)" strokeWidth="1.2" />
-      <circle cx="130" cy="55" r="32" fill="rgba(251, 191, 36, 0.16)" stroke="#FBBF24" strokeWidth="1.8" />
-      <circle cx="130" cy="55" r="22" fill="rgba(16, 185, 129, 0.25)" stroke="#34D399" strokeWidth="1.5" />
-      <path d="M 121 55 L 127 61 L 140 47" fill="none" stroke="#FEF08A" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox="0 0 280 120" className="w-full h-28 max-w-[260px] mx-auto drop-shadow-lg" aria-hidden="true">
+      <rect x="8" y="8" width="264" height="104" rx="24" fill="rgba(7, 36, 29, 0.94)" stroke="rgba(251, 191, 36, 0.45)" strokeWidth="1.4" />
+      <circle cx="140" cy="60" r="36" fill="rgba(251, 191, 36, 0.16)" stroke="#FBBF24" strokeWidth="2" />
+      <circle cx="140" cy="60" r="24" fill="rgba(16, 185, 129, 0.28)" stroke="#34D399" strokeWidth="1.6" />
+      <path d="M 130 60 L 137 67 L 151 52" fill="none" stroke="#FEF08A" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      {/* نشان اعلان و مکان‌یاب دو طرف */}
+      <circle cx="62" cy="60" r="18" fill="rgba(52, 211, 153, 0.16)" stroke="#34D399" strokeWidth="1.4" />
+      <circle cx="62" cy="60" r="6" fill="#FEF08A" />
+      <circle cx="218" cy="60" r="18" fill="rgba(56, 189, 248, 0.16)" stroke="#38BDF8" strokeWidth="1.4" />
+      <circle cx="218" cy="58" r="5.5" fill="#38BDF8" />
     </svg>
   );
 }
 
 const INFO_SLIDES = [
   {
-    badge: 'قدم اول · خانه و اوقات شرعی',
-    title: 'همه‌چیز در یک نگاه شفاف',
-    desc: 'با لمس نام شهر در بالای خانه، موقعیت شما خودکار پیدا می‌شود و با لمس زنگوله هر نماز، اذان آن وقت فعال می‌گردد. تقویم کامل، مناسبت‌ها و آب‌وهوای دقیق نیز همیشه در دسترس است.',
+    badge: 'قدم اول · آسمان زنده و اوقات شرعی',
+    title: 'آسمانِ هم‌رنگ با ساعت روز و اوقات دقیق',
+    desc: 'آسمان زندهٔ نور با طلوع، ظهر، غروب و شب تغییر حال‌وهوا می‌دهد. با لمس نام شهر بالا، موقعیت شما خودکار تنظیم می‌شود و هر نماز با زنگولهٔ مستقل آمادهٔ پخش اذان است.',
     points: [
-      'لمس نام شهر بالا = تشخیص خودکار شهر و افق شرعی شما',
-      'لمس زنگوله هر نماز = فعال یا خاموش کردن سریع اذان آن وقت',
-      'دسترسی یک‌لمسی به تقویم هجری/شمسی و پیش‌بینی آب‌وهوا',
+      'آسمان زنده و ۲۵ منظرهٔ مستند آفلاین + تقویم هجری/شمسی و آب‌وهوا',
+      'لمس نام شهر بالا = تشخیص خودکار شهر و افق شرعی دقیق شما',
+      'پخش مطمئن اذان روی صفحه قفل با قطع سریع توسط دکمه ولوم',
     ],
   },
   {
-    badge: 'قدم دوم · اذان، تعقیبات و قرآن',
-    title: 'تعقیبات پیش و پس از اذان و تلاوت سوره',
-    desc: 'علاوه بر پخش اذان روی صفحه قفل، می‌توانید برای پیش از اذان (مثل ربنا و دعای نادعلی) و پس از اذان (تعقیبات و سوره‌های برگزیده) پخش صوتی خودکار تنظیم کنید.',
+    badge: 'قدم دوم · همراه حال الان تو ✨ جدید',
+    title: 'آیه، دعای همان لحظه، تنفس آرام‌بخش و کارت استوری',
+    desc: 'در صفحهٔ خانه کافی است حال الانِ دلتان را انتخاب کنید؛ نور آیه و دعای کوتاه متناسب با همان حس، تمرین ۳۰ثانیه‌ای تنفس همراه با ذکر و کارت استوری آمادهٔ اشتراک‌گذاری به شما می‌دهد.',
     points: [
-      'کوک خودکار نوای پیش از اذان و تعقیبات پس از هر نماز',
-      'پخش صوتی آیه‌به‌آیه سوره‌های قرآن با کنترل سرعت و نشانک',
-      'قطع فوری پخش روی قفل صفحه با دکمه ولوم صدا یا قفل گوشی',
+      '۹ حال واقعی (اضطراب، دلتنگی، شکرگزاری، گشایش رزق، آرامش خواب و...)',
+      'تمرین ۳۰ ثانیه‌ای تنفس ۴-۲-۶ با ذکر آرام‌بخش و لرزش لطیف',
+      'ساخت و اشتراک‌گذاری مستقیم کارت استوری باکیفیت در شبکه‌های اجتماعی',
     ],
   },
   {
-    badge: 'قدم سوم · قبله‌نما و مسجدیاب',
-    title: 'جهت‌یابی دقیق و یافتن مساجد اطراف',
-    desc: 'قبله‌نمای نیتیو زاویه دقیق کعبه را متناسب با موقعیت شما نشان می‌دهد و مسجدیاب هوشمند نزدیک‌ترین مساجد اطرافتان را روی نقشه همراه با مسیریابی نمایش می‌دهد.',
+    badge: 'قدم سوم · دفترچه نماز و حالت عذر شرعی ✨ جدید',
+    title: 'ثبت نمازهای روزانه و قضا بدون شکستن رکورد',
+    desc: 'در بخش قرآن ← تب «محاسبه»، نمازهای پنج‌گانهٔ امروز را با یک لمس ثبت کنید و قضای روزه و نمازها را منظم نگه دارید؛ با «حالت عذر شرعی» زنجیرهٔ رکورد شما هرگز نمی‌شکند.',
     points: [
-      'قبله‌نمای دقیق با نمایش فاصله تا کعبه و کالیبراسیون زنده',
-      'مسجدیاب هوشمند برای یافتن سریع مساجد اطراف روی نقشه',
-      'سازگار با موقعیت دقیق GPS در تمام شهرهای ایران و جهان',
+      'ثبت تک‌لمسی نمازهای پنج‌گانه با نمایش روند ۷ روز اخیر',
+      'حالت عذر شرعی (محافظ رکورد) + ثبت سریع روزهٔ قضای ماه رمضان',
+      'دفترچهٔ قضای روزه و نماز (+۱ ماه / +۱ سال) با حفظ کامل حریم خصوصی',
     ],
   },
   {
-    badge: 'قدم چهارم · گنجینه اذکار و بروزرسانی',
-    title: 'پیشنهادهای ساعتی ذکر و محتوای پویا',
-    desc: 'بر اساس روز هفته، ساعات روز و ایام خاص، ذکرها و دعاهای متناسب پیشنهاد می‌شود و با روشن بودن اینترنت، ذکرها، نواها و پوسته‌های جدید سریع و خودکار بروزرسانی می‌شوند.',
+    badge: 'قدم چهارم · حلقه ختم خانوادگی و قرآن',
+    title: 'ختم گروهی با لینک وب (حتی بدون نصب اپ!)',
+    desc: 'حلقهٔ ختم قرآن، صلوات یا ذکر بسازید و لینکش را در ایتا، بله، تلگرام یا واتساپ بفرستید تا خانواده و دوستان حتی از مرورگر بدون نصب اپلیکیشن سهم خود را ثبت کنند.',
     points: [
-      'پیشنهاد هوشمند ذکر و دعا متناسب با روز هفته و ساعت روز',
-      'ذکرشمار چندانگشتی روان با ثبت آمار روزانه و چله‌نشینی',
-      'بروزرسانی سریع‌تر ذکرها و محتوای مناسبتی هنگام اتصال اینترنت',
+      'مشارکت زندهٔ خانواده در ختم قرآن و صلوات با لینک وب فوری',
+      'تلاوت آیه‌به‌آیه قرآن، گنجینهٔ دعاها و ذکرشمار چندانگشتی روان',
+      'پیشنهاد هوشمند ذکر و سوره متناسب با ساعت روز و مناسبت‌ها',
     ],
   },
   {
-    badge: 'قدم پنجم · شخصی‌سازی در تنظیمات',
-    title: 'صفحه خانه را دقیقاً به سلیقه خودتان بچینید',
-    desc: 'برای شروع، صفحه خانه کاملاً خلوت و سبک تنظیم شده است. هر زمان خواستید از بخش «تنظیمات» می‌توانید تعقیبات، پیشنهاد روزانه، فونت، پوسته، تصویر حرم و مؤذن را کم یا زیاد کنید.',
+    badge: 'قدم پنجم · خزانه ۱۰۰٪ آفلاین، قبله و مسجدیاب',
+    title: 'بدون اینترنت هم همیشه همراه شماست',
+    desc: 'مؤذن‌های جدید، نواهای پیش و پس از اذان و تصاویر مناسبتی با یک لمس روی حافظهٔ گوشی ذخیره می‌شوند تا حتی در حالت پرواز پخش شوند؛ قبله‌نما و مسجدیاب هوشمند نیز همیشه در دسترس‌اند.',
     points: [
-      'کم و زیاد کردن کارت‌های صفحه خانه از تنظیمات ← شخصی‌سازی',
-      'انتخاب از ۲۵ منظره مستند آفلاین یا حالت خودکار شهر و مناسبت',
-      'بازبینی مجدد این راهنما در هر زمان از بالای صفحه تنظیمات',
+      'دانلود و ذخیرهٔ ۱۰۰٪ آفلاین اذان‌ها، تعقیبات و والپیپرهای جدید',
+      'کوک خودکار نوای پیش از اذان (ربنا/نادعلی) و تلاوت پس از نماز',
+      'قبله‌نمای دقیق نیتیو، مسجدیاب روی نقشه و شخصی‌سازی کامل در تنظیمات',
     ],
   },
 ];

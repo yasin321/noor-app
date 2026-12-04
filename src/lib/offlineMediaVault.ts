@@ -122,8 +122,10 @@ async function cacheUrlInWebStorage(url: string): Promise<boolean> {
     }
     return false;
   }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 15000) : null;
   try {
-    const res = await fetch(url, { mode: 'cors' });
+    const res = await fetch(url, { mode: 'cors', signal: controller?.signal });
     if (!res.ok) return false;
     if ('caches' in window) {
       const cache = await window.caches.open(WEB_OFFLINE_CACHE_NAME);
@@ -132,6 +134,8 @@ async function cacheUrlInWebStorage(url: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  } finally {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
   }
 }
 

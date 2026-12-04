@@ -11,7 +11,18 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useTheme } from '@/hooks/useTheme';
+
+interface NativeMoodShareBridge {
+  shareContent(opts: {
+    title?: string;
+    text?: string;
+    imageBase64?: string;
+    fileName?: string;
+  }): Promise<{ shared?: boolean }>;
+}
+const NativeMoodShare = registerPlugin<NativeMoodShareBridge>('NoorAlarm');
 import { useI18n } from '@/i18n';
 import { toFaDigits } from '@/lib/jalali';
 import {
@@ -173,7 +184,7 @@ export function renderMoodStoryCardDataUrl(opts: {
   ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
   ctx.font = `700 26px ${fontFamily}`;
   ctx.fillText(
-    opts.isFa ? 'اپلیکیشن نور · هم‌قدم آرامش و اوقات شرعی' : 'Noor App · Living Prayer & Soul Companion',
+    opts.isFa ? 'اپلیکیشن نور · نصب رایگان از کافه‌بازار' : 'Noor App · Living Prayer & Soul Companion',
     540,
     1220
   );
@@ -296,6 +307,16 @@ export function MoodGuidanceModal({
   };
 
   const handleShareStoryCard = async () => {
+    // اطمینان از بارگذاری فونت Vazirmatn پیش از رسم کارت ۱۰۸۰×۱۳۵۰
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      try {
+        await Promise.race([
+          (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts?.ready,
+          new Promise((r) => window.setTimeout(r, 600)),
+        ]);
+      } catch {}
+    }
+
     const dataUrl = renderMoodStoryCardDataUrl({
       moodEmoji: mood.emoji,
       moodLabel: isFa ? mood.labelFa : mood.labelEn,
@@ -308,6 +329,28 @@ export function MoodGuidanceModal({
     });
     if (!dataUrl) return;
 
+    const shareTitle = isFa ? 'همراه دل · اپلیکیشن نور' : 'Noor Soul Companion';
+    const shareCaption = isFa
+      ? `${mood.emoji} ${mood.labelFa} (${surahBadge})\n${reflectionText}\n\n✨ اپلیکیشن نور (نصب رایگان از کافه‌بازار)`
+      : `${mood.emoji} ${mood.labelEn} (${surahBadge})\n${reflectionText}\n\n✨ Noor App`;
+
+    // ۱. در اندروید: استفاده مستقیم از FileProvider + Android Share Sheet (ایتا، بله، تلگرام، واتساپ، اینستاگرام)
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await NativeMoodShare.shareContent({
+          title: shareTitle,
+          text: shareCaption,
+          imageBase64: dataUrl,
+          fileName: `noor_mood_${mood.id}_story.png`,
+        });
+        setShareFeedback(isFa ? '✨ کارت استوری آماده اشتراک‌گذاری شد!' : '✨ Story card ready to share!');
+        window.setTimeout(() => setShareFeedback(null), 2400);
+        return;
+      } catch {
+        // ادامه به مسیر وب/دانلود
+      }
+    }
+
     try {
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], `noor-${mood.id}-card.png`, { type: 'image/png' });
@@ -317,8 +360,8 @@ export function MoodGuidanceModal({
       if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare({ files: [file] }))) {
         await nav.share({
           files: [file],
-          title: isFa ? 'همراه دل · اپلیکیشن نور' : 'Noor Soul Companion',
-          text: `${reflectionText}\n${surahBadge}`,
+          title: shareTitle,
+          text: shareCaption,
         });
         return;
       }

@@ -45,11 +45,49 @@ function isExcludedFromCloudSnapshot(key: string): boolean {
     k.includes('diagnostic') ||
     k.includes('geocode') ||
     k.includes('weather_cache') ||
-    k.includes('downloaded_adhan')
+    k.includes('downloaded_adhan') ||
+    k.includes('offline_audio_paths') ||
+    k.includes('offline_image_paths') ||
+    k.includes('mosque_discovery_cache') ||
+    k.includes('mood_pulse') ||
+    k.includes('mood_card_cursor')
   );
 }
 
+export function pruneLegacyLocalStorageCaches(): number {
+  let removed = 0;
+  const legacyExactKeys = [
+    'noor_mosque_discovery_cache_v2',
+    'noor_reverse_geocode_cache_v2',
+    'noor_reverse_geocode_cache_v3_exact',
+    'noor_reverse_geocode_cache_v4_multi',
+  ];
+  try {
+    for (const k of legacyExactKeys) {
+      if (localStorage.getItem(k) !== null) {
+        localStorage.removeItem(k);
+        removed += 1;
+      }
+    }
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('noor_surah_cache_v1_')) {
+        toRemove.push(k);
+      }
+    }
+    for (const k of toRemove) {
+      localStorage.removeItem(k);
+      removed += 1;
+    }
+  } catch {
+    // ignore
+  }
+  return removed;
+}
+
 function collectDeviceUserSnapshot(): Record<string, string> {
+  pruneLegacyLocalStorageCaches();
   const snapshot: Record<string, string> = {};
   try {
     for (let i = 0; i < localStorage.length; i++) {
