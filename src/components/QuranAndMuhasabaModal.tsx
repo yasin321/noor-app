@@ -1,3 +1,4 @@
+import { PrayerAndQadaJournalSection } from '@/components/PrayerAndQadaJournalSection';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -1655,6 +1656,8 @@ export function QuranAndMuhasabaModal({
               <Lock size={13} color={theme.primary} />
               <span>یادداشت‌های محاسبه نفس ۱۰۰٪ خصوصی و فقط روی حافظهٔ همین گوشی ذخیره می‌شوند.</span>
             </div>
+            <PrayerAndQadaJournalSection />
+
             <div className="grid grid-cols-4 gap-1.5">
               {([
                 { id: 'peaceful' as const, label: '🌿 آرام' },
