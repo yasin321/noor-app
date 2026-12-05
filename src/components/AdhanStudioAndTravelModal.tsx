@@ -1,4 +1,4 @@
-import { applyExternalTawashihSelection } from '@/components/TawashihAndAdhanReminderSection';
+import { applyExternalTawashihSelection } from '@/lib/tawashihStore';
 import { getAlarmPlaybackSpeed, setAlarmPlaybackSpeed } from '@/lib/reminderService';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';

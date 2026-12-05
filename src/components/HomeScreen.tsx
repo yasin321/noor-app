@@ -1,4 +1,5 @@
-import { TawashihAndAdhanReminderSection, loadTawashihConfig } from '@/components/TawashihAndAdhanReminderSection';
+import { loadTawashihConfig } from '@/lib/tawashihStore';
+const TawashihAndAdhanReminderSection = lazy(() => import('@/components/TawashihAndAdhanReminderSection').then((m) => ({ default: m.TawashihAndAdhanReminderSection })));
 import { rescheduleAll } from '@/lib/reminderService';
 import { adhans, playAdhanPreview, stopAdhanPreview, getAdhanDurationMode, getAdhanDurationSeconds } from '@/lib/adhans';
 const QiblaCompass = lazy(() => import('@/components/QiblaCompass').then((m) => ({ default: m.QiblaCompass })));
@@ -1035,11 +1036,11 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
 
         {/* ۵. تعقیبات و پیشنهاد هوشمند روزانه */}
         {modulesVis.showDeenWidgets !== false && (
-          <TawashihAndAdhanReminderSection
+          <Suspense fallback={null}><TawashihAndAdhanReminderSection
             times={times}
             cityNameFa={cityDisplayLabel}
             onToast={showQuickToast}
-          />
+          /></Suspense>
         )}
 
         {modulesVis.showContextualTip !== false && (() => {

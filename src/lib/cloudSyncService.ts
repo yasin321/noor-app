@@ -16,7 +16,7 @@ import { getGuestCityId, setGuestCityId } from '@/lib/cities';
 import {
   loadTawashihConfig,
   syncAllTawashihNativeAlarms,
-} from '@/components/TawashihAndAdhanReminderSection';
+} from '@/lib/tawashihStore';
 import { loadSurahAlarms, syncAllSurahNativeAlarms } from '@/lib/surahAlarmService';
 import { rescheduleAllReminders } from '@/lib/reminderService';
 

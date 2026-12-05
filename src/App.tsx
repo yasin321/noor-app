@@ -1,3 +1,4 @@
+import { loadTawashihConfig, syncAllTawashihNativeAlarms } from '@/lib/tawashihStore';
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { ThemeProvider } from '@/hooks/useTheme';
@@ -185,8 +186,7 @@ function AppContent() {
         userId: user?.id ?? 'guest',
       });
       void purgeLegacyPrePostAdhanReminders().then(async () => {
-        const tawashih = await import('@/components/TawashihAndAdhanReminderSection');
-        void tawashih.syncAllTawashihNativeAlarms(tawashih.loadTawashihConfig());
+        void syncAllTawashihNativeAlarms(loadTawashihConfig());
         void syncAllSurahNativeAlarms();
       });
       void rescheduleAll(notifEnabled).then((res) => {
