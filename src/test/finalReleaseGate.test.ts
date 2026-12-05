@@ -37,8 +37,10 @@ describe('Final Release Gate — Offline Defaults, Quran Zarrab, Large Widget & 
       path.join(process.cwd(), 'android/app/src/main/res/layout/noor_prayer_widget.xml'),
       'utf8'
     );
-    expect(xml).toContain('android:textSize="28dp"');
-    expect(xml).toContain('android:textSize="24dp"');
+    expect(xml).toContain('<Chronometer');
+    expect(xml).toContain('widget_countdown_chronometer');
+    expect(xml).toContain('android:textSize="16sp"');
+    expect(xml).toContain('android:textSize="12sp"');
 
     const home = fs.readFileSync(path.join(process.cwd(), 'src/components/HomeScreen.tsx'), 'utf8');
     expect(home).toContain('NoorAlarm.updatePrayerWidget');

@@ -340,6 +340,8 @@ public class NoorAlarmPlugin extends Plugin {
         if (call.getString("dhuhr") != null) ed.putString("dhuhr", call.getString("dhuhr"));
         if (call.getString("maghrib") != null) ed.putString("maghrib", call.getString("maghrib"));
         if (call.getString("midnight") != null) ed.putString("midnight", call.getString("midnight"));
+        if (call.getString("lang") != null) ed.putString("lang", call.getString("lang"));
+        if (call.getString("dateText") != null) ed.putString("dateText", call.getString("dateText"));
         ed.commit();
         NoorPrayerWidgetProvider.pushWidgetUpdate(ctx, titleText, nextPrayerText, subtitleText);
         call.resolve();

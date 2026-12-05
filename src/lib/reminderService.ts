@@ -35,7 +35,7 @@ export interface NoorAlarmPluginInterface {
   stopActiveAlarm(): Promise<void>;
   openBatteryOptimizationSettings(): Promise<void>;
   requestAndGetLocation(): Promise<{ hasCoords: boolean; lat?: number; lng?: number; provider?: string; accuracy?: number; nativeAddress?: string }>;
-  updatePrayerWidget(options: { nextPrayerText: string; subtitleText: string; titleText?: string; fajr?: string; sunrise?: string; dhuhr?: string; maghrib?: string; midnight?: string }): Promise<void>;
+  updatePrayerWidget(options: { nextPrayerText: string; subtitleText: string; titleText?: string; fajr?: string; sunrise?: string; dhuhr?: string; maghrib?: string; midnight?: string; lang?: string; dateText?: string }): Promise<void>;
 }
 
 export const NoorAlarm = registerPlugin<NoorAlarmPluginInterface>('NoorAlarm');

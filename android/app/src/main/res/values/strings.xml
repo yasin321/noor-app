@@ -4,4 +4,5 @@
     <string name="title_activity_main">وقت سحر</string>
     <string name="package_name">ir.noorcompanion.app</string>
     <string name="custom_url_scheme">ir.noorcompanion.app</string>
+    <string name="widget_description">نمایش اوقات شرعی، شمارش معکوس زنده تا اذان بعدی و ذکر هوشمند — وقت سحر</string>
 </resources>

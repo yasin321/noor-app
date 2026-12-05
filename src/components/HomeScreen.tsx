@@ -609,15 +609,30 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       midnight: 'نیمه‌شب شرعی',
     };
     const nextLabel = prayerNameMap[nextPrayer.key] || nextPrayer.nameLabel || 'اذان بعدی';
+    const widgetLang =
+      typeof document !== 'undefined' && (document.documentElement.lang === 'en' || document.documentElement.lang === 'es')
+        ? document.documentElement.lang
+        : 'fa';
+    let shortDateText = '';
+    try {
+      shortDateText = new Intl.DateTimeFormat(
+        widgetLang === 'fa' ? 'fa-IR-u-ca-persian' : widgetLang === 'es' ? 'es-ES' : 'en-US',
+        { day: 'numeric', month: 'short' }
+      ).format(new Date());
+    } catch {
+      shortDateText = '';
+    }
     void NoorAlarm.updatePrayerWidget({
-      titleText: 'افق ' + cityDisplayLabel,
-      nextPrayerText: nextLabel + ': ' + toFaDigits(nextPrayer.time || ''),
-      subtitleText: toFaDigits(cityDisplayLabel),
-      fajr: toFaDigits(times.fajr || ''),
-      sunrise: toFaDigits(times.sunrise || ''),
-      dhuhr: toFaDigits(times.dhuhr || ''),
-      maghrib: toFaDigits(times.maghrib || ''),
-      midnight: toFaDigits(times.midnight || ''),
+      titleText: '📍 ' + cityDisplayLabel,
+      nextPrayerText: nextLabel + ' · ' + (widgetLang === 'fa' ? toFaDigits(nextPrayer.time || '') : (nextPrayer.time || '')),
+      subtitleText: widgetLang === 'fa' ? 'وقت سحر' : 'Sahar Time',
+      dateText: shortDateText,
+      lang: widgetLang,
+      fajr: times.fajr || '',
+      sunrise: times.sunrise || '',
+      dhuhr: times.dhuhr || '',
+      maghrib: times.maghrib || '',
+      midnight: times.midnight || '',
     }).catch(() => {});
   }, [cityDisplayLabel, times, nextPrayer]);
 
