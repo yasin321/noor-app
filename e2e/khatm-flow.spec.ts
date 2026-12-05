@@ -82,7 +82,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
     await page.goto('/?khatm=E2EJOIN1');
 
     // 1. Live preview visible & auth required gate shown (no guest form!)
-    await expect(page.getByText('دعوت به حلقه ختم نور')).toBeVisible();
+    await expect(page.getByText('دعوت به حلقه ختم وقت سحر')).toBeVisible();
     await expect(page.getByText('ختم ۱۰۰۰ صلوات سلامتی خانواده')).toBeVisible();
     await expect(page.getByText('برای پیوستن به حلقه ابتدا ثبت‌نام یا ورود کنید')).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -148,7 +148,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
     await expect(page.getByText('ختم ۴۰ مرتبه سوره یس')).toBeVisible();
 
     // Sign in with existing account -> returns to assigned share picker with prefilled name
-    await page.getByRole('button', { name: /قبلاً حساب نور دارم/ }).click();
+    await page.getByRole('button', { name: /قبلاً حساب وقت سحر دارم/ }).click();
     const form = page.locator('form');
     await form.getByPlaceholder('0912 345 6789').fill('09120001122');
     await form.locator('input[type="password"]').first().fill('Noor12345');
@@ -206,7 +206,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
     await dialog.getByRole('button', { name: 'بازگشت' }).click();
     await expect(dialog.getByText(/۲ از ۲ ختم رایگان/)).toBeVisible();
     await dialog.getByRole('button', { name: 'ساخت ختم جدید' }).click();
-    await expect(page.getByText('اشتراک نور پلاس · حامی نور')).toBeVisible();
+    await expect(page.getByText('اشتراک وقت سحر پلاس · حامی وقت سحر')).toBeVisible();
     await expect(page.getByText(/سهمیه رایگان این ماه شما تکمیل شده است/)).toBeVisible();
   });
 
