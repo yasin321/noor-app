@@ -827,7 +827,7 @@ export async function recordKhatmContribution(
     milestoneReached = 100;
     rec.notes.unshift({
       id: generateId(),
-      authorName: 'نور',
+      authorName: 'وقت سحر',
       body: 'الحمدلله! حلقه ختم به ۱۰۰٪ رسید و با همراهی خانواده تکمیل شد ✨',
       noteType: 'milestone',
       createdAt: nowIso,
@@ -836,7 +836,7 @@ export async function recordKhatmContribution(
     milestoneReached = 75;
     rec.notes.unshift({
       id: generateId(),
-      authorName: 'نور',
+      authorName: 'وقت سحر',
       body: 'با همراهی عزیزان، ۷۵٪ مسیر ختم طی شد 🌟',
       noteType: 'milestone',
       createdAt: nowIso,
@@ -845,7 +845,7 @@ export async function recordKhatmContribution(
     milestoneReached = 50;
     rec.notes.unshift({
       id: generateId(),
-      authorName: 'نور',
+      authorName: 'وقت سحر',
       body: 'چه زیبا! نیمی از مسیر ختم (۵۰٪) طی شد 🌱',
       noteType: 'milestone',
       createdAt: nowIso,
@@ -854,7 +854,7 @@ export async function recordKhatmContribution(
     milestoneReached = 25;
     rec.notes.unshift({
       id: generateId(),
-      authorName: 'نور',
+      authorName: 'وقت سحر',
       body: 'یک‌چهارم مسیر ختم (۲۵٪) با خیر و برکت انجام شد 🤲',
       noteType: 'milestone',
       createdAt: nowIso,

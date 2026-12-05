@@ -84,7 +84,7 @@ function providerLabelFa(p: string): string {
   if (p === 'osm') return 'OSM';
   if (p === 'google') return 'گوگل';
   if (p === 'user') return 'ثبت شما';
-  return 'مرجع نور';
+  return 'مرجع وقت سحر';
 }
 
 export function MosqueFinderModal({ cityName, defaultLat, defaultLng, onClose, onMosqueSelected }: Props) {

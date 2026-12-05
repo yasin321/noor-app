@@ -84,7 +84,7 @@
         <receiver
             android:name=".NoorPrayerWidgetProvider"
             android:exported="true"
-            android:label="ویجت اوقات شرعی نور">
+            android:label="ویجت اوقات شرعی وقت سحر">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

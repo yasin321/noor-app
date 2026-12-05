@@ -138,7 +138,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
     if (!resolvedName && !profile) return;
 
     autoJoinAttemptedRef.current = attemptKey;
-    const finalName = resolvedName || 'همراه نور';
+    const finalName = resolvedName || 'همراه وقت سحر';
     setJoining(true);
     setError(null);
 
@@ -240,7 +240,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
               <Sparkles size={16} color={theme.primary} />
             </span>
             <div>
-              <h2 className="text-sm font-black text-app">دعوت به حلقه ختم نور</h2>
+              <h2 className="text-sm font-black text-app">دعوت به حلقه ختم وقت سحر</h2>
               <p className="text-[10px] text-muted" dir="ltr">
                 Code: {inviteCode.toUpperCase()}
               </p>
@@ -273,7 +273,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                 className="px-5 py-2.5 rounded-2xl text-xs font-black"
                 style={{ background: theme.primary, color: theme.bg }}
               >
-                بازگشت به نور
+                بازگشت به وقت سحر
               </button>
             </div>
           ) : (
@@ -383,7 +383,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                       className="w-full py-2.5 rounded-2xl text-xs font-bold border"
                       style={{ borderColor: theme.border, color: theme.accent }}
                     >
-                      قبلاً حساب نور دارم · ورود
+                      قبلاً حساب وقت سحر دارم · ورود
                     </button>
                     <p className="text-[10px] text-muted flex items-center justify-center gap-1">
                       <Shield size={11} /> شماره موبایل شما هرگز برای اعضای حلقه نمایش داده نمی‌شود.
@@ -394,7 +394,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                     <div className="flex items-center gap-2.5 rounded-2xl p-2.5 border" style={{ background: theme.bg, borderColor: theme.border }}>
                       <NoorAvatarBadge avatarId={activeAvatarId} displayName={displayName} size="md" />
                       <div className="min-w-0 text-right">
-                        <p className="text-[11px] font-black text-app truncate">{displayName || 'عضو نور'}</p>
+                        <p className="text-[11px] font-black text-app truncate">{displayName || 'عضو وقت سحر'}</p>
                         <p className="text-[10px] text-muted">حساب شما متصل است · آماده پیوستن به حلقه</p>
                       </div>
                     </div>
@@ -515,7 +515,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                     <Smartphone size={14} /> ویژه کاربران آیفون (بدون نیاز به اپ‌استور)
                   </p>
                   <p className="text-[10.5px] text-muted leading-relaxed">
-                    در سافاری روی آیکون اشتراک (Share) بزنید و گزینه «Add to Home Screen» را انتخاب کنید تا نور همیشه کنار برنامه‌های آیفون شما باشد.
+                    در سافاری روی آیکون اشتراک (Share) بزنید و گزینه «Add to Home Screen» را انتخاب کنید تا وقت سحر همیشه کنار برنامه‌های آیفون شما باشد.
                   </p>
                 </div>
               )}
@@ -530,7 +530,7 @@ export function KhatmWebJoinGate({ inviteCode, onClose, onJoined, onOpenAuth }: 
                 >
                   <div className="min-w-0">
                     <p className="text-[11px] font-black text-emerald-200">
-                      تجربه کامل‌تر با اپلیکیشن اندروید نور
+                      تجربه کامل‌تر با اپلیکیشن اندروید وقت سحر
                     </p>
                     <p className="text-[10px] text-muted mt-0.5">
                       اعلان اذان، تسبیح لرزشی و آرشیو همیشگی ختم‌ها

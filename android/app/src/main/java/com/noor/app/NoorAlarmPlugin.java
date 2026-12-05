@@ -329,7 +329,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     @PluginMethod
     public void updatePrayerWidget(PluginCall call) {
-        String nextPrayerText = call.getString("nextPrayerText", "همراه معنوی نور");
+        String nextPrayerText = call.getString("nextPrayerText", "وقت سحر");
         String subtitleText = call.getString("subtitleText", "اوقات شرعی و ذکر روزانه");
         String titleText = call.getString("titleText", "افق شهر شما");
         Context ctx = getContext();
@@ -722,7 +722,7 @@ public class NoorAlarmPlugin extends Plugin {
         Integer volumePercent = call.getInt("volumePercent", 95);
         Context ctx = getContext();
         Intent srv = new Intent(ctx, AdhanForegroundService.class);
-        srv.putExtra("title", "پیش‌نمایش صوتی نور");
+        srv.putExtra("title", "پیش‌نمایش صوتی وقت سحر");
         srv.putExtra("body", "در حال پخش نمونه صوتی...");
         srv.putExtra("soundType", "adhan");
         srv.putExtra("adhanId", adhanId);
@@ -1700,7 +1700,7 @@ public class NoorAlarmPlugin extends Plugin {
     public void shareContent(PluginCall call) {
         try {
             Context ctx = getContext();
-            String title = call.getString("title", "نور");
+            String title = call.getString("title", "وقت سحر");
             String text = call.getString("text", "");
             String imageBase64 = call.getString("imageBase64", null);
             String rawFileName = call.getString("fileName", "noor_khatm_story.png");

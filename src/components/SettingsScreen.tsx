@@ -64,12 +64,12 @@ function setGuestNotifEnabled(enabled: boolean): void {
 type SettingsSection = 'main' | 'language' | 'typography' | 'adhan' | 'city' | 'method' | 'theme' | 'customize' | 'neshan' | 'backup' | 'logs';
 
 const FONT_OPTIONS = [
-  { id: 'Vazirmatn', nameFa: 'وزیرمتن (پیش‌فرض)', desc: 'بهترین خوانایی در رابط کاربری مدرن', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — همراه معنوی نور' },
-  { id: 'BNazanin', nameFa: 'نازنین (کتابی)', desc: 'فونت محبوب و کلاسیک متون فارسی و ادعیه', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — همراه معنوی نور' },
-  { id: 'Nastaliq', nameFa: 'نستعلیق ایرانی', desc: 'حس اصیل ایرانی ویژه اشعار، مناجات و ادعیه', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — همراه معنوی نور' },
-  { id: 'Parastoo', nameFa: 'پرستو (نرم)', desc: 'بسیار لطیف و مناسب مطالعه طولانی', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — همراه معنوی نور' },
-  { id: 'Samim', nameFa: 'صمیم (درشت)', desc: 'حروف باز و خوانا برای چشمان حساس', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — همراه معنوی نور' },
-  { id: 'AmiriQuran', nameFa: 'نسخ قرآنی (عثمان طه)', desc: 'رسم‌الخط اصیل مصحف شریف و مفاتیح‌الجنان', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — همراه معنوی نور' },
+  { id: 'Vazirmatn', nameFa: 'وزیرمتن (پیش‌فرض)', desc: 'بهترین خوانایی در رابط کاربری مدرن', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
+  { id: 'BNazanin', nameFa: 'نازنین (کتابی)', desc: 'فونت محبوب و کلاسیک متون فارسی و ادعیه', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
+  { id: 'Nastaliq', nameFa: 'نستعلیق ایرانی', desc: 'حس اصیل ایرانی ویژه اشعار، مناجات و ادعیه', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
+  { id: 'Parastoo', nameFa: 'پرستو (نرم)', desc: 'بسیار لطیف و مناسب مطالعه طولانی', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
+  { id: 'Samim', nameFa: 'صمیم (درشت)', desc: 'حروف باز و خوانا برای چشمان حساس', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
+  { id: 'AmiriQuran', nameFa: 'نسخ قرآنی (عثمان طه)', desc: 'رسم‌الخط اصیل مصحف شریف و مفاتیح‌الجنان', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
 ];
 
 
@@ -143,7 +143,7 @@ function ThemeHeroSelectorCard({ theme, cityName }: { theme: { surface: string; 
 
 function ContactYasinModal({ onClose }: { onClose: () => void }) {
   const [senderName, setSenderName] = useState('');
-  const [subject, setSubject] = useState('پیشنهاد یا گزارش درباره اپلیکیشن همراه معنوی نور');
+  const [subject, setSubject] = useState('پیشنهاد یا گزارش درباره اپلیکیشن وقت سحر');
   const [message, setMessage] = useState('');
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -184,8 +184,8 @@ function ContactYasinModal({ onClose }: { onClose: () => void }) {
       return;
     }
     const cleanMsg = sanitizeText(message);
-    const cleanSubj = sanitizeText(subject) || 'پیام کاربر همراه معنوی نور';
-    const cleanName = sanitizeText(senderName) || 'کاربر همراه معنوی نور';
+    const cleanSubj = sanitizeText(subject) || 'پیام کاربر وقت سحر';
+    const cleanName = sanitizeText(senderName) || 'کاربر وقت سحر';
 
     if (cleanMsg.length < 3) {
       setStatusMsg({ type: 'err', text: 'لطفاً متن پیام یا پیشنهاد خود را وارد فرمایید.' });
@@ -273,7 +273,7 @@ function ContactYasinModal({ onClose }: { onClose: () => void }) {
         <div className="flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
           <div>
             <h3 className="text-sm font-black text-emerald-300">✉️ ارتباط با سازنده</h3>
-            <p className="text-[11px] opacity-75 mt-0.5">ارسال مستقیم نظر، پیشنهاد یا گزارش به یاسین اکبری</p>
+            <p className="text-[11px] opacity-75 mt-0.5">ارسال مستقیم نظر، پیشنهاد یا گزارش به استودیو یاسین (یاسین اکبری)</p>
           </div>
           <button
             type="button"
@@ -383,7 +383,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const { theme, themeId, setThemeId } = useTheme();
   const { lang, dir, isRtl, setLang, t, formatDigits } = useI18n();
   const [showContactDeveloperModal, setShowContactDeveloperModal] = useState(false);
-  const [contactSubject, setContactSubject] = useState('پیشنهاد یا گزارش درباره اپلیکیشن همراه معنوی نور');
+  const [contactSubject, setContactSubject] = useState('پیشنهاد یا گزارش درباره اپلیکیشن وقت سحر');
   const [contactBody, setContactBody] = useState('');
   const [copiedEmailToast, setCopiedEmailToast] = useState(false);
   const [showAdhanStudioInSettings, setShowAdhanStudioInSettings] = useState(false);
@@ -509,7 +509,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         setPermFeedback('مجوز اعلان با موفقیت فعال و اذان‌ها زمان‌بندی شدند.');
       } else {
         setNotifPermState('denied');
-        setPermFeedback('در حال باز کردن صفحه اعلان‌های نور در تنظیمات گوشی...');
+        setPermFeedback('در حال باز کردن صفحه اعلان‌های وقت سحر در تنظیمات گوشی...');
         await openAppNotificationSettings();
       }
     } catch {
@@ -568,7 +568,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       let permission = await checkPermission();
       if (permission !== 'granted') permission = await requestPermission();
       if (permission !== 'granted') {
-        setNotifMessage('مجوز اعلان داده نشد؛ از تنظیمات گوشی، اعلان‌های نور را فعال کنید.');
+        setNotifMessage('مجوز اعلان داده نشد؛ از تنظیمات گوشی، اعلان‌های وقت سحر را فعال کنید.');
         return;
       }
       if (Capacitor.getPlatform() === 'android') {
@@ -649,7 +649,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       setBackupNotice('برای پشتیبان‌گیری ابری، ابتدا وارد حساب کاربری شوید یا از دانلود فایل پشتیبان در گوشی استفاده کنید.');
       return;
     }
-    setBackupNotice('در حال همگام‌سازی دوطرفه با سرور ابری نور...');
+    setBackupNotice('در حال همگام‌سازی دوطرفه با سرور ابری وقت سحر...');
     const { ok } = await runFullUserCloudSync(user.id);
     setBackupNotice(ok ? '✅ آمار ذکرها، چله‌ها، نشانک‌های قرآن و تنظیمات شما با ابر همگام شد.' : '⚠️ خطا در ارتباط با سرور ابری؛ اتصال اینترنت را بررسی کنید.');
   };
@@ -1021,7 +1021,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
               <p className="text-sm font-bold text-app">۲. بازیابی اطلاعات از فایل پشتیبان</p>
             </div>
             <p className="text-xs text-muted leading-relaxed">
-              اگر قبلاً فایل پشتیبان نور را ذخیره کرده‌اید، آن را انتخاب کنید تا تمام برنامه‌ها و کارنامه شما فوراً بازگردد:
+              اگر قبلاً فایل پشتیبان وقت سحر را ذخیره کرده‌اید، آن را انتخاب کنید تا تمام برنامه‌ها و کارنامه شما فوراً بازگردد:
             </p>
             <input
               ref={fileInputRef}
@@ -1508,7 +1508,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                     id: 70998,
                     triggerAtMillis: Date.now() + 5000,
                     title: '🕌 تست پخش اذان روی صفحه قفل',
-                    body: `همراه معنوی نور — ${chosenObj?.nameFa || 'اذان انتخابی شما'} (${durLabel})`,
+                    body: `وقت سحر — ${chosenObj?.nameFa || 'اذان انتخابی شما'} (${durLabel})`,
                     soundType: 'adhan',
                     adhanId: chosenId,
                     audioUrl: chosenObj?.audioUrl || '',
@@ -1547,7 +1547,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             <p className="text-[11px] text-muted leading-relaxed">
               {fullScreenPerm.granted
                 ? 'هنگام پخش اذان یا سوره، صفحه طلایی آلارم روی قفل گوشی نمایش داده می‌شود. همچنین با فشردن هر دکمه ولوم صدا یا دکمه قفل گوشی، پخش فوراً قطع می‌گردد.'
-                : 'در اندروید ۱۴ و ۱۵ برای اینکه صفحه زیبای اذان و دکمه توقف روی قفل گوشی بالا بیاید، باید مجوز «اعلان‌های تمام‌صفحه (Full-screen notifications)» برای نور روشن باشد.'}
+                : 'در اندروید ۱۴ و ۱۵ برای اینکه صفحه زیبای اذان و دکمه توقف روی قفل گوشی بالا بیاید، باید مجوز «اعلان‌های تمام‌صفحه (Full-screen notifications)» برای وقت سحر روشن باشد.'}
             </p>
             {!fullScreenPerm.granted && (
               <button
@@ -2190,6 +2190,63 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
 
         {/* تنظیمات سراسری حلقه ختم خانوادگی */}
         <KhatmSettingsCard />
+
+        {/* کارت درباره «وقت سحر» + بیت حافظ و امضای استودیو یاسین */}
+        <section
+          data-about-sahar-card="true"
+          className="mt-4 rounded-3xl p-4 border relative overflow-hidden space-y-3"
+          style={{
+            background: 'linear-gradient(155deg, rgba(16, 185, 129, 0.14) 0%, rgba(251, 191, 36, 0.08) 55%, rgba(4, 21, 17, 0.72) 100%)',
+            borderColor: 'rgba(251, 191, 36, 0.34)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-app">
+                {dir === 'rtl' ? '🌙 درباره «وقت سحر»' : '🌙 About Sahar Time'}
+              </h3>
+              <p className="text-[11px] font-bold mt-0.5" style={{ color: '#FCD34D' }}>
+                {dir === 'rtl' ? 'ساخته‌شده با عشق در استودیو یاسین' : 'Crafted with care by Yasin Studio'}
+              </p>
+            </div>
+            <span
+              className="px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0"
+              style={{
+                background: 'rgba(251, 191, 36, 0.14)',
+                borderColor: 'rgba(251, 191, 36, 0.38)',
+                color: '#FEF08A',
+              }}
+              dir="ltr"
+            >
+              Yasin Studio
+            </span>
+          </div>
+
+          <blockquote
+            className="rounded-2xl px-4 py-3.5 border text-center space-y-1.5"
+            style={{
+              background: 'rgba(4, 21, 17, 0.55)',
+              borderColor: 'rgba(251, 191, 36, 0.28)',
+            }}
+            dir="rtl"
+          >
+            <p className="text-[13px] font-black leading-loose" style={{ color: '#FEF08A' }}>
+              دوش وقتِ سحر از غصه نجاتم دادند
+            </p>
+            <p className="text-[13px] font-black leading-loose" style={{ color: '#D1FAE5' }}>
+              واندر آن ظلمتِ شب آبِ حیاتم دادند
+            </p>
+            <footer className="text-[10px] font-bold pt-1" style={{ color: 'rgba(252, 211, 77, 0.8)' }}>
+              — لسان‌الغیب حافظ شیرازی
+            </footer>
+          </blockquote>
+
+          <p className="text-[11px] text-muted leading-relaxed">
+            {dir === 'rtl'
+              ? 'نام «وقت سحر» از همین بیت جاودانهٔ حافظ الهام گرفته شده است؛ به امید آنکه هر بار گوشی را برمی‌دارید، لحظه‌ای آرامش، رهایی از دغدغه و طراوت سحرگاهی همراهتان باشد.'
+              : '“Sahar Time” (Vaght-e Sahar) is inspired by Hafez’s timeless verse of dawn relief and renewal — designed by Yasin Studio to bring ad-free calm, accurate prayer times, and quiet spiritual companionship.'}
+          </p>
+        </section>
 
         {/* مودال اختصاصی ارسال پیام به ایمیل سازنده (ycnakbari@gmail.com) */}
         {showContactDeveloperModal && <ContactYasinModal onClose={() => setShowContactDeveloperModal(false)} />}

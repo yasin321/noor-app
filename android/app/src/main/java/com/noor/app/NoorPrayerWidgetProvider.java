@@ -83,7 +83,7 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
             }
             String savedTitle = prefs.getString("title", "📍 به افق شهر شما");
             String savedNext = prefs.getString("nextPrayer", "اذان بعدی: در حال محاسبه");
-            String savedSub = prefs.getString("subtitle", "همراه معنوی نور");
+            String savedSub = prefs.getString("subtitle", "وقت سحر");
             String fajr = prefs.getString("fajr", "۰۴:۵۵");
             String sunrise = prefs.getString("sunrise", "۰۶:۲۰");
             String dhuhr = prefs.getString("dhuhr", "۱۱:۵۰");

@@ -160,7 +160,7 @@ export function NotificationPermissionModal({ onGranted }: Props) {
               اعلان اذان و یادآوری‌ها را فعال کنید 🌿
             </h2>
             <p className="text-muted text-xs leading-relaxed mb-6">
-              با فعال کردن اعلان‌ها، همراه معنوی «نور» سر وقت دقیق اذان، تواشیح و تلاوت سوره‌های انتخابی را برایتان پخش می‌کند.
+              با فعال کردن اعلان‌ها، اپلیکیشن «وقت سحر» سر وقت دقیق اذان، تواشیح و تلاوت سوره‌های انتخابی را برایتان پخش می‌کند.
             </p>
             <div className="space-y-2.5">
               <button

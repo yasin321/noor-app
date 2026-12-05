@@ -208,7 +208,7 @@ export function TawashihAndAdhanReminderSection({
       await NoorAlarm.scheduleNativeAlarm({
         id: 79999,
         triggerAtMillis: Date.now() + 10000,
-        title: `🕌 تست آلارم نور — ${track.titleFa}`,
+        title: `🕌 تست آلارم وقت سحر — ${track.titleFa}`,
         body: `پخش با سرعت ${toFaDigits(testSpeed)}x (تست قفل صفحه)`,
         soundType: 'surah_chant',
         adhanId: track.audioAdhanId,

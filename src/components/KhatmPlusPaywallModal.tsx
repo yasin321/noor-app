@@ -46,7 +46,7 @@ export function KhatmPlusPaywallModal({ quota, onClose }: Props) {
               <Crown size={18} color="#FBBF24" />
             </span>
             <div>
-              <h2 className="text-sm font-black text-app">اشتراک نور پلاس · حامی نور</h2>
+              <h2 className="text-sm font-black text-app">اشتراک وقت سحر پلاس · حامی وقت سحر</h2>
               <p className="text-[10.5px] text-muted">ساخت نامحدود حلقه‌های ختم خانوادگی و هیئتی</p>
             </div>
           </div>
@@ -70,7 +70,7 @@ export function KhatmPlusPaywallModal({ quota, onClose }: Props) {
               سهمیه رایگان این ماه شما تکمیل شده است
             </p>
             <p className="text-[11px] text-muted leading-relaxed">
-              شما تا این لحظه {toFaDigits(quota.monthlyUsed)} از {toFaDigits(quota.monthlyLimit)} حلقه ختم رایگان ماهانه خود را ساخته‌اید. پیوستن و مشارکت در ختم‌های دیگران همیشه رایگان است؛ برای ساخت حلقه‌های بیشتر می‌توانید نور پلاس را فعال کنید.
+              شما تا این لحظه {toFaDigits(quota.monthlyUsed)} از {toFaDigits(quota.monthlyLimit)} حلقه ختم رایگان ماهانه خود را ساخته‌اید. پیوستن و مشارکت در ختم‌های دیگران همیشه رایگان است؛ برای ساخت حلقه‌های بیشتر می‌توانید وقت سحر پلاس را فعال کنید.
             </p>
           </div>
 
@@ -84,7 +84,7 @@ export function KhatmPlusPaywallModal({ quota, onClose }: Props) {
             >
               <span className="text-muted">امکانات</span>
               <span className="text-center text-muted">رایگان</span>
-              <span className="text-center" style={{ color: '#FBBF24' }}>✨ نور پلاس</span>
+              <span className="text-center" style={{ color: '#FBBF24' }}>✨ وقت سحر پلاس</span>
             </div>
             {[
               { label: 'ساخت ختم در ماه', free: '۲ ختم', plus: 'نامحدود' },
@@ -116,7 +116,7 @@ export function KhatmPlusPaywallModal({ quota, onClose }: Props) {
                 <Sparkles size={14} /> پرداخت امن درون‌برنامه‌ای {channel === 'bazaar' ? 'کافه‌بازار' : 'مایکت'}
               </p>
               <p className="text-[11px] text-muted leading-relaxed">
-                بستهٔ نور پلاس به‌زودی به‌صورت مستقیم از طریق پرداخت امن درون‌برنامه‌ای {channel === 'bazaar' ? 'کافه‌بازار' : 'مایکت'} در دسترس قرار می‌گیرد. سهمیهٔ ۲ ختم رایگان شما هر ۳۰ روز خودکار شارژ می‌شود.
+                بستهٔ وقت سحر پلاس به‌زودی به‌صورت مستقیم از طریق پرداخت امن درون‌برنامه‌ای {channel === 'bazaar' ? 'کافه‌بازار' : 'مایکت'} در دسترس قرار می‌گیرد. سهمیهٔ ۲ ختم رایگان شما هر ۳۰ روز خودکار شارژ می‌شود.
               </p>
               <button
                 type="button"
@@ -140,7 +140,7 @@ export function KhatmPlusPaywallModal({ quota, onClose }: Props) {
                 }}
               >
                 <Crown size={15} />
-                <span>درخواست فعال‌سازی نور پلاس (پشتیبانی مستقیم)</span>
+                <span>درخواست فعال‌سازی وقت سحر پلاس (پشتیبانی مستقیم)</span>
                 <ExternalLink size={13} />
               </a>
               <button
@@ -155,7 +155,7 @@ export function KhatmPlusPaywallModal({ quota, onClose }: Props) {
           )}
 
           <p className="text-[10px] text-muted flex items-center justify-center gap-1">
-            <Shield size={11} /> حمایت شما صرف نگهداری سرور زنده و توسعه رایگان نور می‌شود.
+            <Shield size={11} /> حمایت شما صرف نگهداری سرور زنده و توسعه رایگان وقت سحر می‌شود.
           </p>
         </div>
       </div>

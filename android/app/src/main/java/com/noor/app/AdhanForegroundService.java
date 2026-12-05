@@ -542,7 +542,7 @@ public class AdhanForegroundService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "پخش تمام‌صفحه اذان و سوره نور",
+                    "پخش تمام‌صفحه اذان و سوره · وقت سحر",
                     NotificationManager.IMPORTANCE_HIGH
             );
             channel.setDescription("نمایش تمام‌صفحه روی قفل گوشی و پخش اذان، تواشیح و تلاوت سوره‌ها");

@@ -184,7 +184,7 @@ export function renderMoodStoryCardDataUrl(opts: {
   ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
   ctx.font = `700 26px ${fontFamily}`;
   ctx.fillText(
-    opts.isFa ? 'اپلیکیشن نور · نصب رایگان از کافه‌بازار' : 'Noor App · Living Prayer & Soul Companion',
+    opts.isFa ? 'وقت سحر · نصب رایگان از کافه‌بازار' : 'Sahar Time · Living Prayer & Soul Companion',
     540,
     1220
   );
@@ -294,7 +294,7 @@ export function MoodGuidanceModal({
       `🤲 ${duaText}`,
       `📿 ${card.dhikrArabic}`,
       '',
-      isFa ? '— اپلیکیشن نور' : '— Noor App',
+      isFa ? '— وقت سحر' : '— Sahar Time',
     ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -329,10 +329,10 @@ export function MoodGuidanceModal({
     });
     if (!dataUrl) return;
 
-    const shareTitle = isFa ? 'همراه دل · اپلیکیشن نور' : 'Noor Soul Companion';
+    const shareTitle = isFa ? 'همراه دل · وقت سحر' : 'Sahar Time · Soul Companion';
     const shareCaption = isFa
-      ? `${mood.emoji} ${mood.labelFa} (${surahBadge})\n${reflectionText}\n\n✨ اپلیکیشن نور (نصب رایگان از کافه‌بازار)`
-      : `${mood.emoji} ${mood.labelEn} (${surahBadge})\n${reflectionText}\n\n✨ Noor App`;
+      ? `${mood.emoji} ${mood.labelFa} (${surahBadge})\n${reflectionText}\n\n✨ وقت سحر (نصب رایگان از کافه‌بازار)`
+      : `${mood.emoji} ${mood.labelEn} (${surahBadge})\n${reflectionText}\n\n✨ Sahar Time`;
 
     // ۱. در اندروید: استفاده مستقیم از FileProvider + Android Share Sheet (ایتا، بله، تلگرام، واتساپ، اینستاگرام)
     if (Capacitor.isNativePlatform()) {

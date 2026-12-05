@@ -39,7 +39,7 @@ export class AppErrorBoundary extends Component<Props, State> {
           >
             <h1 className="text-lg font-black text-amber-300">خطای موقت در نمایش صفحه</h1>
             <p className="text-xs leading-relaxed text-emerald-100/80">
-              گزارش این خطا به‌صورت خودکار برای تیم پشتیبانی نور ارسال شد. با لمس دکمه زیر برنامه دوباره آماده می‌شود.
+              گزارش این خطا به‌صورت خودکار برای تیم پشتیبانی وقت سحر ارسال شد. با لمس دکمه زیر برنامه دوباره آماده می‌شود.
             </p>
             <button
               type="button"
@@ -47,7 +47,7 @@ export class AppErrorBoundary extends Component<Props, State> {
               className="w-full py-3 rounded-2xl text-xs font-black"
               style={{ background: '#34d399', color: '#041511' }}
             >
-              بارگذاری مجدد همراه معنوی نور
+              بارگذاری مجدد وقت سحر
             </button>
           </div>
         </div>

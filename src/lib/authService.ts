@@ -172,7 +172,7 @@ export async function localSignUpWithPhone(
   if (!password || password.length < 6) {
     return { session: null, error: 'رمز عبور باید حداقل ۶ کاراکتر باشد' };
   }
-  const cleanName = displayName.trim() || 'کاربر نور';
+  const cleanName = displayName.trim() || 'کاربر وقت سحر';
   const accounts = loadLocalAccounts();
   if (accounts.some((a) => a.phone === phone)) {
     return { session: null, error: 'این شماره موبایل قبلاً ثبت شده است؛ از تب «ورود» وارد شوید.' };

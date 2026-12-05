@@ -184,7 +184,7 @@ public class MainActivity extends BridgeActivity {
             centerBox.addView(iconWrapper, iconLp);
 
             TextView titleView = new TextView(this);
-            titleView.setText("همراه معنوی نور");
+            titleView.setText("وقت سحر");
             titleView.setTextColor(Color.WHITE);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
             titleView.setTypeface(Typeface.DEFAULT_BOLD);
@@ -202,6 +202,19 @@ public class MainActivity extends BridgeActivity {
             );
             subLp.topMargin = dp(8);
             centerBox.addView(subTitleView, subLp);
+
+            TextView studioView = new TextView(this);
+            studioView.setText("استودیو یاسین  •  Yasin Studio");
+            studioView.setTextColor(Color.parseColor("#FCD34D"));
+            studioView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            studioView.setTypeface(Typeface.DEFAULT_BOLD);
+            studioView.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams studioLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            studioLp.topMargin = dp(10);
+            centerBox.addView(studioView, studioLp);
 
             FrameLayout.LayoutParams centerLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -375,7 +388,7 @@ public class MainActivity extends BridgeActivity {
             moveTaskToBack(true);
         } else {
             lastRootBackPressMs = now;
-            Toast.makeText(this, "برای خروج از نور، یک بار دیگر بازگشت را بزنید", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "برای خروج از وقت سحر، یک بار دیگر بازگشت را بزنید", Toast.LENGTH_SHORT).show();
         }
     }
 

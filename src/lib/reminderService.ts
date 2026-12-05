@@ -411,7 +411,7 @@ export async function scheduleReminder(
         success: false,
         scheduledCount: 0,
         scheduledIds: [],
-        error: 'مجوز اعلان داده نشده است. لطفاً از تنظیمات گوشی، اعلان‌های برنامه نور را فعال کنید.',
+        error: 'مجوز اعلان داده نشده است. لطفاً از تنظیمات گوشی، اعلان‌های برنامه وقت سحر را فعال کنید.',
       };
     }
   }

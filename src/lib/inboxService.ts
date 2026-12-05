@@ -203,12 +203,12 @@ export function markMessagePopped(id: string): void {
 function buildBirthdayInboxMessage(displayName?: string | null): InboxMessage | null {
   const check = isTodayUserBirthday(new Date());
   if (!check.isBirthday) return null;
-  const name = displayName?.trim() || 'همراه عزیز نور';
+  const name = displayName?.trim() || 'همراه عزیز وقت سحر';
   return {
     id: 'birthday_' + check.jy,
     title_fa: '🎂 تولدت مبارک ' + name + ' جان!',
     body_fa:
-      'آغاز سال جدید عمرت سرشار از نور، عافیت، آرامش دل و برکت الهی باد. همراه معنوی نور برای تو بهترین‌ها را آرزو دارد.',
+      'آغاز سال جدید عمرت سرشار از نور، عافیت، آرامش دل و برکت الهی باد. وقت سحر برای تو بهترین‌ها را آرزو دارد.',
     category: 'birthday',
     priority: 'high',
     show_popup: true,

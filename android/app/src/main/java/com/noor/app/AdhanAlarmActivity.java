@@ -339,7 +339,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
         stopBtn.setOnClickListener(v -> stopPlaybackAndDismiss());
         container.addView(stopBtn, stopLp);
 
-        // دکمه دوم: ورود به اپلیکیشن نور (شیشه‌ای خوانا و بدون هیچ کاراکتر خراب)
+        // دکمه دوم: ورود به وقت سحر (شیشه‌ای خوانا و بدون هیچ کاراکتر خراب)
         Button openAppBtn = new Button(this);
         openAppBtn.setText(profile.openButtonLabel);
         openAppBtn.setAllCaps(false);
@@ -366,7 +366,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
 
         // امضای بسیار ظریف پایین صفحه
         TextView brandFooter = new TextView(this);
-        brandFooter.setText("توقف سریع: فشردن دکمه‌های صدا (ولوم) یا قفل گوشی  •  همراه معنوی نور");
+        brandFooter.setText("توقف سریع: فشردن دکمه‌های صدا (ولوم) یا قفل گوشی  •  وقت سحر");
         brandFooter.setTextColor(Color.argb(120, 226, 232, 240));
         brandFooter.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
         brandFooter.setGravity(Gravity.CENTER);
@@ -493,7 +493,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
                     "در حال پخش " + surahName + speedNote,
                     verse,
                     "توقف تلاوت و بستن",
-                    "ورود به اپلیکیشن نور",
+                    "ورود به وقت سحر",
                     Color.parseColor("#061626"),
                     Color.parseColor("#0B2A3C"),
                     Color.parseColor("#05101B"),
@@ -532,7 +532,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
                     status,
                     verse,
                     "توقف نوا و بستن",
-                    "ورود به اپلیکیشن نور",
+                    "ورود به وقت سحر",
                     Color.parseColor("#08132B"),
                     Color.parseColor("#11254A"),
                     Color.parseColor("#060D1E"),
@@ -552,7 +552,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
                     "در حال پخش صوت تعقیبات" + speedNote,
                     "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
                     "توقف تعقیبات و بستن",
-                    "ورود به اپلیکیشن نور",
+                    "ورود به وقت سحر",
                     Color.parseColor("#041B19"),
                     Color.parseColor("#0A342F"),
                     Color.parseColor("#041211"),
@@ -567,7 +567,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
 
         // ۴. اذان اصلی (صبح، ظهر، عصر، مغرب، عشاء، نماز شب)
         String adhanVerse = "حَیَّ عَلَی الصَّلَاةِ ۝ حَیَّ عَلَی الْفَلَاحِ";
-        String adhanBadge = "وقت فضیلت نماز  •  همراه معنوی نور";
+        String adhanBadge = "وقت فضیلت نماز  •  وقت سحر";
         if (title.contains("نماز شب")) {
             adhanBadge = "خلوت سحرگاهی و نماز شب";
             adhanVerse = "وَمِنَ اللَّيْلِ فَتَهَجَّدْ بِهِ نَافِلَةً لَكَ";
@@ -584,7 +584,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
                 "در حال پخش نوای ملکوتی اذان",
                 adhanVerse,
                 "توقف اذان و بستن",
-                "ورود به اپلیکیشن نور",
+                "ورود به وقت سحر",
                 Color.parseColor("#03191B"),
                 Color.parseColor("#083330"),
                 Color.parseColor("#031014"),

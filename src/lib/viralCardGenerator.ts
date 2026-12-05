@@ -122,7 +122,7 @@ export async function generateAndShareSpiritualCard(
   // ۹. فوتر برندینگ ارگانیک اپلیکیشن نور
   ctx.fillStyle = '#34D399';
   ctx.font = 'bold 34px Vazirmatn, Tahoma, sans-serif';
-  ctx.fillText('🌿 اپلیکیشن دستیار معنوی نور', width / 2, 1735);
+  ctx.fillText('🌿 اپلیکیشن وقت سحر · استودیو یاسین', width / 2, 1735);
 
   ctx.fillStyle = 'rgba(209, 250, 229, 0.65)';
   ctx.font = '25px Vazirmatn, Tahoma, sans-serif';
@@ -138,7 +138,7 @@ export async function generateAndShareSpiritualCard(
   if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
     await navigator.share({
       title: payload.badgeText,
-      text: `${payload.arabicText}\n\n${payload.translationFa}\n(${payload.referenceText})\n🌿 دستیار معنوی نور`,
+      text: `${payload.arabicText}\n\n${payload.translationFa}\n(${payload.referenceText})\n🌿 وقت سحر · استودیو یاسین`,
       files: [file],
     });
     return { ok: true, method: 'share' };

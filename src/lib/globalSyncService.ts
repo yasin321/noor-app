@@ -389,7 +389,7 @@ export async function runGlobalSync(opts?: {
       newTracksCount: 0,
       newWallpapersCount: 0,
       newThemesCount: 0,
-      error: 'ارتباط با سرور نور برقرار نشد',
+      error: 'ارتباط با سرور وقت سحر برقرار نشد',
     };
   }
 }

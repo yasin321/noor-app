@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'ir.noorcompanion.app',
-  appName: 'نور',
+  appName: 'وقت سحر',
   webDir: 'dist',
   plugins: {
     SplashScreen: {

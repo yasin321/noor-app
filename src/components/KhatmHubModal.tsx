@@ -627,7 +627,7 @@ export function KhatmHubModal({
                   <span className="font-bold text-app flex items-center gap-1.5">
                     <Crown size={13} color={quota.isVip ? '#FBBF24' : theme.accent} />
                     {quota.isVip
-                      ? 'نور پلاس فعال · ساخت ختم نامحدود (تا ۲۰۰ عضو)'
+                      ? 'وقت سحر پلاس فعال · ساخت ختم نامحدود (تا ۲۰۰ عضو)'
                       : `سهمیه ساخت ماهانه: ${toFaDigits(quota.monthlyUsed)} از ${toFaDigits(quota.monthlyLimit)} ختم رایگان`}
                   </span>
                   {!quota.isVip && (
@@ -765,7 +765,7 @@ export function KhatmHubModal({
                 >
                   <Lock size={30} color={theme.accent} className="mx-auto" />
                   <h3 className="text-sm font-black text-app">
-                    برای ساخت حلقه ختم وارد حساب نور شوید
+                    برای ساخت حلقه ختم وارد حساب وقت سحر شوید
                   </h3>
                   <p className="text-xs text-muted leading-relaxed">
                     بانی ختم به مدیریت اعضا، تمدید مهلت، لغو لینک دعوت و آرشیو دائمی نیاز دارد. اعضای خانواده شما می‌توانند بدون نصب اپ یا ثبت‌نام با لینک شما همراه شوند.
@@ -777,7 +777,7 @@ export function KhatmHubModal({
                       className="w-full py-3 rounded-2xl text-xs font-black shadow-md"
                       style={{ background: theme.primary, color: theme.bg }}
                     >
-                      ورود یا ساخت حساب نور (۱۰ ثانیه)
+                      ورود یا ساخت حساب وقت سحر (۱۰ ثانیه)
                     </button>
                   )}
                 </div>
@@ -809,9 +809,9 @@ export function KhatmHubModal({
                       <div className="grid grid-cols-2 gap-2">
                         {[
                           { id: 'salawat' as const, icon: '📿', title: 'ختم صلوات', sub: '۱٬۰۰۰ تا ۱۰۰٬۰۰۰ صلوات' },
-                          { id: 'surah' as const, icon: '📖', title: 'ختم سوره قرآن', sub: 'متصل به مصحف نور' },
-                          { id: 'dhikr' as const, icon: '🌿', title: 'ختم ذکر', sub: 'متصل به ذکرشمار نور' },
-                          { id: 'dua' as const, icon: '✨', title: 'دعای گروهی', sub: 'گنجینه دعاهای نور' },
+                          { id: 'surah' as const, icon: '📖', title: 'ختم سوره قرآن', sub: 'متصل به مصحف وقت سحر' },
+                          { id: 'dhikr' as const, icon: '🌿', title: 'ختم ذکر', sub: 'متصل به ذکرشمار وقت سحر' },
+                          { id: 'dua' as const, icon: '✨', title: 'دعای گروهی', sub: 'گنجینه دعاهای وقت سحر' },
                         ].map((opt) => {
                           const active = cType === opt.id;
                           return (
@@ -896,7 +896,7 @@ export function KhatmHubModal({
                               type="text"
                               value={cSearch}
                               onChange={(e) => setCSearch(e.target.value)}
-                              placeholder="جست‌وجو در کتابخانه اذکار نور..."
+                              placeholder="جست‌وجو در کتابخانه اذکار وقت سحر..."
                               className="w-full bg-transparent text-xs outline-none"
                               style={{ color: theme.text }}
                             />
@@ -1655,7 +1655,7 @@ export function KhatmHubModal({
                               </button>
                             </div>
                             <p className="text-[11px] text-muted leading-relaxed">
-                              برای حفظ همیشگی سوابق ختم، دریافت اعلان تکمیل حلقه و ساخت ختم‌های خانوادگی بعدی، در ۱۰ ثانیه حساب نور بسازید (سهم فعلی شما خودکار منتقل می‌شود).
+                              برای حفظ همیشگی سوابق ختم، دریافت اعلان تکمیل حلقه و ساخت ختم‌های خانوادگی بعدی، در ۱۰ ثانیه حساب وقت سحر بسازید (سهم فعلی شما خودکار منتقل می‌شود).
                             </p>
                             <button
                               type="button"
@@ -1663,7 +1663,7 @@ export function KhatmHubModal({
                               className="w-full py-2.5 rounded-xl text-xs font-black"
                               style={{ background: theme.primary, color: theme.bg }}
                             >
-                              ذخیره همیشگی با ساخت حساب نور
+                              ذخیره همیشگی با ساخت حساب وقت سحر
                             </button>
                           </div>
                         )}

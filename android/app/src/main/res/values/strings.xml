@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">نور</string>
-    <string name="title_activity_main">نور</string>
+    <string name="app_name">وقت سحر</string>
+    <string name="title_activity_main">وقت سحر</string>
     <string name="package_name">ir.noorcompanion.app</string>
     <string name="custom_url_scheme">ir.noorcompanion.app</string>
 </resources>

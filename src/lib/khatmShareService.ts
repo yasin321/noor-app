@@ -90,7 +90,7 @@ export function buildKhatmShareText(
       khatm.intention ? `🤲 به نیت: ${khatm.intention}` : '',
       `📿 ثبت نهایی: ${cur} ${khatm.unitLabel} با همراهی ${members} نفر`,
       '',
-      `🌙 مشاهده یادگاری ختم و همراهی در اپلیکیشن نور:`,
+      `🌙 مشاهده یادگاری ختم و همراهی در اپلیکیشن وقت سحر:`,
       url,
     ]
       .filter(Boolean)
@@ -102,7 +102,7 @@ export function buildKhatmShareText(
     khatm.intention ? `🤲 به نیت: ${khatm.intention}` : '',
     `📊 پیشرفت تا این لحظه: ${pct}٪ (${cur} از ${target} ${khatm.unitLabel} · ${members} همراه)`,
     '',
-    `برای ثبت سهم خود وارد شوید (قابل اجرا در اپ نور و مرورگر آیفون/اندروید بدون نیاز به نصب):`,
+    `برای ثبت سهم خود وارد شوید (قابل اجرا در اپ وقت سحر و مرورگر آیفون/اندروید بدون نیاز به نصب):`,
     url,
   ]
     .filter(Boolean)
@@ -275,7 +275,7 @@ export function renderKhatmStoryPosterDataUrl(
   ctx.fillStyle = '#6BF2C7';
   ctx.font = `800 30px ${fontStack}`;
   ctx.fillText(
-    mode === 'completion' ? '✨ الحمدلله · ختم تکمیل شد' : '🌙 حلقه ختم خانوادگی نور',
+    mode === 'completion' ? '✨ الحمدلله · ختم تکمیل شد' : '🌙 حلقه ختم خانوادگی وقت سحر',
     540,
     233
   );
@@ -355,14 +355,14 @@ export function renderKhatmStoryPosterDataUrl(
   ctx.fillText(
     mode === 'completion'
       ? 'خداوند این همراهی معنوی را از همه عزیزان قبول فرماید 🤲'
-      : 'برای ثبت سهم خود روی لینک دعوت بزنید (اپ نور و مرورگر)',
+      : 'برای ثبت سهم خود روی لینک دعوت بزنید (اپ وقت سحر و مرورگر)',
     540,
     1525
   );
 
   ctx.fillStyle = '#F8CC5B';
   ctx.font = `900 40px ${fontStack}`;
-  ctx.fillText('اپلیکیشن همراه معنوی نور', 540, 1685);
+  ctx.fillText('وقت سحر · استودیو یاسین', 540, 1685);
 
   ctx.direction = 'ltr';
   ctx.fillStyle = 'rgba(167, 243, 208, 0.72)';

@@ -77,7 +77,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="همراه معنوی نور"
+                android:text="وقت سحر"
                 android:textColor="#A7F3D0"
                 android:textSize="14dp"
                 android:textStyle="bold" />
