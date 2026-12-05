@@ -1,6 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { translations, type AppLang, type TranslationKey } from '@/i18n/translations';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { toFaDigits, toJalaliShort } from '@/lib/jalali';
+
+const NativeLangBridge = registerPlugin<{
+  setAppLanguage(options: { lang: AppLang }): Promise<{ lang: string }>;
+}>('NoorAlarm');
+
+function syncNativeAppLanguage(lang: AppLang): void {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      void NativeLangBridge.setAppLanguage({ lang }).catch(() => {});
+    }
+  } catch {}
+}
 
 export const APP_LANG_STORAGE_KEY = 'noor_app_lang_v1';
 export const APP_LANG_CHANGED_EVENT = 'noor-app-lang-changed';
@@ -66,6 +79,7 @@ function applyDocumentLanguage(lang: AppLang): void {
   document.documentElement.lang = lang;
   document.documentElement.dir = dir;
   document.body.dir = dir;
+  syncNativeAppLanguage(lang);
 
   if (lang === 'fa') {
     let savedFont = 'Vazirmatn';

@@ -94,10 +94,10 @@ public class AdhanForegroundService extends Service {
 
         String title = intent != null && intent.getStringExtra("title") != null
                 ? intent.getStringExtra("title")
-                : "وقت اذان و نیایش";
+                : NoorNativeStrings.defaultAlarmTitle(this);
         String body = intent != null && intent.getStringExtra("body") != null
                 ? intent.getStringExtra("body")
-                : "حَیَّ عَلَی الصَّلَاة";
+                : NoorNativeStrings.defaultAlarmBody(this);
         String soundType = intent != null && intent.getStringExtra("soundType") != null
                 ? intent.getStringExtra("soundType")
                 : "adhan";
@@ -137,7 +137,7 @@ public class AdhanForegroundService extends Service {
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(body + "\n(فشردن ولوم یا قفل گوشی = توقف فوری)"))
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body + "\n" + NoorNativeStrings.notifQuickStopHint(this)))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -146,7 +146,7 @@ public class AdhanForegroundService extends Service {
                 .setFullScreenIntent(fullScreenPi, true)
                 .setContentIntent(fullScreenPi)
                 .setDeleteIntent(stopPi)
-                .addAction(android.R.drawable.ic_media_pause, "⏹️ توقف کامل صدا", stopPi)
+                .addAction(android.R.drawable.ic_media_pause, NoorNativeStrings.notifStopAction(this), stopPi)
                 .build();
 
         try {
@@ -542,10 +542,10 @@ public class AdhanForegroundService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "پخش تمام‌صفحه اذان و سوره · وقت سحر",
+                    NoorNativeStrings.channelName(this),
                     NotificationManager.IMPORTANCE_HIGH
             );
-            channel.setDescription("نمایش تمام‌صفحه روی قفل گوشی و پخش اذان، تواشیح و تلاوت سوره‌ها");
+            channel.setDescription(NoorNativeStrings.channelDesc(this));
             channel.setSound(null, null);
             channel.enableVibration(true);
             channel.setBypassDnd(true);

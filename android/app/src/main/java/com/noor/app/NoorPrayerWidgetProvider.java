@@ -50,6 +50,8 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
     private static final String[] LABELS_FA_FULL = new String[] { "اذان صبح", "طلوع آفتاب", "اذان ظهر", "اذان مغرب", "نیمه‌شب شرعی" };
     private static final String[] LABELS_EN_SHORT = new String[] { "Fajr", "Sunrise", "Dhuhr", "Maghrib", "Midnight" };
     private static final String[] LABELS_EN_FULL = new String[] { "Fajr Adhan", "Sunrise", "Dhuhr Adhan", "Maghrib Adhan", "Midnight" };
+    private static final String[] LABELS_ES_SHORT = new String[] { "Fajr", "Alba", "Dhuhr", "Magrib", "Noche" };
+    private static final String[] LABELS_ES_FULL = new String[] { "Adhan Fajr", "Salida del sol", "Adhan Dhuhr", "Adhan Magrib", "Medianoche" };
 
     private static String normalizeDigitsToEn(String raw) {
         if (raw == null) return "";
@@ -60,20 +62,6 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
                 sb.append((char) ('0' + (c - '\u06F0')));
             } else if (c >= '\u0660' && c <= '\u0669') {
                 sb.append((char) ('0' + (c - '\u0660')));
-            } else {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
-    }
-
-    private static String toFaDigits(String raw) {
-        if (raw == null) return "";
-        StringBuilder sb = new StringBuilder(raw.length());
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if (c >= '0' && c <= '9') {
-                sb.append((char) ('\u06F0' + (c - '0')));
             } else {
                 sb.append(c);
             }
@@ -112,17 +100,24 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
         return idx == 0 || idx == 2 || idx == 3;
     }
 
-    public static String getDynamicHourlyAndDailyDhikr(boolean isEn) {
+    public static String getDynamicHourlyAndDailyDhikr(String lang) {
         Calendar cal = Calendar.getInstance();
         int dayOfWeek = cal.get(Calendar.DAY_OF_WEEK);
         int hour = cal.get(Calendar.HOUR_OF_DAY);
 
-        if (isEn) {
+        if ("en".equals(lang)) {
             if (hour >= 3 && hour < 6) return "🌌 Dawn Dhikr: SubhanAllah wa bihamdih";
             if (hour >= 6 && hour < 12) return "☀️ Morning Dhikr: Alhamdulillah Rabbil Alamin";
             if (hour >= 12 && hour < 17) return "🕌 Midday Dhikr: La hawla wa la quwwata illa billah";
             if (hour >= 17 && hour < 21) return "🌙 Evening Dhikr: Astaghfirullah wa atubu ilayh";
             return "✨ Night Peace: Allahumma salli ala Muhammad wa Ali Muhammad";
+        }
+        if ("es".equals(lang)) {
+            if (hour >= 3 && hour < 6) return "🌌 Dhikr del Alba: SubhanAllah wa bihamdih";
+            if (hour >= 6 && hour < 12) return "☀️ Mañana: Alhamdulillah Rabbil Alamin";
+            if (hour >= 12 && hour < 17) return "🕌 Mediodía: La hawla wa la quwwata illa billah";
+            if (hour >= 17 && hour < 21) return "🌙 Atardecer: Astaghfirullah wa atubu ilayh";
+            return "✨ Paz Nocturna: Allahumma salli ala Muhammad";
         }
 
         String dayDhikr;
@@ -228,14 +223,16 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
                 ed.commit();
             }
 
-            String lang = prefs.getString("lang", "fa");
-            boolean isEn = "en".equalsIgnoreCase(lang) || "es".equalsIgnoreCase(lang);
+            String lang = NoorNativeStrings.resolveLang(context);
+            boolean isFa = "fa".equals(lang);
+            boolean isEs = "es".equals(lang);
 
-            String savedTitle = prefs.getString("title", isEn ? "📍 Your City" : "📍 افق شهر شما");
+            String appBrand = NoorNativeStrings.appTitle(context);
+            String savedTitle = prefs.getString("title", NoorNativeStrings.widgetDefaultCity(context));
             String savedDate = prefs.getString("dateText", "");
-            String savedSub = prefs.getString("subtitle", isEn ? "Sahar Time" : "وقت سحر");
+            String savedSub = prefs.getString("subtitle", appBrand);
             String headerRight = (savedDate != null && !savedDate.trim().isEmpty())
-                ? (isEn ? "Sahar Time · " + savedDate.trim() : "وقت سحر · " + savedDate.trim())
+                ? (appBrand + " · " + savedDate.trim())
                 : savedSub;
 
             String[] rawTimes = new String[] {
@@ -250,7 +247,7 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
             int[] mins = new int[5];
             for (int i = 0; i < 5; i++) {
                 String cleanEn = normalizeDigitsToEn(rawTimes[i]).trim();
-                displayTimes[i] = isEn ? cleanEn : toFaDigits(cleanEn);
+                displayTimes[i] = isFa ? NoorNativeStrings.toPersianDigits(cleanEn) : cleanEn;
                 mins[i] = parseTimeToMinutes(cleanEn);
             }
 
@@ -258,7 +255,6 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
             Calendar todayCal = Calendar.getInstance();
             todayCal.setTimeInMillis(nowMs);
 
-            // ۱. بررسی لحظه رسیدن اذان (تا ۳ دقیقه اول پس از اذان صبح، ظهر یا مغرب)
             boolean inArrivalWindow = false;
             int activeIdx = -1;
             long nextEventMillis = -1L;
@@ -279,7 +275,6 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
                 if (inArrivalWindow) break;
             }
 
-            // ۲. اگر در لحظه اذان نیستیم، محاسبه دقیق نزدیک‌ترین وقت بعدی (امروز یا فردا)
             if (!inArrivalWindow) {
                 long bestMillis = Long.MAX_VALUE;
                 int bestIdx = -1;
@@ -317,23 +312,23 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
                 context, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            String[] shortLabels = isEn ? LABELS_EN_SHORT : LABELS_FA_SHORT;
-            String[] fullLabels = isEn ? LABELS_EN_FULL : LABELS_FA_FULL;
-            String dynamicDhikr = getDynamicHourlyAndDailyDhikr(isEn);
+            String[] shortLabels = isFa ? LABELS_FA_SHORT : (isEs ? LABELS_ES_SHORT : LABELS_EN_SHORT);
+            String[] fullLabels = isFa ? LABELS_FA_FULL : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
+            String dynamicDhikr = getDynamicHourlyAndDailyDhikr(lang);
 
             String heroTopLabel;
             String heroMainText;
             if (activeIdx >= 0) {
                 if (inArrivalWindow) {
-                    heroTopLabel = isEn ? "Prayer Time" : "وقت فضیلت نماز";
+                    heroTopLabel = NoorNativeStrings.pick(context, "وقت فضیلت نماز", "Prayer Time", "Hora de Oración");
                     heroMainText = fullLabels[activeIdx] + " · " + displayTimes[activeIdx];
                 } else {
-                    heroTopLabel = isEn ? "Next Prayer" : "تا اذان بعدی";
+                    heroTopLabel = NoorNativeStrings.pick(context, "تا اذان بعدی", "Next Prayer", "Próxima Oración");
                     heroMainText = fullLabels[activeIdx] + " · " + displayTimes[activeIdx];
                 }
             } else {
-                heroTopLabel = isEn ? "Next Prayer" : "تا اذان بعدی";
-                heroMainText = prefs.getString("nextPrayer", isEn ? "Sahar Time" : "وقت سحر");
+                heroTopLabel = NoorNativeStrings.pick(context, "تا اذان بعدی", "Next Prayer", "Próxima Oración");
+                heroMainText = prefs.getString("nextPrayer", appBrand);
             }
 
             for (int appWidgetId : ids) {
@@ -345,7 +340,10 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
 
                 if (inArrivalWindow) {
                     views.setViewVisibility(R.id.widget_countdown_chronometer, View.GONE);
-                    views.setTextViewText(R.id.widget_countdown_status, isEn ? "✨ Time Now" : "✨ وقت اذان رسید");
+                    views.setTextViewText(
+                        R.id.widget_countdown_status,
+                        NoorNativeStrings.pick(context, "✨ وقت اذان رسید", "✨ Time Now", "✨ Es hora")
+                    );
                     views.setTextColor(R.id.widget_countdown_status, Color.parseColor("#FEF08A"));
                 } else if (nextEventMillis > nowMs) {
                     long remainingMs = nextEventMillis - nowMs;
@@ -355,14 +353,19 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         views.setChronometerCountDown(R.id.widget_countdown_chronometer, true);
                     }
-                    views.setTextViewText(R.id.widget_countdown_status, isEn ? "remaining" : "مانده");
+                    views.setTextViewText(
+                        R.id.widget_countdown_status,
+                        NoorNativeStrings.pick(context, "مانده", "remaining", "restante")
+                    );
                     views.setTextColor(R.id.widget_countdown_status, Color.parseColor("#FDE68A"));
                 } else {
                     views.setViewVisibility(R.id.widget_countdown_chronometer, View.GONE);
-                    views.setTextViewText(R.id.widget_countdown_status, isEn ? "Open app" : "مشاهده");
+                    views.setTextViewText(
+                        R.id.widget_countdown_status,
+                        NoorNativeStrings.pick(context, "مشاهده", "Open app", "Abrir")
+                    );
                 }
 
-                // ۵ ستون اوقات شرعی + هایلایت طلایی روی وقتِ پیش‌رو
                 for (int i = 0; i < 5; i++) {
                     boolean isActive = (i == activeIdx);
                     views.setTextViewText(SLOT_LABEL_IDS[i], shortLabels[i]);
@@ -376,7 +379,6 @@ public class NoorPrayerWidgetProvider extends AppWidgetProvider {
                     views.setTextColor(SLOT_TIME_IDS[i], Color.parseColor(isActive ? "#FBBF24" : "#FFFFFF"));
                 }
 
-                // واکنش‌گرایی ارتفاع: در ویجت‌های خیلی کوتاه، نوار ذکر پنهان می‌شود تا اوقات و تایمر بریده نشوند
                 Bundle opts = gm.getAppWidgetOptions(appWidgetId);
                 int minH = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) : 0;
                 boolean showDhikr = (minH == 0 || minH >= 150);

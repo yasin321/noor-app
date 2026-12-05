@@ -184,7 +184,7 @@ public class MainActivity extends BridgeActivity {
             centerBox.addView(iconWrapper, iconLp);
 
             TextView titleView = new TextView(this);
-            titleView.setText("وقت سحر");
+            titleView.setText(NoorNativeStrings.appTitle(this));
             titleView.setTextColor(Color.WHITE);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
             titleView.setTypeface(Typeface.DEFAULT_BOLD);
@@ -192,7 +192,7 @@ public class MainActivity extends BridgeActivity {
             centerBox.addView(titleView);
 
             TextView subTitleView = new TextView(this);
-            subTitleView.setText("اوقات شرعی دقیق · مصحف عثمان‌طه · قبله‌نمای هوشمند · مسجدیاب");
+            subTitleView.setText(NoorNativeStrings.splashSubtitle(this));
             subTitleView.setTextColor(Color.parseColor("#A7F3D0"));
             subTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             subTitleView.setGravity(Gravity.CENTER);
@@ -204,7 +204,7 @@ public class MainActivity extends BridgeActivity {
             centerBox.addView(subTitleView, subLp);
 
             TextView studioView = new TextView(this);
-            studioView.setText("استودیو یاسین  •  Yasin Studio");
+            studioView.setText(NoorNativeStrings.splashStudio(this));
             studioView.setTextColor(Color.parseColor("#FCD34D"));
             studioView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
             studioView.setTypeface(Typeface.DEFAULT_BOLD);
@@ -247,7 +247,7 @@ public class MainActivity extends BridgeActivity {
             duaCard.addView(duaAr);
 
             TextView duaFa = new TextView(this);
-            duaFa.setText("خدایا برای مولای ما حضرت صاحب‌الزمان (عج) برکت و گشایش قرار ده");
+            duaFa.setText(NoorNativeStrings.splashDuaTranslation(this));
             duaFa.setTextColor(Color.parseColor("#D1FAE5"));
             duaFa.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
             duaFa.setGravity(Gravity.CENTER);
@@ -388,7 +388,7 @@ public class MainActivity extends BridgeActivity {
             moveTaskToBack(true);
         } else {
             lastRootBackPressMs = now;
-            Toast.makeText(this, "برای خروج از وقت سحر، یک بار دیگر بازگشت را بزنید", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, NoorNativeStrings.backExitToast(this), Toast.LENGTH_SHORT).show();
         }
     }
 

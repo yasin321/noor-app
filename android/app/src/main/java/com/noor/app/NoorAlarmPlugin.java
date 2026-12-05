@@ -173,8 +173,8 @@ public class NoorAlarmPlugin extends Plugin {
                             ctx,
                             id,
                             triggerAt,
-                            obj.optString("title", "وقت اذان و نیایش"),
-                            obj.optString("body", "حَیَّ عَلَی الصَّلَاة"),
+                            obj.optString("title", NoorNativeStrings.defaultAlarmTitle(ctx)),
+                            obj.optString("body", NoorNativeStrings.defaultAlarmBody(ctx)),
                             obj.optString("soundType", "adhan"),
                             obj.optString("adhanId", "ahlolbait_30"),
                             obj.optInt("durationSeconds", 0),
@@ -206,8 +206,8 @@ public class NoorAlarmPlugin extends Plugin {
                     ctx,
                     alarmId,
                     nextTrigger,
-                    obj.optString("title", "تلاوت قرآن کریم"),
-                    obj.optString("body", "وقت تلاوت روزانه سوره"),
+                    obj.optString("title", NoorNativeStrings.defaultSurahTitle(ctx)),
+                    obj.optString("body", NoorNativeStrings.defaultSurahBody(ctx)),
                     obj.optString("soundType", "surah_chant"),
                     obj.optString("adhanId", "full_surah_056"),
                     obj.optInt("durationSeconds", 0),
@@ -229,8 +229,8 @@ public class NoorAlarmPlugin extends Plugin {
         int alarmId = idObj != null ? idObj : 1001;
         Long triggerAtMillis = call.getLong("triggerAtMillis", System.currentTimeMillis() + 5000L);
         long targetTime = triggerAtMillis != null ? triggerAtMillis : System.currentTimeMillis() + 5000L;
-        String title = call.getString("title", "وقت اذان و نیایش");
-        String body = call.getString("body", "حَیَّ عَلَی الصَّلَاة");
+        String title = call.getString("title", NoorNativeStrings.defaultAlarmTitle(getContext()));
+        String body = call.getString("body", NoorNativeStrings.defaultAlarmBody(getContext()));
         String soundType = call.getString("soundType", "adhan");
         String adhanId = call.getString("adhanId", "ahlolbait_30");
         String audioUrl = call.getString("audioUrl", "");
@@ -328,11 +328,20 @@ public class NoorAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setAppLanguage(PluginCall call) {
+        String lang = call.getString("lang", "fa");
+        String saved = NoorNativeStrings.saveLang(getContext(), lang);
+        JSObject ret = new JSObject();
+        ret.put("lang", saved);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void updatePrayerWidget(PluginCall call) {
-        String nextPrayerText = call.getString("nextPrayerText", "وقت سحر");
-        String subtitleText = call.getString("subtitleText", "اوقات شرعی و ذکر روزانه");
-        String titleText = call.getString("titleText", "افق شهر شما");
         Context ctx = getContext();
+        String nextPrayerText = call.getString("nextPrayerText", NoorNativeStrings.appTitle(ctx));
+        String subtitleText = call.getString("subtitleText", NoorNativeStrings.widgetDefaultSubtitle(ctx));
+        String titleText = call.getString("titleText", NoorNativeStrings.widgetDefaultCity(ctx));
         SharedPreferences prefs = ctx.getSharedPreferences("noor_widget_prefs", Context.MODE_PRIVATE);
         SharedPreferences.Editor ed = prefs.edit();
         if (call.getString("fajr") != null) ed.putString("fajr", call.getString("fajr"));
@@ -369,7 +378,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     private String getOfflineAndroidAddress(Context ctx, double lat, double lng) {
         try {
-            Geocoder geocoder = new Geocoder(ctx, new Locale("fa", "IR"));
+            Geocoder geocoder = new Geocoder(ctx, NoorNativeStrings.getLocale(ctx));
             List<Address> addresses = geocoder.getFromLocation(lat, lng, 1);
             if (addresses != null && !addresses.isEmpty()) {
                 Address a = addresses.get(0);
@@ -538,7 +547,7 @@ public class NoorAlarmPlugin extends Plugin {
         if (assetId.isEmpty()) {
             JSObject ret = new JSObject();
             ret.put("downloaded", false);
-            ret.put("error", "شناسه فایل معتبر نیست.");
+            ret.put("error", NoorNativeStrings.errInvalidFileId(getContext()));
             call.resolve(ret);
             return;
         }
@@ -555,7 +564,7 @@ public class NoorAlarmPlugin extends Plugin {
         if (primaryUrl == null || primaryUrl.trim().isEmpty()) {
             JSObject ret = new JSObject();
             ret.put("downloaded", false);
-            ret.put("error", "نشانی دانلود خالی است.");
+            ret.put("error", NoorNativeStrings.errEmptyDownloadUrl(getContext()));
             call.resolve(ret);
             return;
         }
@@ -575,7 +584,7 @@ public class NoorAlarmPlugin extends Plugin {
                 ret.put("path", outFile.getAbsolutePath());
                 ret.put("sizeBytes", outFile.length());
             } else {
-                ret.put("error", "دانلود کامل نشد؛ لطفاً اتصال اینترنت را بررسی کنید.");
+                ret.put("error", NoorNativeStrings.errDownloadIncomplete(getContext()));
             }
             call.resolve(ret);
         }).start();
@@ -724,8 +733,8 @@ public class NoorAlarmPlugin extends Plugin {
         Integer volumePercent = call.getInt("volumePercent", 95);
         Context ctx = getContext();
         Intent srv = new Intent(ctx, AdhanForegroundService.class);
-        srv.putExtra("title", "پیش‌نمایش صوتی وقت سحر");
-        srv.putExtra("body", "در حال پخش نمونه صوتی...");
+        srv.putExtra("title", NoorNativeStrings.previewAudioTitle(ctx));
+        srv.putExtra("body", NoorNativeStrings.previewAudioBody(ctx));
         srv.putExtra("soundType", "adhan");
         srv.putExtra("adhanId", adhanId);
         srv.putExtra("audioUrl", call.getString("audioUrl", ""));
@@ -1702,7 +1711,7 @@ public class NoorAlarmPlugin extends Plugin {
     public void shareContent(PluginCall call) {
         try {
             Context ctx = getContext();
-            String title = call.getString("title", "وقت سحر");
+            String title = call.getString("title", NoorNativeStrings.appTitle(ctx));
             String text = call.getString("text", "");
             String imageBase64 = call.getString("imageBase64", null);
             String rawFileName = call.getString("fileName", "noor_khatm_story.png");
@@ -1738,7 +1747,7 @@ public class NoorAlarmPlugin extends Plugin {
                 }
             }
 
-            Intent chooser = Intent.createChooser(shareIntent, title != null && !title.isEmpty() ? title : "اشتراک‌گذاری");
+            Intent chooser = Intent.createChooser(shareIntent, title != null && !title.isEmpty() ? title : NoorNativeStrings.shareChooserTitle(ctx));
             if (getActivity() != null) {
                 getActivity().startActivity(chooser);
             } else {

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sahar Time</string>
+    <string name="title_activity_main">Sahar Time</string>
+    <string name="widget_label">Widget de Horarios Sahar Time</string>
+    <string name="widget_description">Horarios de oración precisos, cuenta regresiva en vivo y dhikr diario — Sahar Time</string>
+</resources>

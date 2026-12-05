@@ -38,7 +38,11 @@ describe('Rebrand Verification: وقت سحر (Sahar Time) by Yasin Studio', () 
     expect(i18n).toContain('وقت سحر');
     expect(i18n).toContain('پر از نور');
 
-    expect(mainAct).toContain('titleView.setText("وقت سحر")');
-    expect(mainAct).toContain('Yasin Studio');
+    const nativeStrings = read('android/app/src/main/java/com/noor/app/NoorNativeStrings.java');
+    expect(mainAct).toContain('NoorNativeStrings.appTitle(this)');
+    expect(mainAct).toContain('NoorNativeStrings.splashStudio(this)');
+    expect(nativeStrings).toContain('وقت سحر');
+    expect(nativeStrings).toContain('Sahar Time');
+    expect(nativeStrings).toContain('Yasin Studio');
   });
 });

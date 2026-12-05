@@ -114,10 +114,10 @@ public class AdhanAlarmActivity extends AppCompatActivity {
 
         String rawTitle = intent != null && intent.getStringExtra("title") != null
                 ? intent.getStringExtra("title").trim()
-                : "وقت اذان و نیایش";
+                : NoorNativeStrings.defaultAlarmTitle(this);
         String rawBody = intent != null && intent.getStringExtra("body") != null
                 ? intent.getStringExtra("body").trim()
-                : "حَیَّ عَلَی الصَّلَاة — وقت فضیلت نماز فرا رسیده است";
+                : NoorNativeStrings.defaultFullAlarmBody(this);
         String soundType = intent != null && intent.getStringExtra("soundType") != null
                 ? intent.getStringExtra("soundType").trim()
                 : "adhan";
@@ -366,7 +366,7 @@ public class AdhanAlarmActivity extends AppCompatActivity {
 
         // امضای بسیار ظریف پایین صفحه
         TextView brandFooter = new TextView(this);
-        brandFooter.setText("توقف سریع: فشردن دکمه‌های صدا (ولوم) یا قفل گوشی  •  وقت سحر");
+        brandFooter.setText(NoorNativeStrings.alarmFooter(this));
         brandFooter.setTextColor(Color.argb(120, 226, 232, 240));
         brandFooter.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
         brandFooter.setGravity(Gravity.CENTER);
@@ -419,14 +419,16 @@ public class AdhanAlarmActivity extends AppCompatActivity {
             float playbackRate
     ) {
         String combined = (title + " " + body + " " + adhanId).toLowerCase(Locale.US);
-        String speedNote = Math.abs(playbackRate - 1.0f) > 0.04f
-                ? "  •  سرعت " + toPersianDigits(String.format(Locale.US, "%.2gx", playbackRate))
-                : "";
+        String speedNote = NoorNativeStrings.speedNote(this, playbackRate);
+        String openBtnText = NoorNativeStrings.openAppBtn(this);
 
         boolean isPreAdhan =
                 title.contains("مانده تا اذان") ||
                 title.contains("دقیقه تا اذان") ||
                 title.contains("پیش از اذان") ||
+                combined.contains("before adhan") ||
+                combined.contains("pre-adhan") ||
+                combined.contains("antes del adhan") ||
                 combined.contains("rabbana") ||
                 title.contains("ربنا") ||
                 combined.contains("nadali") ||
@@ -438,6 +440,10 @@ public class AdhanAlarmActivity extends AppCompatActivity {
                 title.contains("آیةالکرسی") ||
                 title.contains("آیت‌الکرسی") ||
                 title.contains("تلاوت") ||
+                combined.contains("surah") ||
+                combined.contains("sura ") ||
+                combined.contains("recitation") ||
+                combined.contains("ayat al-kursi") ||
                 adhanId.startsWith("post_") ||
                 adhanId.startsWith("surah_");
 
@@ -446,54 +452,57 @@ public class AdhanAlarmActivity extends AppCompatActivity {
                         title.contains("تعقیبات") ||
                         title.contains("تسبیحات") ||
                         title.contains("پس از اذان") ||
+                        combined.contains("post-adhan") ||
+                        combined.contains("taqibat") ||
+                        combined.contains("after prayer") ||
                         "surah_chant".equals(soundType)
                 );
 
         // ۱. تلاوت سوره قرآن (از صفحه قرآن یا بعد از اذان)
         if (isSurah) {
-            String surahName = "قرآن کریم";
+            String surahName = NoorNativeStrings.pick(this, "قرآن کریم", "the Holy Quran", "el Sagrado Corán");
             String verse = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
             if (combined.contains("waqiah") || title.contains("واقعه")) {
-                surahName = "سوره مبارکه واقعه";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه واقعه", "Surah Al-Waqiah", "Sura Al-Waqiah");
                 verse = "إِذَا وَقَعَتِ الْوَاقِعَةُ ۝ لَيْسَ لِوَقْعَتِهَا كَاذِبَةٌ";
             } else if (combined.contains("yasin") || title.contains("یس")) {
-                surahName = "سوره مبارکه یس";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه یس", "Surah Ya-Sin", "Sura Ya-Sin");
                 verse = "يس ۝ وَالْقُرْآنِ الْحَكِيمِ";
             } else if (combined.contains("mulk") || title.contains("ملک")) {
-                surahName = "سوره مبارکه ملک";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه ملک", "Surah Al-Mulk", "Sura Al-Mulk");
                 verse = "تَبَارَكَ الَّذِي بِيَدِهِ الْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ";
             } else if (combined.contains("rahman") || title.contains("الرحمن")) {
-                surahName = "سوره مبارکه الرحمن";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه الرحمن", "Surah Ar-Rahman", "Sura Ar-Rahman");
                 verse = "الرَّحْمَٰنُ ۝ عَلَّمَ الْقُرْآنَ";
             } else if (combined.contains("dhariyat") || title.contains("ذاریات")) {
-                surahName = "سوره مبارکه ذاریات";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه ذاریات", "Surah Adh-Dhariyat", "Sura Adh-Dhariyat");
                 verse = "وَالذَّارِيَاتِ ذَرْوًا ۝ فَالْحَامِلَاتِ وِقْرًا";
             } else if (combined.contains("saffat") || title.contains("صافات")) {
-                surahName = "سوره مبارکه صافات";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه صافات", "Surah As-Saffat", "Sura As-Saffat");
                 verse = "وَالصَّافَّاتِ صَفًّا ۝ فَالزَّاجِرَاتِ زَجْرًا";
             } else if (combined.contains("062") || title.contains("جمعه")) {
-                surahName = "سوره مبارکه جمعه";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه جمعه", "Surah Al-Jumu'ah", "Sura Al-Yumu'ah");
                 verse = "يُسَبِّحُ لِلَّهِ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ";
             } else if (combined.contains("097") || title.contains("قدر")) {
-                surahName = "سوره مبارکه قدر";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه قدر", "Surah Al-Qadr", "Sura Al-Qadr");
                 verse = "إِنَّا أَنْزَلْنَاهُ فِي لَيْلَةِ الْقَدْرِ";
             } else if (combined.contains("112") || title.contains("توحید")) {
-                surahName = "سوره مبارکه توحید";
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه توحید", "Surah Al-Ikhlas", "Sura Al-Ikhlas");
                 verse = "قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ";
             } else if (combined.contains("kursi") || title.contains("کرسی")) {
-                surahName = "آیةالکرسی شریف";
+                surahName = NoorNativeStrings.pick(this, "آیةالکرسی شریف", "Ayat al-Kursi", "Aleya del Trono (Ayat al-Kursi)");
                 verse = "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ";
             } else if (combined.contains("furqan") || title.contains("فرقان")) {
-                surahName = "آیات عبادالرحمن (فرقان)";
+                surahName = NoorNativeStrings.pick(this, "آیات عبادالرحمن (فرقان)", "Surah Al-Furqan Verses", "Versos de Sura Al-Furqan");
                 verse = "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ";
             }
 
             return new AlarmVisualProfile(
-                    "تلاوت نورانی قرآن کریم",
-                    "در حال پخش " + surahName + speedNote,
+                    NoorNativeStrings.pick(this, "تلاوت نورانی قرآن کریم", "Holy Quran Recitation", "Recitación del Sagrado Corán"),
+                    NoorNativeStrings.pick(this, "در حال پخش " + surahName, "Playing " + surahName, "Reproduciendo " + surahName) + speedNote,
                     verse,
-                    "توقف تلاوت و بستن",
-                    "ورود به وقت سحر",
+                    NoorNativeStrings.pick(this, "توقف تلاوت و بستن", "Stop Recitation & Close", "Detener y Cerrar"),
+                    openBtnText,
                     Color.parseColor("#061626"),
                     Color.parseColor("#0B2A3C"),
                     Color.parseColor("#05101B"),
@@ -509,30 +518,30 @@ public class AdhanAlarmActivity extends AppCompatActivity {
         // ۲. پیش از اذان / تواشیح / ربنا / نادعلی
         if (isPreAdhan) {
             String verse = "أَقِمِ الصَّلَاةَ لِذِكْرِي";
-            String status = "در حال پخش نوای پیش از اذان" + speedNote;
+            String status = NoorNativeStrings.pick(this, "در حال پخش نوای پیش از اذان", "Playing pre-Adhan chant", "Reproduciendo súplica previa al Adhan") + speedNote;
             if (combined.contains("rabbana") || title.contains("ربنا")) {
                 verse = "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا";
-                status = "در حال پخش دعای ربنا" + speedNote;
+                status = NoorNativeStrings.pick(this, "در حال پخش دعای ربنا", "Playing Dua Rabbana", "Reproduciendo Dua Rabbana") + speedNote;
             } else if (combined.contains("nadali") || title.contains("نادعلی")) {
                 verse = "نَادِ عَلِیًّا مَظْهَرَ الْعَجَائِبِ";
-                status = "در حال پخش دعای شریف نادعلی (ع)" + speedNote;
+                status = NoorNativeStrings.pick(this, "در حال پخش دعای شریف نادعلی (ع)", "Playing Dua Nad-e-Ali", "Reproduciendo Dua Nad-e-Ali") + speedNote;
             } else if (combined.contains("salawat") || title.contains("صلوات")) {
                 verse = "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ";
-                status = "در حال پخش صلوات و تواشیح" + speedNote;
+                status = NoorNativeStrings.pick(this, "در حال پخش صلوات و تواشیح", "Playing Salawat & Chant", "Reproduciendo Salawat") + speedNote;
             } else if (combined.contains("istighfar") || title.contains("استغفار")) {
                 verse = "أَسْتَغْفِرُ اللَّهَ رَبِّي وَأَتُوبُ إِلَيْهِ";
-                status = "در حال پخش نوای استغفار" + speedNote;
+                status = NoorNativeStrings.pick(this, "در حال پخش نوای استغفار", "Playing Istighfar Dhikr", "Reproduciendo Istighfar") + speedNote;
             } else if (combined.contains("tasbihat") || title.contains("تسبیحات")) {
                 verse = "سُبْحَانَ اللَّهِ وَالْحَمْدُ لِلَّهِ وَلَا إِلَٰهَ إِلَّا اللَّهُ وَاللَّهُ أَكْبَرُ";
-                status = "در حال پخش تسبیحات پیش از اذان" + speedNote;
+                status = NoorNativeStrings.pick(this, "در حال پخش تسبیحات پیش از اذان", "Playing Pre-Adhan Tasbihat", "Reproduciendo Tasbihat") + speedNote;
             }
 
             return new AlarmVisualProfile(
-                    "آمادگی و مناجات پیش از اذان",
+                    NoorNativeStrings.pick(this, "آمادگی و مناجات پیش از اذان", "Pre-Adhan Preparation & Dua", "Preparación previa al Adhan"),
                     status,
                     verse,
-                    "توقف نوا و بستن",
-                    "ورود به وقت سحر",
+                    NoorNativeStrings.pick(this, "توقف نوا و بستن", "Stop & Close", "Detener y Cerrar"),
+                    openBtnText,
                     Color.parseColor("#08132B"),
                     Color.parseColor("#11254A"),
                     Color.parseColor("#060D1E"),
@@ -548,11 +557,11 @@ public class AdhanAlarmActivity extends AppCompatActivity {
         // ۳. تعقیبات عمومی پس از نماز
         if (isTaqibat) {
             return new AlarmVisualProfile(
-                    "تعقیبات و ذکر پس از نماز",
-                    "در حال پخش صوت تعقیبات" + speedNote,
+                    NoorNativeStrings.pick(this, "تعقیبات و ذکر پس از نماز", "Post-Prayer Supplications", "Súplicas después de la Oración"),
+                    NoorNativeStrings.pick(this, "در حال پخش صوت تعقیبات", "Playing post-prayer dhikr", "Reproduciendo dhikr posterior") + speedNote,
                     "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
-                    "توقف تعقیبات و بستن",
-                    "ورود به وقت سحر",
+                    NoorNativeStrings.pick(this, "توقف تعقیبات و بستن", "Stop & Close", "Detener y Cerrar"),
+                    openBtnText,
                     Color.parseColor("#041B19"),
                     Color.parseColor("#0A342F"),
                     Color.parseColor("#041211"),
@@ -567,24 +576,28 @@ public class AdhanAlarmActivity extends AppCompatActivity {
 
         // ۴. اذان اصلی (صبح، ظهر، عصر، مغرب، عشاء، نماز شب)
         String adhanVerse = "حَیَّ عَلَی الصَّلَاةِ ۝ حَیَّ عَلَی الْفَلَاحِ";
-        String adhanBadge = "وقت فضیلت نماز  •  وقت سحر";
-        if (title.contains("نماز شب")) {
-            adhanBadge = "خلوت سحرگاهی و نماز شب";
+        String adhanBadge = NoorNativeStrings.pick(this, "وقت فضیلت نماز  •  وقت سحر", "Prayer Time  •  Sahar Time", "Hora de Oración  •  Sahar Time");
+        if (title.contains("نماز شب") || combined.contains("tahajjud") || combined.contains("night prayer")) {
+            adhanBadge = NoorNativeStrings.pick(this, "خلوت سحرگاهی و نماز شب", "Dawn Solitude & Tahajjud", "Oración de la Madrugada");
             adhanVerse = "وَمِنَ اللَّيْلِ فَتَهَجَّدْ بِهِ نَافِلَةً لَكَ";
-        } else if (title.contains("صبح")) {
-            adhanBadge = "اذان صبح  •  آغاز نورانی روز";
-        } else if (title.contains("ظهر")) {
-            adhanBadge = "اذان ظهر  •  نماز اول وقت";
-        } else if (title.contains("مغرب")) {
-            adhanBadge = "اذان مغرب  •  وقت نیایش شامگاه";
+        } else if (title.contains("صبح") || combined.contains("fajr")) {
+            adhanBadge = NoorNativeStrings.pick(this, "اذان صبح  •  آغاز نورانی روز", "Fajr Adhan  •  Blessed Dawn", "Adhan Fajr  •  Amanecer Bendito");
+        } else if (title.contains("ظهر") || combined.contains("dhuhr")) {
+            adhanBadge = NoorNativeStrings.pick(this, "اذان ظهر  •  نماز اول وقت", "Dhuhr Adhan  •  Midday Prayer", "Adhan Dhuhr  •  Oración del Mediodía");
+        } else if (title.contains("عصر") || combined.contains("asr")) {
+            adhanBadge = NoorNativeStrings.pick(this, "اذان عصر  •  آرامش عصرگاهی", "Asr Adhan  •  Afternoon Prayer", "Adhan Asr  •  Oración de la Tarde");
+        } else if (title.contains("مغرب") || combined.contains("maghrib") || combined.contains("magrib")) {
+            adhanBadge = NoorNativeStrings.pick(this, "اذان مغرب  •  وقت نیایش شامگاه", "Maghrib Adhan  •  Sunset Prayer", "Adhan Magrib  •  Oración del Atardecer");
+        } else if (title.contains("عشاء") || title.contains("عشا") || combined.contains("isha")) {
+            adhanBadge = NoorNativeStrings.pick(this, "اذان عشاء  •  آرامش شبانه", "Isha Adhan  •  Night Prayer", "Adhan Isha  •  Oración Nocturna");
         }
 
         return new AlarmVisualProfile(
                 adhanBadge,
-                "در حال پخش نوای ملکوتی اذان",
+                NoorNativeStrings.pick(this, "در حال پخش نوای ملکوتی اذان", "Playing the Call to Prayer (Adhan)", "Reproduciendo el llamado a la oración (Adhan)"),
                 adhanVerse,
-                "توقف اذان و بستن",
-                "ورود به وقت سحر",
+                NoorNativeStrings.pick(this, "توقف اذان و بستن", "Stop Adhan & Close", "Detener Adhan y Cerrar"),
+                openBtnText,
                 Color.parseColor("#03191B"),
                 Color.parseColor("#083330"),
                 Color.parseColor("#031014"),
