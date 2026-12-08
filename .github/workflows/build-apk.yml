@@ -45,7 +45,7 @@ jobs:
           cache: npm
 
       - name: Setup Java JDK 21 & Gradle Cache
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -60,6 +60,8 @@ jobs:
           npm test
 
       - name: Safely Refresh Bundled Full Surahs (Non-Destructive)
+        timeout-minutes: 2
+        continue-on-error: true
         run: |
           safe_fetch() {
             local url="$1"
@@ -67,7 +69,7 @@ jobs:
             local min_bytes="${3:-50000}"
             local tmp="${dest}.dl"
             rm -f "$tmp"
-            if curl -fsSL --retry 2 --retry-delay 2 --connect-timeout 10 --max-time 40 -A "Mozilla/5.0" "$url" -o "$tmp"; then
+            if curl -4 -fsSL --retry 1 --connect-timeout 8 --max-time 25 -A "Mozilla/5.0" "$url" -o "$tmp"; then
               local sz
               sz=$(stat -c%s "$tmp" 2>/dev/null || echo 0)
               if [ "$sz" -ge "$min_bytes" ]; then
@@ -77,7 +79,7 @@ jobs:
               fi
             fi
             rm -f "$tmp"
-            echo "⚠️ Kept existing committed $dest (remote unavailable or invalid)"
+            echo "⚠️ Kept existing committed $dest"
           }
 
           safe_fetch "https://server8.mp3quran.net/afs/056.mp3" "public/adhans/post_waqiah.mp3" 200000
@@ -86,7 +88,6 @@ jobs:
           safe_fetch "https://server8.mp3quran.net/afs/036.mp3" "public/adhans/post_yasin.mp3" 200000
           safe_fetch "https://server8.mp3quran.net/afs/051.mp3" "public/adhans/post_dhariyat.mp3" 200000
 
-          # فقط در صورتی که فایل‌های ربنا یا نادعلی در ریپو نباشند یا ناقص باشند از سرور جایگزین بگیر
           for pair in \
             "public/adhans/rabbana.mp3|https://irsv.upmusics.com/Tracks/Songs/MohammadReza%20Shajryan%20%E2%80%93%20Rabbana128%20(UpMusic).mp3" \
             "public/adhans/nadali_alifani.mp3|https://irsv.upmusics.com/singletracks/2025/12/Doaye%20Nadali%20-%20Ali%20Fani%20UpMusics.mp3"; do
@@ -101,17 +102,37 @@ jobs:
           done
 
       - name: Optimize Heavy Speech Audio (>900KB -> 48kbps Mono)
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+            echo "Installing ffmpeg (IPv4, non-interactive, bounded timeout)..."
+            timeout 45s sudo -E apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=15 update -qq || true
+            timeout 75s sudo -E apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=15 install -y -qq --no-install-recommends ffmpeg || true
           fi
+
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "⚠️ ffmpeg unavailable; skipping audio compression and proceeding with APK build."
+            exit 0
+          fi
+
           for f in public/adhans/*.mp3; do
             [ -f "$f" ] || continue
             size=$(stat -c%s "$f")
             if [ "$size" -gt 900000 ]; then
-              if ffmpeg -y -i "$f" -ac 1 -ar 24000 -b:a 48k "${f}.tmp.mp3" -loglevel error; then
-                mv "${f}.tmp.mp3" "$f"
+              echo "Compressing $f ($size bytes)..."
+              if timeout 20s ffmpeg -nostdin -y -i "$f" -vn -ac 1 -ar 24000 -b:a 48k "${f}.tmp.mp3" -loglevel error; then
+                new_size=$(stat -c%s "${f}.tmp.mp3" 2>/dev/null || echo 0)
+                if [ "$new_size" -gt 10000 ]; then
+                  mv "${f}.tmp.mp3" "$f"
+                  echo "  -> $new_size bytes"
+                else
+                  rm -f "${f}.tmp.mp3"
+                fi
               else
+                echo "  ⚠️ Timed out or failed on $f; keeping original."
                 rm -f "${f}.tmp.mp3"
               fi
             fi
