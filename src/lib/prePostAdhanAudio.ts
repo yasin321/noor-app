@@ -58,6 +58,24 @@ export const PRE_POST_AUDIO_MAP: Record<string, { file: string; titleFa: string 
   post_kursi: { file: 'post_kursi.mp3', titleFa: 'تلاوت آیةالکرسی شریف و تسبیحات حضرت زهرا (س)' },
   kursi: { file: 'post_kursi.mp3', titleFa: 'تلاوت آیةالکرسی شریف' },
   ayatul_kursi: { file: 'post_kursi.mp3', titleFa: 'تلاوت آیةالکرسی شریف' },
+
+  // مجموعه منتخب ۸ قطعه تلاوت قرآنی و صلوات جمعی (آفلاین)
+  post_quran_nur_21: { file: 'post_quran_nur_21.mp3', titleFa: 'تلاوت سوره نور · آیه ۲۱ (فضل و رحمت)' },
+  quran_nur_21: { file: 'post_quran_nur_21.mp3', titleFa: 'تلاوت سوره نور · آیه ۲۱' },
+  post_quran_qaf_16: { file: 'post_quran_qaf_16.mp3', titleFa: 'تلاوت سوره ق · آیه ۱۶ (از رگ گردن نزدیک‌تر)' },
+  quran_qaf_16: { file: 'post_quran_qaf_16.mp3', titleFa: 'تلاوت سوره ق · آیه ۱۶' },
+  post_quran_qasas_16: { file: 'post_quran_qasas_16.mp3', titleFa: 'تلاوت سوره قصص · آیه ۱۶ (استغفار و مغفرت)' },
+  quran_qasas_16: { file: 'post_quran_qasas_16.mp3', titleFa: 'تلاوت سوره قصص · آیه ۱۶' },
+  post_quran_rahman_26: { file: 'post_quran_rahman_26.mp3', titleFa: 'تلاوت سوره الرحمن · آیات ۲۶–۲۷ (بقای ذوالجلال)' },
+  quran_rahman_26: { file: 'post_quran_rahman_26.mp3', titleFa: 'تلاوت سوره الرحمن · آیات ۲۶–۲۷' },
+  chant_rabbana_salli: { file: 'chant_rabbana_salli.mp3', titleFa: 'تواشیح و صلوات جمعی شاد (مدح اهل‌بیت)' },
+  rabbana_salli: { file: 'chant_rabbana_salli.mp3', titleFa: 'تواشیح و صلوات جمعی شاد' },
+  post_quran_duha_1_5: { file: 'post_quran_duha_1_5.mp3', titleFa: 'تلاوت سوره ضحی · آیات ۱–۵ (امید صبحگاه)' },
+  quran_duha_1_5: { file: 'post_quran_duha_1_5.mp3', titleFa: 'تلاوت سوره ضحی · آیات ۱–۵' },
+  post_quran_sharh_1: { file: 'post_quran_sharh_1.mp3', titleFa: 'تلاوت پایان ضحی و آغاز انشراح (گشایش سینه)' },
+  quran_sharh_1: { file: 'post_quran_sharh_1.mp3', titleFa: 'تلاوت پایان ضحی و آغاز انشراح' },
+  post_quran_hijr_97_99: { file: 'post_quran_hijr_97_99.mp3', titleFa: 'تلاوت سوره حجر · آیات ۹۷–۹۹ (تسکین دلتنگی)' },
+  quran_hijr_97_99: { file: 'post_quran_hijr_97_99.mp3', titleFa: 'تلاوت سوره حجر · آیات ۹۷–۹۹' },
 };
 
 export function resolvePrePostAudioFile(trackIdOrUrl: string): string {

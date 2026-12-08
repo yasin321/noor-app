@@ -462,7 +462,28 @@ public class AdhanAlarmActivity extends AppCompatActivity {
         if (isSurah) {
             String surahName = NoorNativeStrings.pick(this, "قرآن کریم", "the Holy Quran", "el Sagrado Corán");
             String verse = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
-            if (combined.contains("waqiah") || title.contains("واقعه")) {
+            if (combined.contains("post_quran_nur_21") || combined.contains("nur_21")) {
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه نور (آیه ۲۱)", "Surah An-Nur (24:21)", "Sura An-Nur (24:21)");
+                verse = "وَلَوْلَا فَضْلُ اللَّهِ عَلَيْكُمْ وَرَحْمَتُهُ";
+            } else if (combined.contains("post_quran_qaf_16") || combined.contains("qaf_16")) {
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه ق (آیه ۱۶)", "Surah Qaf (50:16)", "Sura Qaf (50:16)");
+                verse = "وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ";
+            } else if (combined.contains("post_quran_qasas_16") || combined.contains("qasas_16")) {
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه قصص (آیه ۱۶)", "Surah Al-Qasas (28:16)", "Sura Al-Qasas (28:16)");
+                verse = "رَبِّ إِنِّي ظَلَمْتُ نَفْسِي فَاغْفِرْ لِي";
+            } else if (combined.contains("post_quran_rahman_26") || combined.contains("rahman_26")) {
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه الرحمن (آیات ۲۶–۲۷)", "Surah Ar-Rahman (55:26-27)", "Sura Ar-Rahman (55:26-27)");
+                verse = "كُلُّ مَنْ عَلَيْهَا فَانٍ ۝ وَيَبْقَىٰ وَجْهُ رَبِّكَ";
+            } else if (combined.contains("post_quran_duha_1_5") || combined.contains("duha_1_5")) {
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه ضحی (آیات ۱–۵)", "Surah Ad-Duha (93:1-5)", "Sura Ad-Duha (93:1-5)");
+                verse = "وَالضُّحَىٰ ۝ وَاللَّيْلِ إِذَا سَجَىٰ";
+            } else if (combined.contains("post_quran_sharh_1") || combined.contains("sharh_1")) {
+                surahName = NoorNativeStrings.pick(this, "پایان ضحی و آغاز انشراح", "Surah Ash-Sharh (94:1)", "Sura Ash-Sharh (94:1)");
+                verse = "وَأَمَّا بِنِعْمَةِ رَبِّكَ فَحَدِّثْ ۝ أَلَمْ نَشْرَحْ لَكَ صَدْرَكَ";
+            } else if (combined.contains("post_quran_hijr_97_99") || combined.contains("hijr_97_99")) {
+                surahName = NoorNativeStrings.pick(this, "سوره مبارکه حجر (آیات ۹۷–۹۹)", "Surah Al-Hijr (15:97-99)", "Sura Al-Hijr (15:97-99)");
+                verse = "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَكُن مِّنَ السَّاجِدِينَ";
+            } else if (combined.contains("waqiah") || title.contains("واقعه")) {
                 surahName = NoorNativeStrings.pick(this, "سوره مبارکه واقعه", "Surah Al-Waqiah", "Sura Al-Waqiah");
                 verse = "إِذَا وَقَعَتِ الْوَاقِعَةُ ۝ لَيْسَ لِوَقْعَتِهَا كَاذِبَةٌ";
             } else if (combined.contains("yasin") || title.contains("یس")) {
@@ -519,7 +540,10 @@ public class AdhanAlarmActivity extends AppCompatActivity {
         if (isPreAdhan) {
             String verse = "أَقِمِ الصَّلَاةَ لِذِكْرِي";
             String status = NoorNativeStrings.pick(this, "در حال پخش نوای پیش از اذان", "Playing pre-Adhan chant", "Reproduciendo súplica previa al Adhan") + speedNote;
-            if (combined.contains("rabbana") || title.contains("ربنا")) {
+            if (combined.contains("rabbana_salli")) {
+                verse = "رَبَّنَا صَلِّ عَلَى أَحْمَدَ خَيْرِ الْمُرْسَلِينَ";
+                status = NoorNativeStrings.pick(this, "در حال پخش صلوات و تواشیح جمعی", "Playing Joyful Salawat Chant", "Reproduciendo Salawat") + speedNote;
+            } else if (combined.contains("rabbana") || title.contains("ربنا")) {
                 verse = "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا";
                 status = NoorNativeStrings.pick(this, "در حال پخش دعای ربنا", "Playing Dua Rabbana", "Reproduciendo Dua Rabbana") + speedNote;
             } else if (combined.contains("nadali") || title.contains("نادعلی")) {
