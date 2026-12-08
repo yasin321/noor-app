@@ -1,9 +1,13 @@
-name: Build & Release Noor Android APK
+name: Build & Release Sahar Time Android APK
 
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'e2e/**'
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
     inputs:
       build_mode:
@@ -18,10 +22,15 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-apk-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 jobs:
   build-android:
-    name: Build Noor Android APK
-    runs-on: ubuntu-latest
+    name: Build Sahar Time Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
 
     steps:
       - name: Checkout Repository
@@ -35,38 +44,76 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Setup Java JDK 21
+      - name: Setup Java JDK 21 & Gradle Cache
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
-      - name: Install Dependencies
-        run: npm install
+      - name: Install Dependencies (Clean)
+        run: npm ci
 
       - name: TypeScript Strict Check & Unit Tests
         run: |
           npm run typecheck
           npm test
 
-      - name: Download Bundled Audio Assets (Rabbana, Nadali & Surahs)
+      - name: Safely Refresh Bundled Full Surahs (Non-Destructive)
         run: |
-          curl -L -s --connect-timeout 10 --max-time 45 "https://server8.mp3quran.net/afs/056.mp3" -o public/adhans/post_waqiah.mp3 || true
-          curl -L -s --connect-timeout 10 --max-time 45 "https://server8.mp3quran.net/afs/067.mp3" -o public/adhans/post_mulk.mp3 || true
-          curl -L -s --connect-timeout 10 --max-time 45 "https://server8.mp3quran.net/afs/055.mp3" -o public/adhans/post_rahman.mp3 || true
-          curl -L -s --connect-timeout 10 --max-time 45 "https://server8.mp3quran.net/afs/036.mp3" -o public/adhans/post_yasin.mp3 || true
-          curl -L -s --connect-timeout 10 --max-time 45 "https://server8.mp3quran.net/afs/051.mp3" -o public/adhans/post_dhariyat.mp3 || true
-          curl -L -s --connect-timeout 10 --max-time 45 -A "Mozilla/5.0" "https://irsv.upmusics.com/Tracks/Songs/MohammadReza%20Shajryan%20%E2%80%93%20Rabbana128%20(UpMusic).mp3" -o public/adhans/rabbana.mp3 || true
-          curl -L -s --connect-timeout 10 --max-time 45 -A "Mozilla/5.0" "https://irsv.upmusics.com/singletracks/2025/12/Doaye%20Nadali%20-%20Ali%20Fani%20UpMusics.mp3" -o public/adhans/nadali_alifani.mp3 || true
+          safe_fetch() {
+            local url="$1"
+            local dest="$2"
+            local min_bytes="${3:-50000}"
+            local tmp="${dest}.dl"
+            rm -f "$tmp"
+            if curl -fsSL --retry 2 --retry-delay 2 --connect-timeout 10 --max-time 40 -A "Mozilla/5.0" "$url" -o "$tmp"; then
+              local sz
+              sz=$(stat -c%s "$tmp" 2>/dev/null || echo 0)
+              if [ "$sz" -ge "$min_bytes" ]; then
+                mv "$tmp" "$dest"
+                echo "✅ Updated $dest ($sz bytes)"
+                return 0
+              fi
+            fi
+            rm -f "$tmp"
+            echo "⚠️ Kept existing committed $dest (remote unavailable or invalid)"
+          }
 
-      - name: Compress Bundled Speech Audio to 32kbps Mono
+          safe_fetch "https://server8.mp3quran.net/afs/056.mp3" "public/adhans/post_waqiah.mp3" 200000
+          safe_fetch "https://server8.mp3quran.net/afs/067.mp3" "public/adhans/post_mulk.mp3" 200000
+          safe_fetch "https://server8.mp3quran.net/afs/055.mp3" "public/adhans/post_rahman.mp3" 200000
+          safe_fetch "https://server8.mp3quran.net/afs/036.mp3" "public/adhans/post_yasin.mp3" 200000
+          safe_fetch "https://server8.mp3quran.net/afs/051.mp3" "public/adhans/post_dhariyat.mp3" 200000
+
+          # فقط در صورتی که فایل‌های ربنا یا نادعلی در ریپو نباشند یا ناقص باشند از سرور جایگزین بگیر
+          for pair in \
+            "public/adhans/rabbana.mp3|https://irsv.upmusics.com/Tracks/Songs/MohammadReza%20Shajryan%20%E2%80%93%20Rabbana128%20(UpMusic).mp3" \
+            "public/adhans/nadali_alifani.mp3|https://irsv.upmusics.com/singletracks/2025/12/Doaye%20Nadali%20-%20Ali%20Fani%20UpMusics.mp3"; do
+            dest="${pair%%|*}"
+            url="${pair#*|}"
+            cur_sz=$(stat -c%s "$dest" 2>/dev/null || echo 0)
+            if [ "$cur_sz" -lt 200000 ]; then
+              safe_fetch "$url" "$dest" 200000
+            else
+              echo "✓ Using committed offline $dest ($cur_sz bytes)"
+            fi
+          done
+
+      - name: Optimize Heavy Speech Audio (>900KB -> 48kbps Mono)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
           for f in public/adhans/*.mp3; do
             [ -f "$f" ] || continue
             size=$(stat -c%s "$f")
-            if [ "$size" -gt 400000 ]; then
-              ffmpeg -y -i "$f" -ac 1 -ar 22050 -b:a 32k "${f}.tmp.mp3" -loglevel error && mv "${f}.tmp.mp3" "$f"
+            if [ "$size" -gt 900000 ]; then
+              if ffmpeg -y -i "$f" -ac 1 -ar 24000 -b:a 48k "${f}.tmp.mp3" -loglevel error; then
+                mv "${f}.tmp.mp3" "$f"
+              else
+                rm -f "${f}.tmp.mp3"
+              fi
             fi
           done
           du -sh public/adhans
@@ -86,16 +133,19 @@ jobs:
           else
             BUILD_ALL_STORES="false"
           fi
-          echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
-          echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
-          echo "version_tag=$VERSION_TAG" >> $GITHUB_OUTPUT
-          echo "signed_release=$HAS_KS" >> $GITHUB_OUTPUT
-          echo "build_all_stores=$BUILD_ALL_STORES" >> $GITHUB_OUTPUT
-          RECENT_COMMITS=$(git log -n 5 --pretty=format:"- %s (`%h`)" || echo "- بهبود عملکرد و رابط کاربری")
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_tag=$VERSION_TAG" >> "$GITHUB_OUTPUT"
+          echo "signed_release=$HAS_KS" >> "$GITHUB_OUTPUT"
+          echo "build_all_stores=$BUILD_ALL_STORES" >> "$GITHUB_OUTPUT"
+
+          RECENT_COMMITS=$(git log -n 5 --pretty=format:"- %s (\`%h\`)" || echo "- بهبود عملکرد و رابط کاربری")
           EOF_MARKER="EOF_$$"
-          echo "changelog<<$EOF_MARKER" >> $GITHUB_OUTPUT
-          echo "$RECENT_COMMITS" >> $GITHUB_OUTPUT
-          echo "$EOF_MARKER" >> $GITHUB_OUTPUT
+          {
+            echo "changelog<<$EOF_MARKER"
+            echo "$RECENT_COMMITS"
+            echo "$EOF_MARKER"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Decode Release Keystore (when secrets are configured)
         if: steps.meta.outputs.signed_release == 'true'
@@ -103,9 +153,10 @@ jobs:
           NOOR_KEYSTORE_BASE64: ${{ secrets.NOOR_KEYSTORE_BASE64 }}
         run: |
           echo "$NOOR_KEYSTORE_BASE64" | base64 --decode > android/app/noor-upload-release.jks
+          chmod 600 android/app/noor-upload-release.jks
           ls -lh android/app/noor-upload-release.jks
 
-      - name: Build Fast Single APK (Test / Direct)
+      - name: Build Fast Single APK (Test / Direct / Uptodown / APKPure)
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -118,7 +169,7 @@ jobs:
           NOOR_KEY_PASSWORD: ${{ secrets.NOOR_KEY_PASSWORD }}
         run: |
           npm run build
-          npx cap copy android && npx cap sync android
+          npx cap sync android
           cd android
           chmod +x gradlew
           if [ "${{ steps.meta.outputs.signed_release }}" = "true" ]; then
@@ -151,23 +202,44 @@ jobs:
               cp android/app/build/outputs/apk/release/app-release.apk "Noor-Myket-${{ steps.meta.outputs.version_tag }}-release.apk"
             fi
           done
+
+      - name: Generate Build Summary & SHA-256 Checksums
+        run: |
+          {
+            echo "## 📦 Sahar Time (وقت سحر) Android Build Summary"
+            echo ""
+            echo "- **Version:** \`${{ steps.meta.outputs.version_tag }}\` (\`versionCode: ${{ steps.meta.outputs.version_code }}\`)"
+            echo "- **Package ID:** \`ir.noorcompanion.app\`"
+            echo "- **Mode:** \`${{ steps.meta.outputs.build_all_stores == 'true' && 'store_release (All Channels)' || 'fast_direct' }}\`"
+            echo "- **Signed:** \`${{ steps.meta.outputs.signed_release }}\`"
+            echo ""
+            echo "| APK File | Size | SHA-256 |"
+            echo "| :--- | :---: | :--- |"
+            for apk in Noor-*.apk; do
+              [ -f "$apk" ] || continue
+              sz=$(du -h "$apk" | cut -f1)
+              sha=$(sha256sum "$apk" | awk '{print $1}')
+              echo "| \`$apk\` | **$sz** | \`${sha:0:16}...\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
           ls -lh Noor-*.apk
 
       - name: Upload Built APK Artifact(s)
         uses: actions/upload-artifact@v4
         with:
-          name: Noor-APK-${{ steps.meta.outputs.version_tag }}
+          name: SaharTime-APK-${{ steps.meta.outputs.version_tag }}
           path: Noor-*.apk
+          retention-days: 14
 
       - name: Publish Direct GitHub Release (Manual Store Release Only)
         uses: softprops/action-gh-release@v2
         if: steps.meta.outputs.build_all_stores == 'true'
         with:
           tag_name: ${{ steps.meta.outputs.version_tag }}
-          name: "نسخه ${{ steps.meta.outputs.version_tag }} اپلیکیشن همراه معنوی نور"
+          name: "وقت سحر (Sahar Time) · نسخه ${{ steps.meta.outputs.version_tag }}"
           body: |
-            ## انتشار رسمی نسخه `${{ steps.meta.outputs.version_tag }}` همراه معنوی نور
-            **شناسه بسته:** `ir.noorcompanion.app`
+            ## انتشار رسمی نسخه `${{ steps.meta.outputs.version_tag }}` اپلیکیشن وقت سحر (Sahar Time)
+            **استودیو:** Yasin Studio · **شناسه بسته:** `ir.noorcompanion.app`
 
             ### آخرین تغییرات
             ${{ steps.meta.outputs.changelog }}
@@ -176,3 +248,7 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cleanup Release Keystore
+        if: always()
+        run: rm -f android/app/noor-upload-release.jks

@@ -5,6 +5,10 @@ on:
     branches: [main]
   push:
     branches: [main, "fix/**"]
+    paths-ignore:
+      - 'android/**'
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
