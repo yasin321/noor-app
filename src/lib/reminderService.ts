@@ -12,6 +12,7 @@ import {
 import { dhikrLibrary } from './dhikrLibrary';
 import { logEvent } from './logger';
 import { adhans, getAdhanDurationMode, getAdhanDurationSeconds } from './adhans';
+import { resolveEffectiveAdhanForOccurrence } from './audioRotationEngine';
 import { calculatePrayerTimes, getNightPrayerConfig, calculateNightPrayerWindow } from './prayerTimes';
 import { getCityById, getGuestCityId, getCustomGpsCoords } from './cities';
 import { addMinutesToTimeStr, PRE_ADHAN_CHANT_OPTIONS, POST_ADHAN_OPTIONS } from './deenIntelligenceStore';
@@ -57,12 +58,17 @@ export function getDayLabel(day: number): string {
 
 function resolvePrayerAlarmParams(
   reminderId: string,
-  reminderTitle: string
+  reminderTitle: string,
+  occurrenceDate: Date = new Date()
 ): { soundType: string; adhanId: string; audioUrl?: string; durationSeconds: number; volumePercent: number; playbackRate?: number } {
   const studio = loadAdhanStudio();
   const prof = studio.profiles[studio.activeProfile];
-  const selectedAdhan = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
-  const matchedAdhanObj = adhans.find((a) => a.id === selectedAdhan);
+  const prayerKeyForRotation = reminderId.startsWith('prayer_auto_')
+    ? reminderId.replace('prayer_auto_', '')
+    : 'dhuhr';
+  const resolvedAdhanObj = resolveEffectiveAdhanForOccurrence(prayerKeyForRotation, occurrenceDate);
+  const selectedAdhan = resolvedAdhanObj?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+  const matchedAdhanObj = resolvedAdhanObj ?? adhans.find((a) => a.id === selectedAdhan);
   const selectedAdhanAudioUrl = (Object.values((matchedAdhanObj || {}) as Record<string, unknown>).find((v): v is string => typeof v === 'string' && v.includes('/adhans/')) || '');
   const globalDurSec = getAdhanDurationSeconds(getAdhanDurationMode());
   const userSpeed = typeof getAlarmPlaybackSpeed === 'function' ? getAlarmPlaybackSpeed() : 1.0;
@@ -469,7 +475,7 @@ export async function scheduleReminder(
       }
       if (Capacitor.getPlatform() === 'android') {
         try {
-          const p = resolvePrayerAlarmParams(reminder.id, reminder.title);
+          const p = resolvePrayerAlarmParams(reminder.id, reminder.title, target);
           await NoorAlarm.scheduleNativeAlarm({
             id: notifId,
             triggerAtMillis: target.getTime(),
@@ -520,7 +526,7 @@ export async function scheduleReminder(
       }
       if (Capacitor.getPlatform() === 'android') {
         try {
-          const p = resolvePrayerAlarmParams(reminder.id, reminder.title);
+          const p = resolvePrayerAlarmParams(reminder.id, reminder.title, atDate);
           await NoorAlarm.scheduleNativeAlarm({
             id: notifId,
             triggerAtMillis: atDate.getTime(),

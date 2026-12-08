@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhans } from '@/lib/adhans';
+import { AUTO_ROTATE_ID, loadAudioRotationSettings, pickFromDynamicPool } from '@/lib/audioRotationEngine';
 import { getCachedOtaMediaCatalog } from '@/lib/globalSyncService';
 import { purgeLegacyPrePostAdhanReminders } from '@/lib/reminderService';
 import { calculatePrayerTimes } from '@/lib/prayerTimes';
@@ -331,8 +332,15 @@ export const DEFAULT_CONFIG: AllPrayersTawashihMap = {
 };
 
 export function normalizeTrackId(id: string, isAfter: boolean): string {
-  const s = (id || '').toLowerCase();
+  const s = (id || '').trim().toLowerCase();
   if (!s) return isAfter ? 'surah_waqiah' : 'rabbana_shajarian';
+  if (s === AUTO_ROTATE_ID) return AUTO_ROTATE_ID;
+
+  // اولویت اول: تطابق دقیق شناسه (تا صوت‌های جدید مثل post_quran_rahman_26 و chant_rabbana_salli حفظ شوند)
+  const pool = isAfter ? getEffectivePostAdhanTracks() : getEffectivePreAdhanTracks();
+  const exact = pool.find((t) => t.id === id || t.audioAdhanId === id);
+  if (exact) return exact.id;
+
   if (isAfter) {
     if (s.includes('zarrab') || s.includes('zarab')) return 'salawat_zarrab_esfahani';
     if (s.includes('waqiah')) return 'surah_waqiah';
@@ -340,17 +348,31 @@ export function normalizeTrackId(id: string, isAfter: boolean): string {
     if (s.includes('rahman')) return 'surah_rahman';
     if (s.includes('mulk')) return 'surah_mulk';
     if (s.includes('kursi') || s.includes('tasbih') || s.includes('bahjat') || s.includes('fatima')) return 'ayat_kursi';
-    const found = getEffectivePostAdhanTracks().find((t) => t.id === id);
-    return found ? found.id : POST_ADHAN_TRACKS[0].id;
+    return POST_ADHAN_TRACKS[0].id;
   } else {
     if (s.includes('rab')) return 'rabbana_shajarian';
     if (s.includes('nad')) return 'nadali_alifani';
     if (s.includes('salawat')) return 'salawat_reza';
     if (s.includes('tasbih') || s.includes('istighfar')) return 'tasbihat_pre';
     if (s.includes('aqim') || s.includes('sahar') || s.includes('munajat')) return 'munajat_sahar';
-    const found = getEffectivePreAdhanTracks().find((t) => t.id === id);
-    return found ? found.id : PRE_ADHAN_TRACKS[0].id;
+    return PRE_ADHAN_TRACKS[0].id;
   }
+}
+
+export function resolveTawashihTrackForOccurrence(
+  trackId: string,
+  isAfter: boolean,
+  prayerKey: PrayerTabKey,
+  targetDate: Date = new Date()
+): TrackOption {
+  const pool = isAfter ? getEffectivePostAdhanTracks() : getEffectivePreAdhanTracks();
+  if (trackId === AUTO_ROTATE_ID) {
+    const rot = loadAudioRotationSettings();
+    const ch = isAfter ? rot.post_adhan : rot.pre_adhan;
+    const picked = pickFromDynamicPool(isAfter ? 'post_adhan' : 'pre_adhan', pool, ch, targetDate, prayerKey);
+    if (picked) return picked;
+  }
+  return pool.find((t) => t.id === trackId) || (isAfter ? POST_ADHAN_TRACKS[0] : PRE_ADHAN_TRACKS[0]);
 }
 
 export function loadTawashihConfig(): AllPrayersTawashihMap {
@@ -478,6 +500,7 @@ export async function syncAllTawashihNativeAlarms(
         isha: { before: 72105, after: 72205 },
       };
 
+      const HORIZON_DAYS = 7;
       for (const pMeta of PRAYER_META) {
         if (myTicket !== latestSyncTicket) return;
         const pKey = pMeta.key;
@@ -485,65 +508,77 @@ export async function syncAllTawashihNativeAlarms(
         const pCfg = nextCfg[pKey];
         if (!pCfg) continue;
 
-        // الف) قبل از اذان: ابتدا قبلی را قطعی پاک کن، سپس در صورت فعال بودن جدیدترین را کوک کن
-        const beforeId = baseIds[pKey].before;
-        await NoorAlarm.cancelNativeAlarm({ id: beforeId }).catch(() => {});
+        // الف) قبل از اذان: پاک‌سازی تمام ۷ روز قبلی و زمان‌بندی دقیق ۷ روز آینده (مقاوم در برابر ریستارت گوشی و چرخش چندروزه)
+        for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
+          await NoorAlarm.cancelNativeAlarm({ id: baseIds[pKey].before + dayIdx * 10 }).catch(() => {});
+        }
         if (pCfg.before.enabled) {
           const targetClock = addMinutesToTimeStr(baseTime, -pCfg.before.minutesOffset);
           const [hh, mm] = targetClock.split(':').map((n) => parseInt(n, 10));
           if (!isNaN(hh) && !isNaN(mm)) {
-            const targetDate = new Date();
-            targetDate.setHours(hh, mm, 0, 0);
-            if (targetDate.getTime() <= Date.now()) {
-              targetDate.setDate(targetDate.getDate() + 1);
+            const firstDate = new Date();
+            firstDate.setHours(hh, mm, 0, 0);
+            if (firstDate.getTime() <= Date.now()) {
+              firstDate.setDate(firstDate.getDate() + 1);
             }
-            const track = getEffectivePreAdhanTracks().find((t) => t.id === pCfg.before.trackId) || PRE_ADHAN_TRACKS[0];
+            for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
+              if (myTicket !== latestSyncTicket) return;
+              const occDate = new Date(firstDate.getTime());
+              occDate.setDate(firstDate.getDate() + dayIdx);
+              const track = resolveTawashihTrackForOccurrence(pCfg.before.trackId, false, pKey, occDate);
 
-            await NoorAlarm.scheduleNativeAlarm({
-              id: beforeId,
-              triggerAtMillis: targetDate.getTime(),
-              title: `🌙 ${toFaDigits(pCfg.before.minutesOffset)} دقیقه تا ${pMeta.adhanTitleFa} (${cityNameFa})`,
-              body: pCfg.before.mode === 'notification_only'
-                ? `یادآور پیش از ${pMeta.adhanTitleFa}`
-                : `پخش ${track.titleFa} — ${track.subtitleFa}`,
-              soundType: pCfg.before.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
-              adhanId: track.audioAdhanId,
-              audioUrl: track.audioFile,
-              durationSeconds: 0,
-              volumePercent: pCfg.before.mode === 'notification_only' ? 0 : 100,
-              playbackRate: pCfg.before.speed || 1.0,
-            }).catch(() => {});
+              await NoorAlarm.scheduleNativeAlarm({
+                id: baseIds[pKey].before + dayIdx * 10,
+                triggerAtMillis: occDate.getTime(),
+                title: `🌙 ${toFaDigits(pCfg.before.minutesOffset)} دقیقه تا ${pMeta.adhanTitleFa} (${cityNameFa})`,
+                body: pCfg.before.mode === 'notification_only'
+                  ? `یادآور پیش از ${pMeta.adhanTitleFa}`
+                  : `پخش ${track.titleFa} — ${track.subtitleFa}`,
+                soundType: pCfg.before.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
+                adhanId: track.audioAdhanId,
+                audioUrl: track.audioFile,
+                durationSeconds: 0,
+                volumePercent: pCfg.before.mode === 'notification_only' ? 0 : 100,
+                playbackRate: pCfg.before.speed || 1.0,
+              }).catch(() => {});
+            }
           }
         }
 
-        // ب) بعد از اذان: ابتدا قبلی را قطعی پاک کن، سپس در صورت فعال بودن جدیدترین را کوک کن
-        const afterId = baseIds[pKey].after;
-        await NoorAlarm.cancelNativeAlarm({ id: afterId }).catch(() => {});
+        // ب) بعد از اذان: پاک‌سازی تمام ۷ روز قبلی و زمان‌بندی دقیق ۷ روز آینده با چرخش هوشمند
+        for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
+          await NoorAlarm.cancelNativeAlarm({ id: baseIds[pKey].after + dayIdx * 10 }).catch(() => {});
+        }
         if (pCfg.after.enabled) {
           const targetClock = addMinutesToTimeStr(baseTime, pCfg.after.minutesOffset);
           const [hh, mm] = targetClock.split(':').map((n) => parseInt(n, 10));
           if (!isNaN(hh) && !isNaN(mm)) {
-            const targetDate = new Date();
-            targetDate.setHours(hh, mm, 0, 0);
-            if (targetDate.getTime() <= Date.now()) {
-              targetDate.setDate(targetDate.getDate() + 1);
+            const firstDate = new Date();
+            firstDate.setHours(hh, mm, 0, 0);
+            if (firstDate.getTime() <= Date.now()) {
+              firstDate.setDate(firstDate.getDate() + 1);
             }
-            const track = getEffectivePostAdhanTracks().find((t) => t.id === pCfg.after.trackId) || POST_ADHAN_TRACKS[0];
+            for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
+              if (myTicket !== latestSyncTicket) return;
+              const occDate = new Date(firstDate.getTime());
+              occDate.setDate(firstDate.getDate() + dayIdx);
+              const track = resolveTawashihTrackForOccurrence(pCfg.after.trackId, true, pKey, occDate);
 
-            await NoorAlarm.scheduleNativeAlarm({
-              id: afterId,
-              triggerAtMillis: targetDate.getTime(),
-              title: `📖 ${pMeta.adhanTitleFa} — ${track.titleFa}`,
-              body: pCfg.after.mode === 'notification_only'
-                ? `یادآور تعقیبات ${pMeta.adhanTitleFa}`
-                : `${track.subtitleFa} · سرعت ${toFaDigits(pCfg.after.speed || 1)}x`,
-              soundType: pCfg.after.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
-              adhanId: track.audioAdhanId,
-              audioUrl: track.audioFile,
-              durationSeconds: 0,
-              volumePercent: pCfg.after.mode === 'notification_only' ? 0 : 100,
-              playbackRate: pCfg.after.speed || 1.0,
-            }).catch(() => {});
+              await NoorAlarm.scheduleNativeAlarm({
+                id: baseIds[pKey].after + dayIdx * 10,
+                triggerAtMillis: occDate.getTime(),
+                title: `📖 ${pMeta.adhanTitleFa} — ${track.titleFa}`,
+                body: pCfg.after.mode === 'notification_only'
+                  ? `یادآور تعقیبات ${pMeta.adhanTitleFa}`
+                  : `${track.subtitleFa} · سرعت ${toFaDigits(pCfg.after.speed || 1)}x`,
+                soundType: pCfg.after.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
+                adhanId: track.audioAdhanId,
+                audioUrl: track.audioFile,
+                durationSeconds: 0,
+                volumePercent: pCfg.after.mode === 'notification_only' ? 0 : 100,
+                playbackRate: pCfg.after.speed || 1.0,
+              }).catch(() => {});
+            }
           }
         }
       }

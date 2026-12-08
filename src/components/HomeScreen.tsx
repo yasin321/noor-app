@@ -38,6 +38,7 @@ import { WeatherCuteHeaderWidget } from '@/components/WeatherCuteCard';
 import { InboxModal } from '@/components/InboxAndBirthdayModal';
 import { getUnreadInboxCount, INBOX_UPDATED_EVENT } from '@/lib/inboxService';
 import type { Tab } from '@/components/BottomNav';
+import { resolveEffectiveAdhanForOccurrence } from '@/lib/audioRotationEngine';
 
 export interface HomeModulesVisibility {
   showDeenWidgets: boolean;
@@ -668,7 +669,8 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
         target.setDate(target.getDate() + 1);
       }
 
-      const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+      const effectiveAdhan = resolveEffectiveAdhanForOccurrence(prayerKey, target);
+      const selectedAdhanId = effectiveAdhan?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
       const durSec = getAdhanDurationSeconds(getAdhanDurationMode());
 
       await NoorAlarm.scheduleNativeAlarm({
@@ -678,6 +680,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
         body: lang === 'fa' ? 'حي على الصلاة — وقت نماز ' + labelStr + ' فرا رسیده است' : 'Hayya ala as-Salah — Time for ' + labelStr + ' prayer',
         soundType: 'adhan',
         adhanId: selectedAdhanId,
+        audioUrl: effectiveAdhan?.audioUrl || '',
         durationSeconds: durSec,
         volumePercent: 100,
       });

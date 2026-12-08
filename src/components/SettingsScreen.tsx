@@ -29,6 +29,19 @@ import {
   playAdhanPreview, stopAdhanPreview, getAdhanDurationMode, setAdhanDurationMode,
   getAdhanDurationSeconds, type Adhan, type AdhanPlaybackDurationMode
 } from '@/lib/adhans';
+import {
+  loadAudioRotationSettings,
+  updateChannelRotation,
+  advanceChannelRotationNow,
+  getOfflineReadyAdhanPool,
+  resolveEffectiveAdhanForOccurrence,
+  getIntervalLabelFa,
+  getNextSwapLabelFa,
+  ROTATION_INTERVAL_OPTIONS,
+  AUDIO_ROTATION_CHANGED_EVENT,
+  type AudioRotationSettings,
+  type RotationInterval,
+} from '@/lib/audioRotationEngine';
 import { CITIES, getCityById, getCityDisplayName, getCountryDisplayName, getGuestCityId, setGuestCityId, findNearestCity, saveCustomGpsCoords, getCustomGpsCoords, clearCustomGpsCoords, type City, type CityRegion } from '@/lib/cities';
 import { NoorAlarm, cancelAllScheduledNotifications, rescheduleAllReminders, checkPermission, requestPermission } from '@/lib/reminderService';
 import { getAvailableMethods, getRecommendedMethodForCountry, getAsrMadhab, saveAsrMadhab, getNightPrayerConfig, saveNightPrayerConfig, getPrayerManualOffsets, savePrayerManualOffsets, hasNonZeroManualOffsets, type AsrMadhab, type NightPrayerConfig, type PrayerManualOffsets } from '@/lib/prayerTimes';
@@ -400,6 +413,12 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const [guestNotif, setGuestNotif] = useState(getGuestNotifEnabled());
   const [guestAdhanId, setGuestAdhanId] = useState(getGuestAdhanId());
   const [downloadedAdhans, setDownloadedAdhans] = useState<string[]>(() => getDownloadedAdhanIds());
+  const [rotationSettings, setRotationSettings] = useState<AudioRotationSettings>(() => loadAudioRotationSettings());
+  useEffect(() => {
+    const onRotChanged = () => setRotationSettings(loadAudioRotationSettings());
+    window.addEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRotChanged);
+    return () => window.removeEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRotChanged);
+  }, []);
   useEffect(() => {
     const onVaultUpdated = () => {
       void syncNativeDownloadedAdhans().then(setDownloadedAdhans);
@@ -730,6 +749,9 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   };
 
   const applyAdhan = async (id: string) => {
+    if (rotationSettings.adhan.enabled) {
+      setRotationSettings(updateChannelRotation('adhan', { enabled: false }));
+    }
     try { localStorage.setItem(GUEST_ADHAN_KEY, id); } catch {}
     setGuestAdhanId(id);
     if (profile) await updateProfile({ adhan_id: id });
@@ -1499,8 +1521,8 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             <button
               type="button"
               onClick={async () => {
-                const chosenId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
-                const chosenObj = allAdhans.find((a) => a.id === chosenId) || adhans[0];
+                const chosenObj = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30');
+                const chosenId = chosenObj?.id || 'ahlolbait_30';
                 const durSec = getAdhanDurationSeconds(durationMode);
                 const durLabel = durSec === 10 ? '۱۰ ثانیه اول' : durSec === 30 ? '۳۰ ثانیه اول' : 'اذان کامل';
                 if (Capacitor.isNativePlatform()) {
@@ -1618,6 +1640,138 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             })}
           </div>
         </div>
+
+        {(() => {
+          const adhanRot = rotationSettings.adhan;
+          const offlinePool = getOfflineReadyAdhanPool();
+          const activeRotated = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), selectedAdhanId);
+          const poolCountFa = String(offlinePool.length).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+          return (
+            <div
+              data-adhan-auto-rotate="true"
+              className="mb-4 p-4 rounded-3xl border space-y-3"
+              style={{
+                borderColor: adhanRot.enabled ? '#FBBF24' : theme.border,
+                background: adhanRot.enabled
+                  ? 'linear-gradient(155deg, rgba(251, 191, 36, 0.14) 0%, rgba(16, 185, 129, 0.1) 100%)'
+                  : theme.surface,
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h2 className="text-sm font-black text-app">🎲 تنوع خودکار مؤذن</h2>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-black"
+                      style={{
+                        background: adhanRot.enabled ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255,255,255,0.08)',
+                        color: adhanRot.enabled ? '#FDE68A' : theme.textMuted,
+                      }}
+                    >
+                      {poolCountFa} مؤذن آفلاین
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
+                    مؤذن اذان بدون تکرار پشت‌سرهم از بین تمام اذان‌های آفلاین و دانلودشده (حتی موارد سینک‌شده آینده) خودکار عوض می‌شود.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={adhanRot.enabled}
+                  onClick={async () => {
+                    const nextEnabled = !adhanRot.enabled;
+                    const updated = updateChannelRotation('adhan', { enabled: nextEnabled });
+                    setRotationSettings(updated);
+                    window.dispatchEvent(new Event('noor-adhan-config-changed'));
+                    await rescheduleAllReminders(notifEnabled);
+                    setAdhanNotice(
+                      nextEnabled
+                        ? `🎲 تنوع خودکار مؤذن (${getIntervalLabelFa(updated.adhan.interval)}) فعال و برای ۱۴ نوبت آینده کوک شد.`
+                        : 'حالت انتخاب مؤذن ثابت فعال شد.'
+                    );
+                  }}
+                  className="w-12 h-7 rounded-full p-1 flex items-center shrink-0 transition-all"
+                  style={{
+                    background: adhanRot.enabled ? '#FBBF24' : 'rgba(255, 255, 255, 0.16)',
+                    justifyContent: adhanRot.enabled ? 'flex-start' : 'flex-end',
+                  }}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
+                    {adhanRot.enabled && <Check size={12} color="#B45309" strokeWidth={3} />}
+                  </span>
+                </button>
+              </div>
+
+              {adhanRot.enabled && (
+                <>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {ROTATION_INTERVAL_OPTIONS.map((opt) => {
+                      const active = adhanRot.interval === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={async () => {
+                            const updated = updateChannelRotation('adhan', {
+                              enabled: true,
+                              interval: opt.id as RotationInterval,
+                            });
+                            setRotationSettings(updated);
+                            window.dispatchEvent(new Event('noor-adhan-config-changed'));
+                            await rescheduleAllReminders(notifEnabled);
+                            setAdhanNotice(`🎲 بازه تعویض مؤذن روی «${opt.labelFa}» تنظیم شد.`);
+                          }}
+                          className="py-2 px-1.5 rounded-xl text-[11px] font-black border text-center transition-all active:scale-95"
+                          style={{
+                            background: active ? '#FBBF24' : theme.bg,
+                            borderColor: active ? '#FBBF24' : theme.border,
+                            color: active ? '#041511' : theme.text,
+                          }}
+                        >
+                          {opt.labelFa}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    className="rounded-2xl p-3 border flex items-center justify-between gap-2"
+                    style={{ background: theme.bg, borderColor: 'rgba(251, 191, 36, 0.35)' }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-black text-app truncate">
+                        مؤذن فعال الان: {activeRotated.reciter.replace('زنده یاد ', '').replace('استاد ', '')}
+                      </p>
+                      <p className="text-[10px] text-muted mt-0.5">{getNextSwapLabelFa(adhanRot)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const { settings: updated, activeItem } = advanceChannelRotationNow('adhan', offlinePool, 'dhuhr');
+                        setRotationSettings(updated);
+                        window.dispatchEvent(new Event('noor-adhan-config-changed'));
+                        await rescheduleAllReminders(notifEnabled);
+                        if (activeItem) {
+                          setAdhanNotice(`↻ مؤذن فعال به «${activeItem.reciter}» تغییر کرد.`);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 border transition-transform active:scale-95"
+                      style={{
+                        background: 'rgba(251, 191, 36, 0.16)',
+                        borderColor: 'rgba(251, 191, 36, 0.45)',
+                        color: '#FDE68A',
+                      }}
+                    >
+                      تعویض الان ↻
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         <div className="space-y-3">
           {allAdhans.map((a) => {
@@ -1902,7 +2056,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         <RowItem
           icon={Volume2}
           title={t('settings.rowAdhan')}
-          value={selectedAdhanObj.reciter.replace('مرحوم ', '').replace('استاد ', '')}
+          value={rotationSettings.adhan.enabled ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.adhan.interval)})` : selectedAdhanObj.reciter.replace('مرحوم ', '').replace('استاد ', '')}
           onClick={() => setSection('adhan')}
         />
         <RowItem

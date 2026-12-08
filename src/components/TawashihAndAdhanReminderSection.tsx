@@ -4,6 +4,19 @@ import { Bell, Volume2, Square, Clock, Check, Copy, Sparkles, X, ChevronDown } f
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhans, getAllAdhans, playAdhanPreview, stopAdhanPreview } from '@/lib/adhans';
+import {
+  AUTO_ROTATE_ID,
+  loadAudioRotationSettings,
+  updateChannelRotation,
+  advanceChannelRotationNow,
+  resolveEffectiveAdhanForOccurrence,
+  getIntervalLabelFa,
+  getNextSwapLabelFa,
+  ROTATION_INTERVAL_OPTIONS,
+  AUDIO_ROTATION_CHANGED_EVENT,
+  type AudioRotationSettings,
+  type RotationInterval,
+} from '@/lib/audioRotationEngine';
 import { setAlarmPlaybackSpeed } from '@/lib/reminderService';
 import {
   NoorAlarm,
@@ -18,6 +31,7 @@ import {
   SYNC_EVENT_NAME,
   DEFAULT_CONFIG,
   loadTawashihConfig,
+  resolveTawashihTrackForOccurrence,
   saveTawashihConfig,
   PRAYER_META,
   QUICK_OFFSET_PILLS,
@@ -50,6 +64,12 @@ export function TawashihAndAdhanReminderSection({
   const [editingSlot, setEditingSlot] = useState<'before' | 'after' | null>(null);
   const [liveStatusBadge, setLiveStatusBadge] = useState<string | null>(null);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
+  const [rotationSettings, setRotationSettings] = useState<AudioRotationSettings>(() => loadAudioRotationSettings());
+  useEffect(() => {
+    const onRot = () => setRotationSettings(loadAudioRotationSettings());
+    window.addEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRot);
+    return () => window.removeEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRot);
+  }, []);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const badgeTimerRef = useRef<number | null>(null);
@@ -112,7 +132,7 @@ export function TawashihAndAdhanReminderSection({
     }
     stopLocalAudio();
     const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
-    const found = getAllAdhans().find((a) => a.id === selectedAdhanId) || adhans[0];
+    const found = resolveEffectiveAdhanForOccurrence(currentMeta.key, new Date(), selectedAdhanId) || getAllAdhans()[0] || adhans[0];
     setPlayingTrackId('main_adhan_preview');
     void playAdhanPreview(found, 0, 100, () => {
       setPlayingTrackId(null);
@@ -141,8 +161,10 @@ export function TawashihAndAdhanReminderSection({
   const beforeClock = addMinutesToTimeStr(rawPrayerTime, -currentPrayerCfg.before.minutesOffset);
   const afterClock = addMinutesToTimeStr(rawPrayerTime, currentPrayerCfg.after.minutesOffset);
 
-  const selectedBeforeTrack = getEffectivePreAdhanTracks().find((t) => t.id === currentPrayerCfg.before.trackId) || PRE_ADHAN_TRACKS[0];
-  const selectedAfterTrack = getEffectivePostAdhanTracks().find((t) => t.id === currentPrayerCfg.after.trackId) || POST_ADHAN_TRACKS[0];
+  const isBeforeAutoRotate = currentPrayerCfg.before.trackId === AUTO_ROTATE_ID;
+  const isAfterAutoRotate = currentPrayerCfg.after.trackId === AUTO_ROTATE_ID;
+  const selectedBeforeTrack = resolveTawashihTrackForOccurrence(currentPrayerCfg.before.trackId, false, currentMeta.key, new Date());
+  const selectedAfterTrack = resolveTawashihTrackForOccurrence(currentPrayerCfg.after.trackId, true, currentMeta.key, new Date());
 
   const activeTotalCount = PRAYER_META.reduce((sum, pm) => {
     const item = config[pm.key];
@@ -438,11 +460,17 @@ export function TawashihAndAdhanReminderSection({
                   </button>
                   <div className="min-w-0">
                     <div className="text-xs font-black text-white truncate">
-                      {currentPrayerCfg.before.mode === 'notification_only' ? 'فقط اعلان (بدون صدا)' : selectedBeforeTrack.titleFa}
+                      {currentPrayerCfg.before.mode === 'notification_only'
+                        ? 'فقط اعلان (بدون صدا)'
+                        : isBeforeAutoRotate
+                        ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.pre_adhan.interval)})`
+                        : selectedBeforeTrack.titleFa}
                     </div>
                     <div className="text-[10px] text-emerald-100/60 truncate">
                       {currentPrayerCfg.before.mode === 'notification_only'
                         ? 'نوتیفیکیشن بی‌صدا'
+                        : isBeforeAutoRotate
+                        ? `الان: ${selectedBeforeTrack.titleFa} · ${toFaDigits(currentPrayerCfg.before.speed || 1)}x`
                         : `${selectedBeforeTrack.subtitleFa} · ${toFaDigits(currentPrayerCfg.before.speed || 1)}x`}
                     </div>
                   </div>
@@ -584,11 +612,17 @@ export function TawashihAndAdhanReminderSection({
                   </button>
                   <div className="min-w-0">
                     <div className="text-xs font-black text-white truncate">
-                      {currentPrayerCfg.after.mode === 'notification_only' ? 'فقط اعلان (بدون صدا)' : selectedAfterTrack.titleFa}
+                      {currentPrayerCfg.after.mode === 'notification_only'
+                        ? 'فقط اعلان (بدون صدا)'
+                        : isAfterAutoRotate
+                        ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.post_adhan.interval)})`
+                        : selectedAfterTrack.titleFa}
                     </div>
                     <div className="text-[10px] text-emerald-100/60 truncate">
                       {currentPrayerCfg.after.mode === 'notification_only'
                         ? 'نوتیفیکیشن بی‌صدا'
+                        : isAfterAutoRotate
+                        ? `الان: ${selectedAfterTrack.titleFa} · ${toFaDigits(currentPrayerCfg.after.speed || 1)}x`
                         : `${selectedAfterTrack.subtitleFa} · ${toFaDigits(currentPrayerCfg.after.speed || 1)}x`}
                     </div>
                   </div>
@@ -701,6 +735,110 @@ export function TawashihAndAdhanReminderSection({
                 </div>
 
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                  {(() => {
+                    const chKey = editingSlot === 'after' ? 'post_adhan' : 'pre_adhan';
+                    const chCfg = rotationSettings[chKey];
+                    const isAutoSelected = editingSlotCfg.trackId === AUTO_ROTATE_ID;
+                    const activePreviewTrack = resolveTawashihTrackForOccurrence(AUTO_ROTATE_ID, editingSlot === 'after', currentMeta.key, new Date());
+                    return (
+                      <div
+                        data-slot-auto-rotate={chKey}
+                        onClick={() => {
+                          const updated = updateChannelRotation(chKey, { enabled: true });
+                          setRotationSettings(updated);
+                          patchSlotInstantly(
+                            editingSlot,
+                            { enabled: true, mode: 'audio', trackId: AUTO_ROTATE_ID },
+                            `🎲 تنوع خودکار (${getIntervalLabelFa(updated[chKey].interval)}) برای ۷ روز آینده کوک شد`
+                          );
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        className="rounded-2xl p-3 border space-y-2.5 cursor-pointer transition-all"
+                        style={{
+                          background: isAutoSelected
+                            ? 'linear-gradient(145deg, rgba(251, 191, 36, 0.2) 0%, rgba(16, 185, 129, 0.14) 100%)'
+                            : 'rgba(13, 36, 31, 0.72)',
+                          borderColor: isAutoSelected ? '#FBBF24' : 'rgba(251, 191, 36, 0.28)',
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 text-right">
+                            <div className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+                              <span>🎲 تنوع خودکار (تغییر بدون تکرار)</span>
+                            </div>
+                            <div className="text-[10px] text-emerald-100/75 mt-0.5 truncate">
+                              از بین {toFaDigits(editorTracks.length)} نوای موجود و سینک‌شده · الان: {activePreviewTrack.titleFa}
+                            </div>
+                          </div>
+                          <div
+                            className="w-5 h-5 rounded-full border flex items-center justify-center shrink-0"
+                            style={{
+                              background: isAutoSelected ? '#FBBF24' : 'transparent',
+                              borderColor: isAutoSelected ? '#FBBF24' : 'rgba(255,255,255,0.25)',
+                            }}
+                          >
+                            {isAutoSelected && <Check size={12} strokeWidth={3} className="text-black" />}
+                          </div>
+                        </div>
+
+                        {isAutoSelected && (
+                          <div className="space-y-2 pt-1 border-t border-white/10" onClick={(e) => e.stopPropagation()}>
+                            <div className="grid grid-cols-4 gap-1">
+                              {ROTATION_INTERVAL_OPTIONS.map((opt) => {
+                                const activeInt = chCfg.interval === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = updateChannelRotation(chKey, {
+                                        enabled: true,
+                                        interval: opt.id as RotationInterval,
+                                      });
+                                      setRotationSettings(updated);
+                                      patchSlotInstantly(
+                                        editingSlot,
+                                        { enabled: true, mode: 'audio', trackId: AUTO_ROTATE_ID },
+                                        `🎲 بازه تنوع روی «${opt.labelFa}» ذخیره شد`
+                                      );
+                                    }}
+                                    className="py-1.5 px-1 rounded-lg text-[10px] font-black border text-center"
+                                    style={{
+                                      background: activeInt ? '#FBBF24' : 'rgba(255,255,255,0.06)',
+                                      borderColor: activeInt ? '#FBBF24' : 'rgba(255,255,255,0.12)',
+                                      color: activeInt ? '#041511' : '#ECFDF5',
+                                    }}
+                                  >
+                                    {opt.labelFa}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[10px]">
+                              <span className="text-emerald-200/80">{getNextSwapLabelFa(chCfg)}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const { settings: updated, activeItem } = advanceChannelRotationNow(chKey, editorTracks, currentMeta.key);
+                                  setRotationSettings(updated);
+                                  patchSlotInstantly(
+                                    editingSlot,
+                                    { enabled: true, mode: 'audio', trackId: AUTO_ROTATE_ID },
+                                    activeItem ? `↻ نوای فعال به «${activeItem.titleFa}» تغییر کرد` : undefined
+                                  );
+                                }}
+                                className="px-2.5 py-1 rounded-lg font-black border text-amber-200 border-amber-400/40 bg-amber-400/15"
+                              >
+                                تعویض الان ↻
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {editorTracks.map((tr) => {
                     const isSelected = editingSlotCfg.trackId === tr.id;
                     const isPlaying = playingTrackId === tr.id;
