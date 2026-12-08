@@ -1,3 +1,12 @@
+import {
+  applySelectedAdhanPrayers,
+  loadSavedAdhanBells,
+  loadHeaderNotifConfig,
+  saveHeaderNotifConfig,
+  syncPersistentHeaderNotificationFromStorage,
+  type AdhanBellsMap,
+  type PrayerBellKey,
+} from '@/lib/persistentHeaderNotification';
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -354,6 +363,8 @@ export function AppTutorialModal({ onClose }: Props) {
   // هر دو مجوز به‌صورت پیش‌فرض روشن و آمادهٔ فعال‌سازی هستند
   const [enableNotif, setEnableNotif] = useState(true);
   const [enableGps, setEnableGps] = useState(true);
+  const [enableHeaderNotif, setEnableHeaderNotif] = useState<boolean>(() => loadHeaderNotifConfig().enabled);
+  const [selectedPrayers, setSelectedPrayers] = useState<AdhanBellsMap>(() => loadSavedAdhanBells());
   const [applying, setApplying] = useState(false);
 
   const touchStartX = useRef<number | null>(null);
@@ -401,6 +412,12 @@ export function AppTutorialModal({ onClose }: Props) {
     markTutorialSeen();
 
     try {
+      applySelectedAdhanPrayers(selectedPrayers);
+      saveHeaderNotifConfig({
+        enabled: Boolean(enableNotif && enableHeaderNotif),
+        showWeather: true,
+      });
+
       if (enableNotif) {
         try {
           localStorage.setItem('noor_guest_notif_enabled', 'true');
@@ -410,9 +427,15 @@ export function AppTutorialModal({ onClose }: Props) {
             const status = await requestPermission();
             if (status === 'granted') {
               void rescheduleAll(true);
+              void syncPersistentHeaderNotificationFromStorage({
+                enabled: Boolean(enableHeaderNotif),
+                showWeather: true,
+              });
             }
           } catch {}
         }
+      } else if (Capacitor.isNativePlatform()) {
+        void syncPersistentHeaderNotificationFromStorage({ enabled: false });
       }
 
       if (enableGps && typeof navigator !== 'undefined' && navigator.geolocation) {
@@ -663,6 +686,130 @@ export function AppTutorialModal({ onClose }: Props) {
                   </div>
                 )}
               </button>
+
+              {/* انتخاب شکیل اذان‌های فعال در بدو ورود */}
+              {enableNotif && (
+                <div
+                  data-onboarding-prayer-picker="true"
+                  className="rounded-2xl p-3 border space-y-2 text-right"
+                  style={{
+                    background: 'rgba(10, 38, 30, 0.72)',
+                    borderColor: 'rgba(251, 191, 36, 0.28)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-white">کدام اذان‌ها پخش شوند؟</span>
+                    <span className="text-[9.5px]" style={{ color: 'rgba(253, 230, 138, 0.85)' }}>
+                      بعداً قابل تغییر است
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {(
+                      [
+                        { key: 'fajr', label: 'صبح' },
+                        { key: 'dhuhr', label: 'ظهر' },
+                        { key: 'asr', label: 'عصر' },
+                        { key: 'maghrib', label: 'مغرب' },
+                        { key: 'isha', label: 'عشاء' },
+                      ] as { key: PrayerBellKey; label: string }[]
+                    ).map((item) => {
+                      const active = Boolean(selectedPrayers[item.key]);
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() =>
+                            setSelectedPrayers((prev) => ({
+                              ...prev,
+                              [item.key]: !prev[item.key],
+                            }))
+                          }
+                          className="py-2 px-1 rounded-xl border text-[11px] font-black flex items-center justify-center gap-1 transition-all active:scale-95"
+                          style={{
+                            background: active ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255, 255, 255, 0.04)',
+                            borderColor: active ? 'rgba(251, 191, 36, 0.72)' : 'rgba(255, 255, 255, 0.12)',
+                            color: active ? '#FEF08A' : 'rgba(209, 250, 229, 0.62)',
+                          }}
+                        >
+                          {active && <Check size={10} strokeWidth={3} />}
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* کارت اختیاری اعلان دائمی هدر گوشی (تاریخ شمسی + مانده تا اذان + دمای مینیمال) */}
+              {enableNotif && (
+                <button
+                  type="button"
+                  role="switch"
+                  data-onboarding-header-notif="true"
+                  aria-checked={enableHeaderNotif}
+                  onClick={() => setEnableHeaderNotif((v) => !v)}
+                  className="w-full rounded-2xl p-3 border text-right transition-all active:scale-[0.99] space-y-2"
+                  style={{
+                    background: enableHeaderNotif
+                      ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(7, 36, 30, 0.9) 100%)'
+                      : 'rgba(255, 255, 255, 0.03)',
+                    borderColor: enableHeaderNotif ? 'rgba(52, 211, 153, 0.65)' : 'rgba(255, 255, 255, 0.12)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-black text-white">اعلان دائمی هدر گوشی</span>
+                        <span
+                          className="px-1.5 py-0.5 rounded-md text-[9px] font-black"
+                          style={{ background: 'rgba(52, 211, 153, 0.2)', color: '#A7F3D0' }}
+                        >
+                          اختیاری · ۰٪ باتری
+                        </span>
+                      </div>
+                      <p className="text-[10px] mt-0.5 leading-snug" style={{ color: 'rgba(209, 250, 229, 0.78)' }}>
+                        عدد روز شمسی بالای گوشی + تاریخ دقیق و شمارش معکوس زنده تا اذان بعدی
+                      </p>
+                    </div>
+                    <div
+                      className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all"
+                      style={{
+                        background: enableHeaderNotif ? '#10B981' : 'rgba(255, 255, 255, 0.16)',
+                        justifyContent: enableHeaderNotif ? 'flex-start' : 'flex-end',
+                      }}
+                    >
+                      <span className="w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
+                        {enableHeaderNotif && <Check size={11} color="#065F46" strokeWidth={3} />}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* پیش‌نمایش شکیل نوار اعلان */}
+                  <div
+                    className="rounded-xl px-2.5 py-1.5 border flex items-center justify-between gap-2 text-[10px]"
+                    style={{
+                      background: 'rgba(3, 17, 14, 0.72)',
+                      borderColor: 'rgba(255, 255, 255, 0.09)',
+                    }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black shrink-0"
+                        style={{ background: 'rgba(251, 191, 36, 0.22)', color: '#FDE68A' }}
+                      >
+                        ۱۷
+                      </span>
+                      <span className="truncate font-bold" style={{ color: '#ECFDF5' }}>
+                        سه‌شنبه ۱۷ آذر · تا اذان مغرب · ☀️ ۱۸°
+                      </span>
+                    </div>
+                    <span className="font-black shrink-0" style={{ color: '#34D399' }}>
+                      ۰۱:۲۴
+                    </span>
+                  </div>
+                </button>
+              )}
 
               {/* کارت بزرگ و برجسته ۲: مکان‌یاب دقیق GPS (پیش‌فرض روشن) */}
               <button

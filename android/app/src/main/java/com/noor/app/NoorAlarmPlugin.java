@@ -331,9 +331,35 @@ public class NoorAlarmPlugin extends Plugin {
     public void setAppLanguage(PluginCall call) {
         String lang = call.getString("lang", "fa");
         String saved = NoorNativeStrings.saveLang(getContext(), lang);
+        NoorPersistentHeaderManager.refreshHeaderNotification(getContext());
         JSObject ret = new JSObject();
         ret.put("lang", saved);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void configurePersistentHeaderNotification(PluginCall call) {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences("noor_widget_prefs", Context.MODE_PRIVATE);
+        SharedPreferences.Editor ed = prefs.edit();
+        Boolean enabledObj = call.getBoolean("enabled");
+        if (enabledObj != null) ed.putBoolean("header_notif_enabled", enabledObj);
+        Boolean weatherObj = call.getBoolean("showWeather");
+        if (weatherObj != null) ed.putBoolean("header_notif_weather_enabled", weatherObj);
+        if (call.getString("cityName") != null) ed.putString("city_plain", call.getString("cityName"));
+        if (call.getString("weatherBadge") != null) ed.putString("weather_badge", call.getString("weatherBadge"));
+        if (call.getString("hijriText") != null) ed.putString("hijri_text", call.getString("hijriText"));
+        if (call.getString("fajr") != null) ed.putString("fajr", call.getString("fajr"));
+        if (call.getString("sunrise") != null) ed.putString("sunrise", call.getString("sunrise"));
+        if (call.getString("dhuhr") != null) ed.putString("dhuhr", call.getString("dhuhr"));
+        if (call.getString("asr") != null) ed.putString("asr", call.getString("asr"));
+        if (call.getString("maghrib") != null) ed.putString("maghrib", call.getString("maghrib"));
+        if (call.getString("isha") != null) ed.putString("isha", call.getString("isha"));
+        if (call.getString("midnight") != null) ed.putString("midnight", call.getString("midnight"));
+        if (call.getString("lang") != null) ed.putString("lang", call.getString("lang"));
+        ed.commit();
+        NoorPersistentHeaderManager.refreshHeaderNotification(ctx);
+        call.resolve();
     }
 
     @PluginMethod
@@ -353,6 +379,7 @@ public class NoorAlarmPlugin extends Plugin {
         if (call.getString("dateText") != null) ed.putString("dateText", call.getString("dateText"));
         ed.commit();
         NoorPrayerWidgetProvider.pushWidgetUpdate(ctx, titleText, nextPrayerText, subtitleText);
+        NoorPersistentHeaderManager.refreshHeaderNotification(ctx);
         call.resolve();
     }
 

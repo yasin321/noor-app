@@ -18,6 +18,7 @@ public class BootReceiver extends BroadcastReceiver {
                 Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             Log.i(TAG, "Device booted or package replaced; restoring persisted Noor native alarms...");
             NoorAlarmPlugin.restorePersistedAlarms(context);
+            NoorPersistentHeaderManager.refreshHeaderNotification(context);
         }
     }
 }

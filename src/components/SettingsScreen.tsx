@@ -44,6 +44,13 @@ import {
 } from '@/lib/audioRotationEngine';
 import { CITIES, getCityById, getCityDisplayName, getCountryDisplayName, getGuestCityId, setGuestCityId, findNearestCity, saveCustomGpsCoords, getCustomGpsCoords, clearCustomGpsCoords, type City, type CityRegion } from '@/lib/cities';
 import { NoorAlarm, cancelAllScheduledNotifications, rescheduleAllReminders, checkPermission, requestPermission } from '@/lib/reminderService';
+import {
+  HEADER_NOTIF_CHANGED_EVENT,
+  loadHeaderNotifConfig,
+  saveHeaderNotifConfig,
+  syncPersistentHeaderNotificationFromStorage,
+  type PersistentHeaderNotifConfig,
+} from '@/lib/persistentHeaderNotification';
 import { getAvailableMethods, getRecommendedMethodForCountry, getAsrMadhab, saveAsrMadhab, getNightPrayerConfig, saveNightPrayerConfig, getPrayerManualOffsets, savePrayerManualOffsets, hasNonZeroManualOffsets, type AsrMadhab, type NightPrayerConfig, type PrayerManualOffsets } from '@/lib/prayerTimes';
 import { getSpiritualDashboardStats, type PeriodRange } from '@/lib/tasbihStorage';
 import { getDhikr } from '@/lib/dhikrLibrary';
@@ -413,6 +420,12 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const [guestNotif, setGuestNotif] = useState(getGuestNotifEnabled());
   const [guestAdhanId, setGuestAdhanId] = useState(getGuestAdhanId());
   const [downloadedAdhans, setDownloadedAdhans] = useState<string[]>(() => getDownloadedAdhanIds());
+  const [headerNotifCfg, setHeaderNotifCfg] = useState<PersistentHeaderNotifConfig>(() => loadHeaderNotifConfig());
+  useEffect(() => {
+    const onHeaderChanged = () => setHeaderNotifCfg(loadHeaderNotifConfig());
+    window.addEventListener(HEADER_NOTIF_CHANGED_EVENT, onHeaderChanged);
+    return () => window.removeEventListener(HEADER_NOTIF_CHANGED_EVENT, onHeaderChanged);
+  }, []);
   const [rotationSettings, setRotationSettings] = useState<AudioRotationSettings>(() => loadAudioRotationSettings());
   useEffect(() => {
     const onRotChanged = () => setRotationSettings(loadAudioRotationSettings());
@@ -2224,6 +2237,89 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
               >
                 {notifPermState === 'granted' ? 'بررسی مجدد' : 'درخواست مجوز'}
               </button>
+            </div>
+
+            <div
+              data-header-notif-toggle="true"
+              className="rounded-xl px-3 py-2.5 border space-y-2"
+              style={{ borderColor: headerNotifCfg.enabled ? 'rgba(16, 185, 129, 0.45)' : theme.border, background: theme.bg }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-app">اعلان دائمی هدر گوشی (تاریخ شمسی و اذان)</p>
+                  <p className="text-[10.5px] text-muted mt-0.5">
+                    عدد روز بالای گوشی + شمارش معکوس زنده تا اذان بعدی (بی‌صدا و بدون مصرف باتری)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={headerNotifCfg.enabled}
+                  onClick={async () => {
+                    const nextEnabled = !headerNotifCfg.enabled;
+                    if (nextEnabled && Capacitor.isNativePlatform() && notifPermState !== 'granted') {
+                      const status = await requestPermission().catch(() => 'denied' as const);
+                      if (status !== 'granted') {
+                        setPermFeedback('برای نمایش اعلان دائمی هدر گوشی، ابتدا مجوز اعلان را فعال کنید.');
+                        return;
+                      }
+                    }
+                    const saved = saveHeaderNotifConfig({ enabled: nextEnabled });
+                    setHeaderNotifCfg(saved);
+                    await syncPersistentHeaderNotificationFromStorage({
+                      enabled: saved.enabled,
+                      showWeather: saved.showWeather,
+                    });
+                    setPermFeedback(
+                      nextEnabled
+                        ? 'اعلان دائمی تاریخ شمسی و اذان بعدی در هدر گوشی فعال شد.'
+                        : 'اعلان دائمی هدر گوشی غیرفعال شد.'
+                    );
+                  }}
+                  className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all"
+                  style={{
+                    background: headerNotifCfg.enabled ? '#10B981' : 'rgba(255, 255, 255, 0.16)',
+                    justifyContent: headerNotifCfg.enabled ? 'flex-start' : 'flex-end',
+                  }}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
+                    {headerNotifCfg.enabled && <Check size={11} color="#065F46" strokeWidth={3} />}
+                  </span>
+                </button>
+              </div>
+
+              {headerNotifCfg.enabled && (
+                <div
+                  className="pt-2 border-t flex items-center justify-between gap-2"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-app">نمایش دمای هوا در اعلان (☀️ ۱۸°)</p>
+                    <p className="text-[10px] text-muted">از کش آمادهٔ برنامه · بدون مصرف اینترنت اضافه</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={headerNotifCfg.showWeather}
+                    onClick={async () => {
+                      const nextW = !headerNotifCfg.showWeather;
+                      const saved = saveHeaderNotifConfig({ showWeather: nextW });
+                      setHeaderNotifCfg(saved);
+                      await syncPersistentHeaderNotificationFromStorage({
+                        enabled: saved.enabled,
+                        showWeather: saved.showWeather,
+                      });
+                    }}
+                    className="w-10 h-5 rounded-full p-0.5 flex items-center shrink-0 transition-all"
+                    style={{
+                      background: headerNotifCfg.showWeather ? '#FBBF24' : 'rgba(255, 255, 255, 0.16)',
+                      justifyContent: headerNotifCfg.showWeather ? 'flex-start' : 'flex-end',
+                    }}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-white shadow block" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {Capacitor.isNativePlatform() && !exactAlarmPerm.granted && (

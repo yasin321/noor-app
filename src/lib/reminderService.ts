@@ -38,6 +38,21 @@ export interface NoorAlarmPluginInterface {
   requestAndGetLocation(): Promise<{ hasCoords: boolean; lat?: number; lng?: number; provider?: string; accuracy?: number; nativeAddress?: string }>;
   updatePrayerWidget(options: { nextPrayerText: string; subtitleText: string; titleText?: string; fajr?: string; sunrise?: string; dhuhr?: string; maghrib?: string; midnight?: string; lang?: string; dateText?: string }): Promise<void>;
   setAppLanguage?(options: { lang: 'fa' | 'en' | 'es' }): Promise<{ lang: string }>;
+  configurePersistentHeaderNotification?(options: {
+    enabled: boolean;
+    showWeather: boolean;
+    cityName?: string;
+    weatherBadge?: string;
+    hijriText?: string;
+    fajr?: string;
+    sunrise?: string;
+    dhuhr?: string;
+    asr?: string;
+    maghrib?: string;
+    isha?: string;
+    midnight?: string;
+    lang?: string;
+  }): Promise<void>;
 }
 
 export const NoorAlarm = registerPlugin<NoorAlarmPluginInterface>('NoorAlarm');

@@ -19,6 +19,12 @@ import {
 } from '@/lib/tawashihStore';
 import { loadSurahAlarms, syncAllSurahNativeAlarms } from '@/lib/surahAlarmService';
 import { rescheduleAllReminders } from '@/lib/reminderService';
+import { AUDIO_ROTATION_CHANGED_EVENT } from '@/lib/audioRotationEngine';
+import {
+  ADHAN_BELLS_CHANGED_EVENT,
+  HEADER_NOTIF_CHANGED_EVENT,
+  syncPersistentHeaderNotificationFromStorage,
+} from '@/lib/persistentHeaderNotification';
 
 export interface CloudSyncStatus {
   lastSyncedAtIso: string | null;
@@ -268,6 +274,12 @@ export async function pullCloudStateToLocal(userId: string | null | undefined): 
             localStorage.setItem(k, v);
           }
         }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event(AUDIO_ROTATION_CHANGED_EVENT));
+          window.dispatchEvent(new Event(ADHAN_BELLS_CHANGED_EVENT));
+          window.dispatchEvent(new Event(HEADER_NOTIF_CHANGED_EVENT));
+        }
+        void syncPersistentHeaderNotificationFromStorage();
       }
 
       // ادغام هوشمند علاقه‌مندی‌های ذکر (Favorites) حتی روی دستگاهی که قبلاً دیتا داشته

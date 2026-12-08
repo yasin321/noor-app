@@ -39,6 +39,12 @@ import { InboxModal } from '@/components/InboxAndBirthdayModal';
 import { getUnreadInboxCount, INBOX_UPDATED_EVENT } from '@/lib/inboxService';
 import type { Tab } from '@/components/BottomNav';
 import { resolveEffectiveAdhanForOccurrence } from '@/lib/audioRotationEngine';
+import {
+  ADHAN_BELLS_CHANGED_EVENT,
+  HEADER_NOTIF_CHANGED_EVENT,
+  loadSavedAdhanBells,
+  syncPersistentHeaderNotificationFromStorage,
+} from '@/lib/persistentHeaderNotification';
 
 export interface HomeModulesVisibility {
   showDeenWidgets: boolean;
@@ -485,6 +491,12 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     return { fajr: true, dhuhr: true, asr: false, maghrib: true, isha: false };
   });
 
+  useEffect(() => {
+    const onBellsExternal = () => setAdhanBells(loadSavedAdhanBells());
+    window.addEventListener(ADHAN_BELLS_CHANGED_EVENT, onBellsExternal);
+    return () => window.removeEventListener(ADHAN_BELLS_CHANGED_EVENT, onBellsExternal);
+  }, []);
+
   const [showCalendar, setShowCalendar] = useState(false);
   const [showMosqueFinder, setShowMosqueFinder] = useState(false);
   const [showQuranAndMuhasaba, setShowQuranAndMuhasaba] = useState(false);
@@ -635,7 +647,32 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       maghrib: times.maghrib || '',
       midnight: times.midnight || '',
     }).catch(() => {});
-  }, [cityDisplayLabel, times, nextPrayer]);
+    void syncPersistentHeaderNotificationFromStorage({
+      cityName: cityDisplayLabel,
+      lang: widgetLang as 'fa' | 'en' | 'es',
+      lat: effectiveLat,
+      lng: effectiveLng,
+      times,
+    });
+  }, [cityDisplayLabel, times, nextPrayer, effectiveLat, effectiveLng]);
+
+  useEffect(() => {
+    const refreshHeader = () => {
+      void syncPersistentHeaderNotificationFromStorage({
+        cityName: cityDisplayLabel,
+        lang: lang as 'fa' | 'en' | 'es',
+        lat: effectiveLat,
+        lng: effectiveLng,
+        times: times || undefined,
+      });
+    };
+    window.addEventListener(HEADER_NOTIF_CHANGED_EVENT, refreshHeader);
+    window.addEventListener('noor-weather-unit-changed', refreshHeader);
+    return () => {
+      window.removeEventListener(HEADER_NOTIF_CHANGED_EVENT, refreshHeader);
+      window.removeEventListener('noor-weather-unit-changed', refreshHeader);
+    };
+  }, [cityDisplayLabel, lang, effectiveLat, effectiveLng, times]);
 
   const scheduleNativeLockscreenAdhanForPrayer = async (
     prayerKey: string,

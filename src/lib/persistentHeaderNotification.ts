@@ -1,0 +1,218 @@
+import { Capacitor } from '@capacitor/core';
+import { NoorAlarm } from '@/lib/reminderService';
+import { loadAdhanStudio, saveAdhanStudio } from '@/lib/deenIntelligenceStore';
+import { getCityById, getGuestCityId, getCustomGpsCoords } from '@/lib/cities';
+import { calculatePrayerTimes } from '@/lib/prayerTimes';
+import { formatTempValue, getTemperatureUnit, type LiveWeatherData, type WeatherConditionType } from '@/lib/weatherService';
+import { toFaDigits } from '@/lib/jalali';
+
+export const HEADER_NOTIF_CONFIG_KEY = 'noor_persistent_header_notif_v1';
+export const HEADER_NOTIF_CHANGED_EVENT = 'noor-header-notif-changed';
+export const ADHAN_BELLS_STORAGE_KEY = 'noor_adhan_bells_v1';
+export const ADHAN_BELLS_CHANGED_EVENT = 'noor-adhan-bells-changed';
+
+export type PrayerBellKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+export type AdhanBellsMap = Record<PrayerBellKey, boolean>;
+
+export const DEFAULT_ADHAN_BELLS: AdhanBellsMap = {
+  fajr: true,
+  dhuhr: true,
+  asr: false,
+  maghrib: true,
+  isha: false,
+};
+
+export interface PersistentHeaderNotifConfig {
+  enabled: boolean;
+  showWeather: boolean;
+}
+
+const DEFAULT_HEADER_CONFIG: PersistentHeaderNotifConfig = {
+  enabled: false,
+  showWeather: true,
+};
+
+export function loadHeaderNotifConfig(): PersistentHeaderNotifConfig {
+  try {
+    const raw = localStorage.getItem(HEADER_NOTIF_CONFIG_KEY);
+    if (!raw) return DEFAULT_HEADER_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<PersistentHeaderNotifConfig>;
+    return {
+      enabled: Boolean(parsed.enabled),
+      showWeather: parsed.showWeather !== false,
+    };
+  } catch {
+    return DEFAULT_HEADER_CONFIG;
+  }
+}
+
+export function saveHeaderNotifConfig(
+  patch: Partial<PersistentHeaderNotifConfig>
+): PersistentHeaderNotifConfig {
+  const next: PersistentHeaderNotifConfig = {
+    ...loadHeaderNotifConfig(),
+    ...patch,
+  };
+  try {
+    localStorage.setItem(HEADER_NOTIF_CONFIG_KEY, JSON.stringify(next));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(HEADER_NOTIF_CHANGED_EVENT, { detail: next }));
+    }
+  } catch {}
+  return next;
+}
+
+export function loadSavedAdhanBells(): AdhanBellsMap {
+  try {
+    const raw = localStorage.getItem(ADHAN_BELLS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<AdhanBellsMap>;
+      return {
+        fajr: parsed.fajr !== undefined ? Boolean(parsed.fajr) : DEFAULT_ADHAN_BELLS.fajr,
+        dhuhr: parsed.dhuhr !== undefined ? Boolean(parsed.dhuhr) : DEFAULT_ADHAN_BELLS.dhuhr,
+        asr: parsed.asr !== undefined ? Boolean(parsed.asr) : DEFAULT_ADHAN_BELLS.asr,
+        maghrib: parsed.maghrib !== undefined ? Boolean(parsed.maghrib) : DEFAULT_ADHAN_BELLS.maghrib,
+        isha: parsed.isha !== undefined ? Boolean(parsed.isha) : DEFAULT_ADHAN_BELLS.isha,
+      };
+    }
+  } catch {}
+  return { ...DEFAULT_ADHAN_BELLS };
+}
+
+export function applySelectedAdhanPrayers(bells: AdhanBellsMap): AdhanBellsMap {
+  const clean: AdhanBellsMap = {
+    fajr: Boolean(bells.fajr),
+    dhuhr: Boolean(bells.dhuhr),
+    asr: Boolean(bells.asr),
+    maghrib: Boolean(bells.maghrib),
+    isha: Boolean(bells.isha),
+  };
+  try {
+    localStorage.setItem(ADHAN_BELLS_STORAGE_KEY, JSON.stringify(clean));
+    const studio = loadAdhanStudio();
+    const prof = studio.profiles[studio.activeProfile];
+    if (prof) {
+      for (const k of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as PrayerBellKey[]) {
+        if (clean[k]) {
+          if (prof.prayers[k].mode === 'silent') {
+            prof.prayers[k].mode = 'full_adhan';
+            if (prof.prayers[k].volumePercent <= 0) prof.prayers[k].volumePercent = 85;
+          }
+        } else {
+          prof.prayers[k].mode = 'silent';
+        }
+      }
+      saveAdhanStudio(studio);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(ADHAN_BELLS_CHANGED_EVENT, { detail: clean }));
+      window.dispatchEvent(new Event('noor-adhan-config-changed'));
+    }
+  } catch {}
+  return clean;
+}
+
+const WEATHER_EMOJI_MAP: Record<WeatherConditionType, string> = {
+  sunny: '☀️',
+  partly_cloudy: '⛅',
+  cloudy: '☁️',
+  rainy: '🌧️',
+  snowy: '❄️',
+  windy: '💨',
+  stormy: '⛈️',
+  clear_night: '🌙',
+};
+
+// Passive cache-only reader: ZERO extra network requests or battery drain
+export function getPassiveCachedWeatherBadge(
+  lat: number,
+  lng: number,
+  lang: 'fa' | 'en' | 'es' = 'fa'
+): string {
+  try {
+    const cacheKey = `noor_live_weather_cache_v1_${lat.toFixed(2)}_${lng.toFixed(2)}`;
+    const raw = localStorage.getItem(cacheKey);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw) as Partial<LiveWeatherData>;
+    if (typeof parsed.tempC !== 'number' || !Number.isFinite(parsed.tempC)) return '';
+    const unit = getTemperatureUnit();
+    const val = formatTempValue(parsed.tempC, unit);
+    const numStr = lang === 'fa' ? toFaDigits(String(val)) : String(val);
+    const emoji = (parsed.condition && WEATHER_EMOJI_MAP[parsed.condition]) || '☀️';
+    return `${emoji} ${numStr}°`;
+  } catch {
+    return '';
+  }
+}
+
+function getShortHijriDate(lang: 'fa' | 'en' | 'es'): string {
+  try {
+    const locale = lang === 'fa' ? 'fa-IR-u-ca-islamic-civil' : lang === 'es' ? 'es-ES-u-ca-islamic-civil' : 'en-US-u-ca-islamic-civil';
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  } catch {
+    return '';
+  }
+}
+
+export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
+  enabled?: boolean;
+  showWeather?: boolean;
+  cityName?: string;
+  lang?: 'fa' | 'en' | 'es';
+  lat?: number;
+  lng?: number;
+  times?: {
+    fajr?: string;
+    sunrise?: string;
+    dhuhr?: string;
+    asr?: string;
+    maghrib?: string;
+    isha?: string;
+    midnight?: string;
+  };
+}): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const cfg = loadHeaderNotifConfig();
+    const enabled = overrides?.enabled !== undefined ? overrides.enabled : cfg.enabled;
+    const showWeather = overrides?.showWeather !== undefined ? overrides.showWeather : cfg.showWeather;
+
+    const lang: 'fa' | 'en' | 'es' =
+      overrides?.lang ||
+      (typeof document !== 'undefined' && (document.documentElement.lang === 'en' || document.documentElement.lang === 'es')
+        ? (document.documentElement.lang as 'en' | 'es')
+        : 'fa');
+
+    const city = getCityById(getGuestCityId());
+    const exactGps = getCustomGpsCoords();
+    const lat = overrides?.lat ?? exactGps?.lat ?? city.lat;
+    const lng = overrides?.lng ?? exactGps?.lng ?? city.lng;
+    const cityName =
+      (overrides?.cityName || exactGps?.labelFa || (lang === 'fa' ? city.nameFa : city.name)).replace('📍', '').trim();
+
+    let times = overrides?.times;
+    if (!times || !times.fajr || !times.maghrib) {
+      const method = localStorage.getItem('noor_guest_calc_method') || 'tehran';
+      times = calculatePrayerTimes(new Date(), lat, lng, city.timezone, method);
+    }
+
+    const weatherBadge = showWeather ? getPassiveCachedWeatherBadge(lat, lng, lang) : '';
+    const hijriText = getShortHijriDate(lang);
+
+    await NoorAlarm.configurePersistentHeaderNotification?.({
+      enabled,
+      showWeather,
+      cityName,
+      weatherBadge,
+      hijriText,
+      lang,
+      fajr: times.fajr || '',
+      sunrise: times.sunrise || '',
+      dhuhr: times.dhuhr || '',
+      asr: times.asr || '',
+      maghrib: times.maghrib || '',
+      isha: times.isha || '',
+      midnight: times.midnight || '',
+    });
+  } catch {}
+}
