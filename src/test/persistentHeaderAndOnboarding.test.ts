@@ -45,6 +45,12 @@ describe('Persistent Header Notification (Jalali Day Icon + Chronometer + Minima
     expect(prof.prayers.asr.mode).not.toBe('silent');
     expect(prof.prayers.maghrib.mode).not.toBe('silent');
     expect(prof.prayers.isha.mode).toBe('silent');
+    const vis = JSON.parse(localStorage.getItem('noor_home_modules_visibility_v1') || '{}');
+    expect(vis.showFajrPrayer).toBe(true);
+    expect(vis.showDhuhrPrayer).toBe(false);
+    expect(vis.showAsrPrayer).toBe(true);
+    expect(vis.showMaghribPrayer).toBe(true);
+    expect(vis.showIshaPrayer).toBe(false);
   });
 
   it('reads minimal weather badge passively from existing weather cache without network calls', () => {
@@ -77,7 +83,12 @@ describe('Persistent Header Notification (Jalali Day Icon + Chronometer + Minima
 
     expect(mgr).toContain('gregorianToJalali');
     expect(mgr).toContain('createDayBadgeBitmap');
-    expect(mgr).toContain('setChronometerCountDown(true)');
+    expect(mgr).toContain('setChronometerCountDown(chronoId, true)');
+    expect(mgr).toContain('RTC_WAKEUP');
+    expect(mgr).toContain('noor_header_notif_collapsed');
+    expect(mgr).toContain('noor_header_notif_expanded');
+    expect(fs.existsSync(path.join(process.cwd(), 'android/app/src/main/res/layout/noor_header_notif_collapsed.xml'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'android/app/src/main/res/layout/noor_header_notif_expanded.xml'))).toBe(true);
     expect(mgr).toContain('IMPORTANCE_LOW');
     expect(mgr).not.toContain('startForegroundService');
 

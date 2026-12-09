@@ -15,6 +15,9 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.RemoteViews;
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -132,7 +135,7 @@ public final class NoorPersistentHeaderManager {
         paint.setColor(Color.WHITE);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(dayText.length() >= 2 ? 64f : 72f);
+        paint.setTextSize(dayText.length() >= 2 ? 68f : 76f);
 
         Paint.FontMetrics fm = paint.getFontMetrics();
         float x = size / 2f;
@@ -182,9 +185,9 @@ public final class NoorPersistentHeaderManager {
             );
             boolean canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
             if (canExact) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi);
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
             } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC, triggerAtMillis, pi);
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
             }
         } catch (Exception ignored) {}
     }
@@ -214,6 +217,45 @@ public final class NoorPersistentHeaderManager {
             if (nm != null) nm.cancel(NOTIF_ID);
             cancelSilentRefresh(context);
         } catch (Exception ignored) {}
+    }
+
+    private static void bindCountdown(
+        RemoteViews views,
+        int chronoId,
+        int statusId,
+        boolean inArrivalWindow,
+        long nextEventMillis,
+        long nowMs,
+        String arrivalText,
+        String remainingLabel,
+        String fallbackLabel
+    ) {
+        if (inArrivalWindow) {
+            views.setViewVisibility(chronoId, View.GONE);
+            views.setTextViewText(statusId, arrivalText);
+            views.setTextColor(statusId, Color.parseColor("#FEF08A"));
+        } else if (nextEventMillis > nowMs) {
+            long remainingMs = nextEventMillis - nowMs;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                long baseElapsed = SystemClock.elapsedRealtime() + remainingMs;
+                views.setViewVisibility(chronoId, View.VISIBLE);
+                views.setChronometer(chronoId, baseElapsed, "%s", true);
+                views.setChronometerCountDown(chronoId, true);
+                views.setTextViewText(statusId, remainingLabel);
+                views.setTextColor(statusId, Color.parseColor("#FDE68A"));
+            } else {
+                long totalMin = Math.max(1L, remainingMs / 60000L);
+                long hh = totalMin / 60L;
+                long mm = totalMin % 60L;
+                views.setViewVisibility(chronoId, View.GONE);
+                views.setTextViewText(statusId, String.format(Locale.US, "%02d:%02d", hh, mm));
+                views.setTextColor(statusId, Color.parseColor("#FEF08A"));
+            }
+        } else {
+            views.setViewVisibility(chronoId, View.GONE);
+            views.setTextViewText(statusId, fallbackLabel);
+            views.setTextColor(statusId, Color.parseColor("#A7F3D0"));
+        }
     }
 
     public static void refreshHeaderNotification(Context context) {
@@ -248,22 +290,27 @@ public final class NoorPersistentHeaderManager {
             int dow = cal.get(Calendar.DAY_OF_WEEK);
 
             String badgeDayText;
+            String shortMonthText;
+            String weekdayOnly;
             String dateHeader;
             if (isFa) {
                 int[] jal = gregorianToJalali(gy, gm, gd);
                 int jMonth = Math.max(1, Math.min(12, jal[1]));
                 String jDayFa = NoorNativeStrings.toPersianDigits(String.valueOf(jal[2]));
                 badgeDayText = jDayFa;
-                String wd = (dow >= 1 && dow <= 7) ? WEEKDAYS_FA[dow] : "";
-                dateHeader = wd + " " + jDayFa + " " + JALALI_MONTHS[jMonth - 1];
+                shortMonthText = JALALI_MONTHS[jMonth - 1];
+                weekdayOnly = (dow >= 1 && dow <= 7) ? WEEKDAYS_FA[dow] : "";
+                dateHeader = weekdayOnly + " " + jDayFa + " " + shortMonthText;
             } else if (isEs) {
                 badgeDayText = String.valueOf(gd);
-                String wd = (dow >= 1 && dow <= 7) ? WEEKDAYS_ES[dow] : "";
-                dateHeader = wd + ", " + gd + " " + MONTHS_ES[Math.max(0, Math.min(11, gm - 1))];
+                shortMonthText = MONTHS_ES[Math.max(0, Math.min(11, gm - 1))];
+                weekdayOnly = (dow >= 1 && dow <= 7) ? WEEKDAYS_ES[dow] : "";
+                dateHeader = weekdayOnly + ", " + gd + " " + shortMonthText;
             } else {
                 badgeDayText = String.valueOf(gd);
-                String wd = (dow >= 1 && dow <= 7) ? WEEKDAYS_EN[dow] : "";
-                dateHeader = wd + ", " + MONTHS_EN[Math.max(0, Math.min(11, gm - 1))] + " " + gd;
+                shortMonthText = MONTHS_EN[Math.max(0, Math.min(11, gm - 1))];
+                weekdayOnly = (dow >= 1 && dow <= 7) ? WEEKDAYS_EN[dow] : "";
+                dateHeader = weekdayOnly + ", " + shortMonthText + " " + gd;
             }
 
             String[] rawTimes = new String[] {
@@ -322,7 +369,6 @@ public final class NoorPersistentHeaderManager {
                 }
             }
 
-            // Always ensure a refresh right after local midnight so the Status Bar day icon flips accurately
             Calendar midnightCal = (Calendar) cal.clone();
             midnightCal.add(Calendar.DAY_OF_MONTH, 1);
             midnightCal.set(Calendar.HOUR_OF_DAY, 0);
@@ -344,42 +390,104 @@ public final class NoorPersistentHeaderManager {
             }
 
             boolean showWeather = prefs.getBoolean("header_notif_weather_enabled", true);
-            String weatherBadge = showWeather ? prefs.getString("weather_badge", "").trim() : "";
+            String weatherRaw = showWeather ? prefs.getString("weather_badge", "").trim() : "";
+            String weatherBadge = weatherRaw.isEmpty() ? "" : ("\u2066" + weatherRaw + "\u2069");
             String hijriText = prefs.getString("hijri_text", "").trim();
 
-            String contentTitle;
-            String compactLine;
-            if (activeIdx >= 0) {
-                if (inArrivalWindow) {
-                    contentTitle = isFa
-                        ? ("✨ وقت " + fullLabels[activeIdx] + " رسید  ·  " + dateHeader)
-                        : (isEs ? ("✨ Hora de " + fullLabels[activeIdx] + " · " + dateHeader) : ("✨ Time for " + fullLabels[activeIdx] + " · " + dateHeader));
-                } else {
-                    contentTitle = isFa
-                        ? (dateHeader + "  ·  تا " + fullLabels[activeIdx])
-                        : (isEs ? (dateHeader + " · Próxima: " + fullLabels[activeIdx]) : (dateHeader + " · Next: " + fullLabels[activeIdx]));
-                }
-                compactLine = shortLabels[activeIdx] + " " + displayTimes[activeIdx] + "  ·  " + cityPlain;
-            } else {
-                contentTitle = dateHeader + "  ·  " + NoorNativeStrings.appTitle(context);
-                compactLine = cityPlain;
-            }
+            String nextLabelPrefix = inArrivalWindow
+                ? NoorNativeStrings.pick(context, "✨ وقت رسید", "✨ Time Now", "✨ Es hora")
+                : NoorNativeStrings.pick(context, "تا وقت بعدی", "Next Prayer", "Próxima oración");
+            String nextPrayerMain = (activeIdx >= 0)
+                ? (fullLabels[activeIdx] + " · " + displayTimes[activeIdx])
+                : NoorNativeStrings.appTitle(context);
+            String collapsedTitle = (activeIdx >= 0)
+                ? (inArrivalWindow
+                    ? ("✨ " + fullLabels[activeIdx] + " · " + displayTimes[activeIdx])
+                    : (NoorNativeStrings.pick(context, "تا ", "Next: ", "Próx: ") + fullLabels[activeIdx] + " · " + displayTimes[activeIdx]))
+                : NoorNativeStrings.appTitle(context);
+            // Compact subtitle avoids repeating day/month already shown in the badge
+            String collapsedSubtitle = (weekdayOnly.isEmpty() ? "" : (weekdayOnly + " · ")) + cityPlain;
+            String expandedDateCity = dateHeader + " · " + cityPlain;
 
+            String arrivalChip = NoorNativeStrings.pick(context, "✨ وقت رسید", "✨ Now", "✨ Ahora");
+            String remainingChip = NoorNativeStrings.pick(context, "مانده", "left", "restante");
+            String openChip = NoorNativeStrings.pick(context, "وقت سحر", "Sahar", "Sahar");
+
+            RemoteViews collapsedViews = new RemoteViews(context.getPackageName(), R.layout.noor_header_notif_collapsed);
+            collapsedViews.setTextViewText(R.id.hn_col_day_num, badgeDayText);
+            collapsedViews.setTextViewText(R.id.hn_col_day_month, shortMonthText);
+            collapsedViews.setTextViewText(R.id.hn_col_title, collapsedTitle);
+            collapsedViews.setTextViewText(R.id.hn_col_subtitle, collapsedSubtitle);
             if (!weatherBadge.isEmpty()) {
-                compactLine = compactLine + "  ·  " + weatherBadge;
+                collapsedViews.setViewVisibility(R.id.hn_col_weather, View.VISIBLE);
+                collapsedViews.setTextViewText(R.id.hn_col_weather, weatherBadge);
+            } else {
+                collapsedViews.setViewVisibility(R.id.hn_col_weather, View.GONE);
+            }
+            bindCountdown(
+                collapsedViews,
+                R.id.hn_col_chrono,
+                R.id.hn_col_status,
+                inArrivalWindow,
+                nextEventMillis,
+                nowMs,
+                arrivalChip,
+                remainingChip,
+                openChip
+            );
+
+            RemoteViews expandedViews = new RemoteViews(context.getPackageName(), R.layout.noor_header_notif_expanded);
+            expandedViews.setTextViewText(R.id.hn_exp_date_city, expandedDateCity);
+            if (!weatherBadge.isEmpty()) {
+                expandedViews.setViewVisibility(R.id.hn_exp_weather, View.VISIBLE);
+                expandedViews.setTextViewText(R.id.hn_exp_weather, weatherBadge);
+            } else {
+                expandedViews.setViewVisibility(R.id.hn_exp_weather, View.GONE);
+            }
+            expandedViews.setTextViewText(R.id.hn_exp_next_label, nextLabelPrefix);
+            expandedViews.setTextViewText(R.id.hn_exp_next_prayer, nextPrayerMain);
+            bindCountdown(
+                expandedViews,
+                R.id.hn_exp_chrono,
+                R.id.hn_exp_status,
+                inArrivalWindow,
+                nextEventMillis,
+                nowMs,
+                arrivalChip,
+                remainingChip,
+                openChip
+            );
+
+            int[] slotBoxIds = new int[] {
+                R.id.hn_slot_fajr, R.id.hn_slot_sunrise, R.id.hn_slot_dhuhr, R.id.hn_slot_maghrib, R.id.hn_slot_midnight
+            };
+            int[] slotLblIds = new int[] {
+                R.id.hn_lbl_fajr, R.id.hn_lbl_sunrise, R.id.hn_lbl_dhuhr, R.id.hn_lbl_maghrib, R.id.hn_lbl_midnight
+            };
+            int[] slotTimeIds = new int[] {
+                R.id.hn_time_fajr, R.id.hn_time_sunrise, R.id.hn_time_dhuhr, R.id.hn_time_maghrib, R.id.hn_time_midnight
+            };
+
+            for (int i = 0; i < 5; i++) {
+                boolean isHighlighted = (i == activeIdx);
+                expandedViews.setTextViewText(slotLblIds[i], shortLabels[i]);
+                expandedViews.setTextViewText(slotTimeIds[i], displayTimes[i]);
+                expandedViews.setInt(
+                    slotBoxIds[i],
+                    "setBackgroundResource",
+                    isHighlighted ? R.drawable.noor_widget_active_slot_bg : R.drawable.noor_widget_idle_slot_bg
+                );
+                expandedViews.setTextColor(slotLblIds[i], Color.parseColor(isHighlighted ? "#FEF08A" : "#A7F3D0"));
+                expandedViews.setTextColor(slotTimeIds[i], Color.parseColor(isHighlighted ? "#FFFFFF" : "#ECFDF5"));
             }
 
-            String prayerRow = shortLabels[0] + " " + displayTimes[0]
-                + "  |  " + shortLabels[1] + " " + displayTimes[1]
-                + "  |  " + shortLabels[2] + " " + displayTimes[2]
-                + "  |  " + shortLabels[3] + " " + displayTimes[3]
-                + "  |  " + shortLabels[4] + " " + displayTimes[4];
-
-            StringBuilder expanded = new StringBuilder();
-            expanded.append(compactLine).append("\n").append(prayerRow);
             if (!hijriText.isEmpty()) {
-                expanded.append("\n🌙 ").append(hijriText);
+                expandedViews.setViewVisibility(R.id.hn_exp_hijri, View.VISIBLE);
+                expandedViews.setTextViewText(R.id.hn_exp_hijri, "🌙 " + hijriText);
+            } else {
+                expandedViews.setViewVisibility(R.id.hn_exp_hijri, View.GONE);
             }
+            expandedViews.setTextViewText(R.id.hn_exp_brand, NoorNativeStrings.appTitle(context));
 
             Intent launchIntent = new Intent(context, MainActivity.class);
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -401,13 +509,22 @@ public final class NoorPersistentHeaderManager {
                 builder.setSmallIcon(android.R.drawable.ic_menu_my_calendar);
             }
 
-            builder.setContentTitle(contentTitle)
-                .setContentText(compactLine)
-                .setStyle(new Notification.BigTextStyle().bigText(expanded.toString()))
+            builder.setContentTitle(collapsedTitle)
+                .setContentText(expandedDateCity)
                 .setContentIntent(contentPi)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setAutoCancel(false);
+                .setAutoCancel(false)
+                .setShowWhen(false)
+                .setUsesChronometer(false);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setCustomContentView(collapsedViews);
+                builder.setCustomBigContentView(expandedViews);
+            } else {
+                //noinspection deprecation
+                builder.setContent(collapsedViews);
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 builder.setVisibility(Notification.VISIBILITY_PUBLIC);
@@ -417,18 +534,6 @@ public final class NoorPersistentHeaderManager {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 //noinspection deprecation
                 builder.setPriority(Notification.PRIORITY_LOW);
-            }
-
-            if (!inArrivalWindow && nextEventMillis > nowMs) {
-                builder.setShowWhen(true);
-                builder.setWhen(nextEventMillis);
-                builder.setUsesChronometer(true);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    builder.setChronometerCountDown(true);
-                }
-            } else {
-                builder.setShowWhen(false);
-                builder.setUsesChronometer(false);
             }
 
             nm.notify(NOTIF_ID, builder.build());

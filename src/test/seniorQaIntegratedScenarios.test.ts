@@ -238,6 +238,7 @@ describe('Senior QA: Integrated Real-World Chaos, Offline, OTA, Reboot & Triling
     expect(bootJava).not.toContain('startForegroundService');
     expect(headerJava).not.toContain('startForegroundService');
     expect(headerJava).toContain('IMPORTANCE_LOW');
-    expect(headerJava).toContain('setChronometerCountDown(true)');
+    expect(headerJava).toContain('setChronometerCountDown(chronoId, true)');
+    expect(headerJava).toContain('RTC_WAKEUP');
   });
 });

@@ -85,10 +85,20 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     expect(savedState.bells.maghrib).toBe(true);
     expect(savedState.header).toEqual({ enabled: true, showWeather: true });
 
-    // Reload -> onboarding MUST NOT reappear
+    // Verify unselected prayers (Dhuhr & Isha) are hidden on Home screen immediately
+    await expect(page.locator('[data-prayer-col="fajr"]')).toHaveCount(1);
+    await expect(page.locator('[data-prayer-col="asr"]')).toHaveCount(1);
+    await expect(page.locator('[data-prayer-col="maghrib"]')).toHaveCount(1);
+    await expect(page.locator('[data-prayer-col="dhuhr"]')).toHaveCount(0);
+    await expect(page.locator('[data-prayer-col="isha"]')).toHaveCount(0);
+
+    // Reload -> onboarding MUST NOT reappear & unselected prayers MUST remain hidden
     await page.reload();
     await expect(page.getByRole('button', { name: 'خانه', exact: true })).toBeVisible();
     await expect(page.getByText('راهنمای وقت سحر')).toHaveCount(0);
+    await expect(page.locator('[data-prayer-col="asr"]')).toHaveCount(1);
+    await expect(page.locator('[data-prayer-col="dhuhr"]')).toHaveCount(0);
+    await expect(page.locator('[data-prayer-col="isha"]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     expect(pageErrors).toEqual([]);
   });

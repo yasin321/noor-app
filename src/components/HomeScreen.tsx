@@ -50,7 +50,10 @@ export interface HomeModulesVisibility {
   showDeenWidgets: boolean;
   showContextualTip: boolean;
   showDailySummary: boolean;
+  showFajrPrayer?: boolean;
+  showDhuhrPrayer?: boolean;
   showAsrPrayer: boolean;
+  showMaghribPrayer?: boolean;
   showIshaPrayer: boolean;
   showMidnightTime: boolean;
 }
@@ -775,13 +778,19 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   };
 
   const prayerColumns = [
-    { key: 'fajr', nameLabel: prayerName('fajr'), time: times?.fajr ?? '04:45', icon: Sunrise, hasAdhan: true, isMidnight: false },
+    ...(modulesVis.showFajrPrayer !== false
+      ? [{ key: 'fajr', nameLabel: prayerName('fajr'), time: times?.fajr ?? '04:45', icon: Sunrise, hasAdhan: true, isMidnight: false }]
+      : []),
     { key: 'sunrise', nameLabel: prayerName('sunrise'), time: times?.sunrise ?? '06:03', icon: Sun, hasAdhan: false, isMidnight: false },
-    { key: 'dhuhr', nameLabel: prayerName('dhuhr'), time: times?.dhuhr ?? '11:17', icon: Sun, hasAdhan: true, isMidnight: false },
+    ...(modulesVis.showDhuhrPrayer !== false
+      ? [{ key: 'dhuhr', nameLabel: prayerName('dhuhr'), time: times?.dhuhr ?? '11:17', icon: Sun, hasAdhan: true, isMidnight: false }]
+      : []),
     ...(modulesVis.showAsrPrayer !== false
       ? [{ key: 'asr', nameLabel: prayerName('asr'), time: times?.asr ?? '14:06', icon: Sunset, hasAdhan: true, isMidnight: false }]
       : []),
-    { key: 'maghrib', nameLabel: prayerName('maghrib'), time: times?.maghrib ?? '16:44', icon: Sunset, hasAdhan: true, isMidnight: false },
+    ...(modulesVis.showMaghribPrayer !== false
+      ? [{ key: 'maghrib', nameLabel: prayerName('maghrib'), time: times?.maghrib ?? '16:44', icon: Sunset, hasAdhan: true, isMidnight: false }]
+      : []),
     ...(modulesVis.showIshaPrayer !== false
       ? [{ key: 'isha', nameLabel: prayerName('isha'), time: times?.isha ?? '17:36', icon: Moon, hasAdhan: true, isMidnight: false }]
       : []),
@@ -1013,6 +1022,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
               return (
                 <div
                   key={p.key}
+                  data-prayer-col={p.key}
                   className={(compactCols ? 'py-2 px-0.5' : 'py-2.5 px-1') + ' rounded-2xl border flex flex-col items-center justify-between gap-1.5'}
                   style={{
                     background: p.isMidnight

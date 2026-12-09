@@ -459,4 +459,10 @@ public class MainActivity extends BridgeActivity {
         }, 1400);
     }
 
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        NoorPersistentHeaderManager.refreshHeaderNotification(this);
+    }
 }

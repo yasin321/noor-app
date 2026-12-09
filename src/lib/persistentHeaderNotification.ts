@@ -104,8 +104,24 @@ export function applySelectedAdhanPrayers(bells: AdhanBellsMap): AdhanBellsMap {
       }
       saveAdhanStudio(studio);
     }
+    const rawVis = localStorage.getItem('noor_home_modules_visibility_v1');
+    const prevVis = rawVis ? (JSON.parse(rawVis) as Record<string, unknown>) : {};
+    const nextVis = {
+      showDeenWidgets: false,
+      showContextualTip: false,
+      showDailySummary: false,
+      showMidnightTime: true,
+      ...prevVis,
+      showFajrPrayer: clean.fajr,
+      showDhuhrPrayer: clean.dhuhr,
+      showAsrPrayer: clean.asr,
+      showMaghribPrayer: clean.maghrib,
+      showIshaPrayer: clean.isha,
+    };
+    localStorage.setItem('noor_home_modules_visibility_v1', JSON.stringify(nextVis));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(ADHAN_BELLS_CHANGED_EVENT, { detail: clean }));
+      window.dispatchEvent(new Event('noor-home-modules-changed'));
       window.dispatchEvent(new Event('noor-adhan-config-changed'));
     }
   } catch {}
