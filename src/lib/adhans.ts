@@ -45,7 +45,27 @@ export const ADHAN_DURATION_STOPS: AdhanDurationStop[] = [
 
 const VALID_DURATION_MODES = new Set<string>(ADHAN_DURATION_STOPS.map((s) => s.mode));
 const ADHAN_DURATION_MODE_KEY = 'noor_adhan_duration_mode_v1';
+export const ADHAN_FADEOUT_ENABLED_KEY = 'noor_adhan_fadeout_enabled_v1';
 const DOWNLOADED_ADHANS_KEY = 'noor_downloaded_adhan_ids_v1';
+
+export function getAdhanFadeOutEnabled(): boolean {
+  try {
+    return localStorage.getItem(ADHAN_FADEOUT_ENABLED_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setAdhanFadeOutEnabled(enabled: boolean): boolean {
+  const clean = Boolean(enabled);
+  try {
+    localStorage.setItem(ADHAN_FADEOUT_ENABLED_KEY, clean ? 'true' : 'false');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('noor-adhan-config-changed'));
+    }
+  } catch {}
+  return clean;
+}
 
 export function getAdhanDurationMode(): AdhanPlaybackDurationMode {
   try {
@@ -87,7 +107,7 @@ export function getAdhanDurationSeconds(mode: AdhanPlaybackDurationMode = getAdh
 interface NativeAdhanBridge {
   downloadAdhanAudio(opts: { adhanId: string; audioUrl: string; fallbackUrl?: string }): Promise<{ downloaded: boolean; path?: string }>;
   listDownloadedAdhans(): Promise<{ ids: string[] }>;
-  previewAdhanAudio(opts: { adhanId: string; audioUrl: string; durationSeconds?: number; volumePercent?: number }): Promise<void>;
+  previewAdhanAudio(opts: { adhanId: string; audioUrl: string; durationSeconds?: number; volumePercent?: number; fadeOutEnabled?: boolean }): Promise<void>;
   stopPreviewAudio(): Promise<void>;
 }
 
@@ -833,7 +853,7 @@ export async function playAdhanPreview(
 
   if (maxDurationSec > 0) {
     const totalMs = maxDurationSec * 1000;
-    const fadeStartMs = totalMs >= 5000 ? totalMs - 2000 : 0;
+    const fadeStartMs = getAdhanFadeOutEnabled() && totalMs >= 5000 ? totalMs - 2000 : 0;
     if (fadeStartMs > 0) {
       setTimeout(() => {
         if (myToken !== currentSessionToken || !singletonAudio) return;

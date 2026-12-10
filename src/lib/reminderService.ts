@@ -11,7 +11,7 @@ import {
 } from './reminderStorage';
 import { dhikrLibrary } from './dhikrLibrary';
 import { logEvent } from './logger';
-import { adhans, getAdhanDurationMode, getAdhanDurationSeconds } from './adhans';
+import { adhans, getAdhanDurationMode, getAdhanDurationSeconds, getAdhanFadeOutEnabled } from './adhans';
 import { resolveEffectiveAdhanForOccurrence } from './audioRotationEngine';
 import { calculatePrayerTimes, getNightPrayerConfig, calculateNightPrayerWindow } from './prayerTimes';
 import { getCityById, getGuestCityId, getCustomGpsCoords } from './cities';
@@ -28,6 +28,7 @@ export interface NoorAlarmPluginInterface {
     soundType: string;
     adhanId?: string;
     durationSeconds?: number;
+    fadeOutEnabled?: boolean;
     volumePercent?: number;
     playbackRate?: number;
     audioUrl?: string;
@@ -40,6 +41,7 @@ export interface NoorAlarmPluginInterface {
   setAppLanguage?(options: { lang: 'fa' | 'en' | 'es' }): Promise<{ lang: string }>;
   configurePersistentHeaderNotification?(options: {
     badgeMode?: string;
+    fadeOutEnabled?: boolean;
     hijriOffsetDays?: number;
     enabled: boolean;
     showWeather: boolean;
@@ -77,7 +79,7 @@ function resolvePrayerAlarmParams(
   reminderId: string,
   reminderTitle: string,
   occurrenceDate: Date = new Date()
-): { soundType: string; adhanId: string; audioUrl?: string; durationSeconds: number; volumePercent: number; playbackRate?: number } {
+): { soundType: string; adhanId: string; audioUrl?: string; durationSeconds: number; volumePercent: number; playbackRate?: number; fadeOutEnabled: boolean } {
   const studio = loadAdhanStudio();
   const prof = studio.profiles[studio.activeProfile];
   const prayerKeyForRotation = reminderId.startsWith('prayer_auto_')
@@ -133,13 +135,14 @@ function resolvePrayerAlarmParams(
       durationSeconds: 0,
       volumePercent: 100,
       playbackRate: userSpeed,
+      fadeOutEnabled: false,
     };
   }
 
   if (reminderId === 'prayer_auto_tahajjud') {
     const mode = (prof?.prayers as any)?.tahajjud?.mode ?? 'short_10s';
     if (mode === 'silent') {
-      return { soundType: 'silent', adhanId: 'chant_rabbanaghfir', durationSeconds: 0, volumePercent: 0 };
+      return { soundType: 'silent', adhanId: 'chant_rabbanaghfir', durationSeconds: 0, volumePercent: 0, fadeOutEnabled: false };
     }
     return {
       soundType: 'surah_chant',
@@ -147,6 +150,7 @@ function resolvePrayerAlarmParams(
       durationSeconds: 0,
       volumePercent: 100,
       playbackRate: userSpeed,
+      fadeOutEnabled: false,
     };
   }
 
@@ -157,6 +161,7 @@ function resolvePrayerAlarmParams(
       durationSeconds: 0,
       volumePercent: 95,
       playbackRate: userSpeed,
+      fadeOutEnabled: false,
     };
   }
 
@@ -166,10 +171,10 @@ function resolvePrayerAlarmParams(
   const vol = cfg?.volumePercent ?? 95;
 
   if (mode === 'silent') {
-    return { soundType: 'silent', adhanId: selectedAdhan, durationSeconds: 0, volumePercent: 0 };
+    return { soundType: 'silent', adhanId: selectedAdhan, durationSeconds: 0, volumePercent: 0, fadeOutEnabled: false };
   }
   if (mode === 'short_10s') {
-    return { soundType: 'short_10s', adhanId: selectedAdhan, audioUrl: selectedAdhanAudioUrl, durationSeconds: 10, volumePercent: vol };
+    return { soundType: 'short_10s', adhanId: selectedAdhan, audioUrl: selectedAdhanAudioUrl, durationSeconds: 10, volumePercent: vol, fadeOutEnabled: getAdhanFadeOutEnabled() };
   }
   return {
     soundType: 'adhan',
@@ -178,6 +183,7 @@ function resolvePrayerAlarmParams(
     durationSeconds: globalDurSec,
     volumePercent: vol,
     playbackRate: 1.0,
+    fadeOutEnabled: getAdhanFadeOutEnabled(),
   };
 }
 
@@ -696,6 +702,7 @@ export async function snoozeReminderByMinutes(title: string, body: string, minut
         soundType: 'short_10s',
         adhanId: 'chant_rabbanaghfir',
         durationSeconds: 15,
+        fadeOutEnabled: getAdhanFadeOutEnabled(),
         volumePercent: 95,
       });
       return;

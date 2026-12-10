@@ -6,6 +6,8 @@ import { ADHAN_DURATION_STOPS, type AdhanPlaybackDurationMode } from '@/lib/adha
 interface Props {
   value: AdhanPlaybackDurationMode;
   onChange: (mode: AdhanPlaybackDurationMode) => void;
+  fadeOutEnabled?: boolean;
+  onToggleFadeOut?: (next: boolean) => void;
   onTestPreview?: () => void;
   isPreviewing?: boolean;
   reciterLabel?: string;
@@ -32,7 +34,7 @@ function describeArc(cx: number, cy: number, radius: number, startAngle: number,
   return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
 }
 
-export function AdhanDurationDial({ value, onChange, onTestPreview, isPreviewing = false, reciterLabel }: Props) {
+export function AdhanDurationDial({ value, onChange, fadeOutEnabled = true, onToggleFadeOut, onTestPreview, isPreviewing = false, reciterLabel }: Props) {
   const { theme } = useTheme();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -111,7 +113,7 @@ export function AdhanDurationDial({ value, onChange, onTestPreview, isPreviewing
             <h2 className="text-sm font-black text-white">گردونهٔ مدت پخش اذان</h2>
           </div>
           <p className="text-[11px] mt-0.5" style={{ color: 'rgba(167, 243, 208, 0.8)' }}>
-            حلقه را بچرخانید · پایان نرم صدا (Fade-out) سرِ ثانیهٔ دقیق
+            حلقه را بچرخانید · پخش دقیق به اندازهٔ ثانیهٔ انتخابی شما
           </p>
         </div>
         <span
@@ -279,6 +281,46 @@ export function AdhanDurationDial({ value, onChange, onTestPreview, isPreviewing
           </button>
         )}
       </div>
+
+      {/* سوییچ انتخابی کاربر برای پایان نرم یا قطع دقیق */}
+      {onToggleFadeOut && (
+        <div
+          className="rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2.5"
+          style={{
+            background: 'rgba(255, 255, 255, 0.04)',
+            borderColor: fadeOutEnabled ? 'rgba(52, 211, 153, 0.4)' : 'rgba(255, 255, 255, 0.12)',
+          }}
+        >
+          <div className="min-w-0">
+            <p className="text-[11.5px] font-black text-white">پایان نرم صدا (Fade-out ۲.۵ ثانیه)</p>
+            <p className="text-[10px] mt-0.5 leading-relaxed" style={{ color: 'rgba(167, 243, 208, 0.78)' }}>
+              {isFull
+                ? 'در حالت اذان کامل، صوت تا پایان طبیعی پخش می‌شود (این تنظیم برای مدت‌های محدود ذخیره می‌ماند).'
+                : fadeOutEnabled
+                ? 'در ۲.۵ ثانیهٔ پایانی صدا نرم کم می‌شود و سپس متوقف می‌گردد.'
+                : 'صدا تا آخرین ثانیه با ولوم ثابت می‌ماند و دقیقاً سرِ ثانیه قطع می‌شود.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label="پایان نرم صدا"
+            aria-checked={fadeOutEnabled}
+            data-adhan-fadeout-toggle="true"
+            onClick={() => {
+              triggerHapticTick();
+              onToggleFadeOut(!fadeOutEnabled);
+            }}
+            className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all"
+            style={{
+              background: fadeOutEnabled ? '#10B981' : 'rgba(255, 255, 255, 0.18)',
+              justifyContent: fadeOutEnabled ? 'flex-start' : 'flex-end',
+            }}
+          >
+            <span className="w-5 h-5 rounded-full bg-white shadow block" />
+          </button>
+        </div>
+      )}
 
       {/* ۴ چیپ میان‌بر سریع زیر گردونه */}
       <div className="grid grid-cols-4 gap-1.5 pt-1">

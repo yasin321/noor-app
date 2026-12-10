@@ -6,6 +6,7 @@ import { calculatePrayerTimes } from '@/lib/prayerTimes';
 import { formatTempValue, getTemperatureUnit, type LiveWeatherData, type WeatherConditionType } from '@/lib/weatherService';
 import { toFaDigits } from '@/lib/jalali';
 import { getHijriOffsetDays, getHijriParts } from '@/lib/hijriCalendar';
+import { getAdhanFadeOutEnabled } from '@/lib/adhans';
 
 export const HEADER_NOTIF_CONFIG_KEY = 'noor_persistent_header_notif_v1';
 export const HEADER_NOTIF_CHANGED_EVENT = 'noor-header-notif-changed';
@@ -240,6 +241,7 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
       enabled,
       showWeather,
       badgeMode,
+      fadeOutEnabled: getAdhanFadeOutEnabled(),
       hijriOffsetDays,
       cityName,
       weatherBadge,

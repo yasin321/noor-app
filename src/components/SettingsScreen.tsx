@@ -27,7 +27,7 @@ import { themes, getAllThemes } from '@/lib/themes';
 import {
   adhans, getAllAdhans, getDownloadedAdhanIds, syncNativeDownloadedAdhans, downloadAndCacheAdhan,
   playAdhanPreview, stopAdhanPreview, getAdhanDurationMode, setAdhanDurationMode,
-  getAdhanDurationSeconds, getAdhanDurationLabelFa, type Adhan, type AdhanPlaybackDurationMode
+  getAdhanDurationSeconds, getAdhanDurationLabelFa, getAdhanFadeOutEnabled, setAdhanFadeOutEnabled, type Adhan, type AdhanPlaybackDurationMode
 } from '@/lib/adhans';
 import { AdhanDurationDial } from '@/components/AdhanDurationDial';
 import { getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
@@ -453,6 +453,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [adhanNotice, setAdhanNotice] = useState<string | null>(null);
   const [durationMode, setDurationModeState] = useState<AdhanPlaybackDurationMode>(() => getAdhanDurationMode());
+  const [fadeOutEnabled, setFadeOutEnabledState] = useState<boolean>(() => getAdhanFadeOutEnabled());
 
   const [fontFamily, setFontFamily] = useState<string>(() => {
     try { return localStorage.getItem('noor_font_family') || 'Vazirmatn'; } catch { return 'Vazirmatn'; }
@@ -1619,6 +1620,18 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         <AdhanDurationDial
           value={durationMode}
           onChange={handleChangeDurationMode}
+          fadeOutEnabled={fadeOutEnabled}
+          onToggleFadeOut={(nextFade) => {
+            const saved = setAdhanFadeOutEnabled(nextFade);
+            setFadeOutEnabledState(saved);
+            void rescheduleAllReminders(notifEnabled);
+            void syncPersistentHeaderNotificationFromStorage();
+            setAdhanNotice(
+              saved
+                ? '✨ پایان نرم صدا (Fade-out ۲.۵ ثانیه) برای اذان‌های زمان‌دار فعال شد.'
+                : '✨ قطع دقیق با ولوم ثابت (بدون Fade-out) برای اذان‌های زمان‌دار فعال شد.'
+            );
+          }}
           reciterLabel={getAllAdhans().find((a) => a.id === selectedAdhanId)?.nameFa}
           isPreviewing={Boolean(previewingId)}
           onTestPreview={async () => {

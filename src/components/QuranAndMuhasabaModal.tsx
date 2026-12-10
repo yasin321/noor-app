@@ -1,4 +1,5 @@
 import { PrayerAndQadaJournalSection } from '@/components/PrayerAndQadaJournalSection';
+import { QuranPlaylistSection } from '@/components/QuranPlaylistSection';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -18,6 +19,7 @@ import {
   Volume2,
   Gauge,
   Zap,
+  ListMusic,
 } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useI18n, type AppLang } from '@/i18n';
@@ -43,7 +45,7 @@ import { ZARRAB_SURAH_NUMBER, ZARRAB_ESFAHANI_PHRASES } from '@/lib/zarrabEsfaha
 import type { DuaCatalogEntry } from '@/data/duasCatalog';
 
 interface Props {
-  initialMode?: 'quran' | 'duas' | 'muhasaba';
+  initialMode?: 'quran' | 'playlist' | 'duas' | 'muhasaba';
   initialSurahNumber?: number;
   initialDuaId?: string;
   khatmCompleteLabel?: string;
@@ -297,7 +299,7 @@ export function QuranAndMuhasabaModal({
   const { lang, dir, isRtl, t, formatDigits } = useI18n();
   const [showAllSurahsGrid, setShowAllSurahsGrid] = useState<boolean>(false);
   const opensZarrabAsDua = initialSurahNumber === ZARRAB_SURAH_NUMBER;
-  const [mode, setMode] = useState<'quran' | 'duas' | 'bookmarks' | 'muhasaba'>(
+  const [mode, setMode] = useState<'quran' | 'playlist' | 'duas' | 'bookmarks' | 'muhasaba'>(
     initialDuaId || opensZarrabAsDua ? 'duas' : initialMode
   );
   const [duasList, setDuasList] = useState<DuaCatalogEntry[]>([]);
@@ -862,7 +864,7 @@ export function QuranAndMuhasabaModal({
         )}
 
         <div
-          className="grid grid-cols-4 gap-1 p-1 rounded-2xl mb-3.5"
+          className="grid grid-cols-5 gap-1 p-1 rounded-2xl mb-3.5"
           style={{ background: 'color-mix(in srgb, ' + theme.primary + ' 10%, transparent)' }}
         >
           <button
@@ -875,6 +877,21 @@ export function QuranAndMuhasabaModal({
             }}
           >
             <BookOpen size={12} /> سوره‌ها
+          </button>
+          <button
+            type="button"
+            data-quran-tab="playlist"
+            onClick={() => {
+              stopSurahAudio();
+              setMode('playlist');
+            }}
+            className="py-2 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1"
+            style={{
+              background: mode === 'playlist' ? theme.primary : 'transparent',
+              color: mode === 'playlist' ? theme.bg : theme.textMuted,
+            }}
+          >
+            <ListMusic size={12} /> پلی‌لیست
           </button>
           <button
             type="button"
@@ -911,7 +928,9 @@ export function QuranAndMuhasabaModal({
           </button>
         </div>
 
-        {mode === 'quran' ? (
+        {mode === 'playlist' ? (
+          <QuranPlaylistSection />
+        ) : mode === 'quran' ? (
           <div className="space-y-3.5">
             <div>
               <div className="flex items-center justify-between mb-2 px-1 gap-2">

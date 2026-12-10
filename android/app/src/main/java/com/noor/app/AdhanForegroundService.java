@@ -36,6 +36,7 @@ public class AdhanForegroundService extends Service {
     private static MediaPlayer activePlayer = null;
     private static final Handler stopHandler = new Handler(Looper.getMainLooper());
     private static Runnable stopRunnable = null;
+    private boolean activeFadeOutEnabled = true;
     private PowerManager.WakeLock wakeLock;
     private BroadcastReceiver hardwareStopReceiver = null;
     private long alarmStartElapsedMs = 0L;
@@ -105,6 +106,10 @@ public class AdhanForegroundService extends Service {
                 ? intent.getStringExtra("adhanId")
                 : "ahlolbait_30";
         int durationSeconds = intent != null ? intent.getIntExtra("durationSeconds", 0) : 0;
+        boolean savedFadePref = getSharedPreferences("noor_widget_prefs", Context.MODE_PRIVATE).getBoolean("adhan_fadeout_enabled", true);
+        activeFadeOutEnabled = (intent != null && intent.hasExtra("fadeOutEnabled"))
+                ? intent.getBooleanExtra("fadeOutEnabled", savedFadePref)
+                : savedFadePref;
         float playbackRate = intent != null ? intent.getFloatExtra("playbackRate", 1.0f) : 1.0f;
         int volumePercent = intent != null ? intent.getIntExtra("volumePercent", 100) : 100;
         String audioUrl = intent != null ? intent.getStringExtra("audioUrl") : "";
@@ -429,7 +434,7 @@ public class AdhanForegroundService extends Service {
                             }
                             if (!isPreOrPostChantOrSurah && targetDurationSec > 0) {
                                 final long totalMs = targetDurationSec * 1000L;
-                                final long fadeMs = totalMs >= 6000L ? 2500L : 0L;
+                                final long fadeMs = (activeFadeOutEnabled && totalMs >= 6000L) ? 2500L : 0L;
                                 if (fadeMs > 0L) {
                                     final int steps = 10;
                                     final long stepDelay = fadeMs / steps;

@@ -263,4 +263,68 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     expect(saved).toEqual({ dur: '45s', badge: 'hijri', offset: '1' });
     expect(pageErrors).toEqual([]);
   });
+
+  test('6. User-controlled Adhan fade-out switch & Personal Quran Playlist (create, reorder, 2x speed, auto-stop) persist across reload', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.addInitScript(() => {
+      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
+    });
+    await blockExternalNetwork(page, 'abort');
+
+    await page.goto('/');
+
+    // 1. Toggle Adhan Fade-Out OFF in Settings -> Adhan -> verify persistence
+    await page.getByRole('button', { name: 'تنظیمات', exact: true }).click();
+    await page.locator('button').filter({ hasText: /کریم منصوری|منصوری|تنوع خودکار|مؤذن/ }).first().click();
+    const fadeToggle = page.locator('[data-adhan-fadeout-toggle="true"]');
+    await expect(fadeToggle).toHaveAttribute('aria-checked', 'true');
+    await fadeToggle.click();
+    await expect(fadeToggle).toHaveAttribute('aria-checked', 'false');
+
+    // 2. Navigate to Home -> open Quran modal -> switch to Playlist tab
+    await page.getByRole('button', { name: 'خانه', exact: true }).click();
+    await page.locator('button').filter({ hasText: /قرآن/ }).first().click();
+    await page.locator('[data-quran-tab="playlist"]').click();
+
+    const plView = page.locator('[data-quran-playlist-view="true"]');
+    await expect(plView).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // 3. Create custom morning playlist, add Surah 67, reorder top item, set 2x speed
+    await plView.locator('[data-playlist-create-btn="true"]').click();
+    await plView.locator('[data-playlist-new-name="true"]').fill('تلاوت صبح ۲x من');
+    await plView.locator('[data-playlist-confirm-create="true"]').click();
+
+    await plView.locator('[data-playlist-surah-search="true"]').fill('67');
+    await plView.locator('[data-add-surah-num="67"]').click();
+    await plView.locator('[data-move-up="2"]').click();
+    await plView.locator('[data-playlist-speed="2"]').click();
+    await expect(plView.locator('[data-playlist-active-speed="true"]')).toContainText('۲x');
+
+    // 4. Reload and verify both fade-out choice & custom Quran playlist persisted
+    await page.reload();
+    const persisted = await page.evaluate(() => {
+      const fade = localStorage.getItem('noor_adhan_fadeout_enabled_v1');
+      const lists = JSON.parse(localStorage.getItem('noor_quran_playlists_v1') || '[]');
+      const mine = lists.find((x: { name: string }) => x.name === 'تلاوت صبح ۲x من');
+      return {
+        fade,
+        found: Boolean(mine),
+        speed: mine?.speed,
+        endBehavior: mine?.endBehavior,
+        surahs: mine?.surahNumbers,
+      };
+    });
+    expect(persisted).toEqual({
+      fade: 'false',
+      found: true,
+      speed: 2,
+      endBehavior: 'stop',
+      surahs: [36, 67, 56],
+    });
+    expect(pageErrors).toEqual([]);
+  });
 });

@@ -236,6 +236,11 @@ public class NoorAlarmPlugin extends Plugin {
         String audioUrl = call.getString("audioUrl", "");
         Integer durationObj = call.getInt("durationSeconds", 0);
         int durationSeconds = durationObj != null ? durationObj : 0;
+        Boolean fadeOutObj = call.getBoolean("fadeOutEnabled");
+        if (fadeOutObj != null) {
+            getContext().getSharedPreferences("noor_widget_prefs", Context.MODE_PRIVATE)
+                .edit().putBoolean("adhan_fadeout_enabled", fadeOutObj).apply();
+        }
         Float rateObj = call.getFloat("playbackRate", 1.0f);
         float reqRate = rateObj != null ? rateObj : 1.0f;
         getContext().getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE)
@@ -347,6 +352,8 @@ public class NoorAlarmPlugin extends Plugin {
         Boolean weatherObj = call.getBoolean("showWeather");
         if (weatherObj != null) ed.putBoolean("header_notif_weather_enabled", weatherObj);
         if (call.getString("badgeMode") != null) ed.putString("header_notif_badge_mode", call.getString("badgeMode"));
+        Boolean fadeCfgObj = call.getBoolean("fadeOutEnabled");
+        if (fadeCfgObj != null) ed.putBoolean("adhan_fadeout_enabled", fadeCfgObj);
         Integer hijriOffObj = call.getInt("hijriOffsetDays");
         if (hijriOffObj != null) ed.putInt("hijri_offset_days", Math.max(-1, Math.min(1, hijriOffObj)));
         if (call.getString("cityName") != null) ed.putString("city_plain", call.getString("cityName"));
@@ -769,6 +776,11 @@ public class NoorAlarmPlugin extends Plugin {
         srv.putExtra("adhanId", adhanId);
         srv.putExtra("audioUrl", call.getString("audioUrl", ""));
         srv.putExtra("durationSeconds", durationSeconds != null ? durationSeconds : 15);
+        Boolean prevFadeObj = call.getBoolean("fadeOutEnabled");
+        boolean prevFade = prevFadeObj != null
+            ? prevFadeObj
+            : ctx.getSharedPreferences("noor_widget_prefs", Context.MODE_PRIVATE).getBoolean("adhan_fadeout_enabled", true);
+        srv.putExtra("fadeOutEnabled", prevFade);
         srv.putExtra("volumePercent", volumePercent != null ? volumePercent : 95);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ctx.startForegroundService(srv);
