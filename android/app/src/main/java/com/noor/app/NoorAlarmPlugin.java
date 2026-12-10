@@ -346,6 +346,9 @@ public class NoorAlarmPlugin extends Plugin {
         if (enabledObj != null) ed.putBoolean("header_notif_enabled", enabledObj);
         Boolean weatherObj = call.getBoolean("showWeather");
         if (weatherObj != null) ed.putBoolean("header_notif_weather_enabled", weatherObj);
+        if (call.getString("badgeMode") != null) ed.putString("header_notif_badge_mode", call.getString("badgeMode"));
+        Integer hijriOffObj = call.getInt("hijriOffsetDays");
+        if (hijriOffObj != null) ed.putInt("hijri_offset_days", Math.max(-1, Math.min(1, hijriOffObj)));
         if (call.getString("cityName") != null) ed.putString("city_plain", call.getString("cityName"));
         if (call.getString("weatherBadge") != null) ed.putString("weather_badge", call.getString("weatherBadge"));
         if (call.getString("hijriText") != null) ed.putString("hijri_text", call.getString("hijriText"));

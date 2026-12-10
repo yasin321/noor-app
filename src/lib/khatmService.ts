@@ -330,6 +330,7 @@ function buildLocalSnapshot(
 
 async function canUseCloudRpc(userId?: string | null): Promise<boolean> {
   if (!isSupabaseConfigured) return false;
+  if (import.meta.env?.MODE === 'test' || String(import.meta.env?.VITE_SUPABASE_URL ?? '').includes('test.supabase.co')) return false;
   if (userId && userId.startsWith('local_')) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   return true;

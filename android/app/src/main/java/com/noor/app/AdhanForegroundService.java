@@ -411,6 +411,8 @@ public class AdhanForegroundService extends Service {
                 mp.setOnCompletionListener(player -> stopAlarmAndCloseUi());
 
                 final float safeRate = playbackRate;
+                final float safeVol = vol;
+                final int targetDurationSec = durationSeconds;
                 final Runnable applyRateAndStart = () -> {
                     synchronized (PLAYER_LOCK) {
                         if (activePlayer != mp) {
@@ -425,6 +427,35 @@ public class AdhanForegroundService extends Service {
                                 params.setPitch(1.0f);
                                 mp.setPlaybackParams(params);
                             }
+                            if (!isPreOrPostChantOrSurah && targetDurationSec > 0) {
+                                final long totalMs = targetDurationSec * 1000L;
+                                final long fadeMs = totalMs >= 6000L ? 2500L : 0L;
+                                if (fadeMs > 0L) {
+                                    final int steps = 10;
+                                    final long stepDelay = fadeMs / steps;
+                                    final int[] stepIdx = new int[]{0};
+                                    final Runnable fadeTick = new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            synchronized (PLAYER_LOCK) {
+                                                if (activePlayer != mp) return;
+                                                stepIdx[0]++;
+                                                float ratio = Math.max(0.02f, 1.0f - (stepIdx[0] / (float) steps));
+                                                try {
+                                                    float v = safeVol * ratio;
+                                                    mp.setVolume(v, v);
+                                                } catch (Exception ignored) {}
+                                                if (stepIdx[0] < steps) {
+                                                    stopHandler.postDelayed(this, stepDelay);
+                                                }
+                                            }
+                                        }
+                                    };
+                                    stopHandler.postDelayed(fadeTick, totalMs - fadeMs);
+                                }
+                                stopRunnable = () -> stopAlarmAndCloseUi();
+                                stopHandler.postDelayed(stopRunnable, totalMs);
+                            }
                         } catch (Exception ignored) {}
                     }
                 };
@@ -432,7 +463,6 @@ public class AdhanForegroundService extends Service {
                 final String offlineEmergencyAsset = isPreOrPostChantOrSurah
                         ? "public/adhans/rabbana.mp3"
                         : "public/adhans/ahlolbait_01.mp3";
-                final float safeVol = vol;
 
                 if (usingRemoteStream) {
                     final boolean[] streamHandled = new boolean[]{false};
@@ -481,10 +511,7 @@ public class AdhanForegroundService extends Service {
                     applyRateAndStart.run();
                 }
 
-                if (!isPreOrPostChantOrSurah && durationSeconds > 0) {
-                    stopRunnable = () -> stopAlarmAndCloseUi();
-                    stopHandler.postDelayed(stopRunnable, durationSeconds * 1000L);
-                }
+                // Duration cutoff & fade-out are armed strictly inside applyRateAndStart upon real mp.start()
             } catch (Exception e) {
                 stopAlarmAndCloseUi();
             }

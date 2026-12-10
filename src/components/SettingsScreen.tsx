@@ -27,8 +27,10 @@ import { themes, getAllThemes } from '@/lib/themes';
 import {
   adhans, getAllAdhans, getDownloadedAdhanIds, syncNativeDownloadedAdhans, downloadAndCacheAdhan,
   playAdhanPreview, stopAdhanPreview, getAdhanDurationMode, setAdhanDurationMode,
-  getAdhanDurationSeconds, type Adhan, type AdhanPlaybackDurationMode
+  getAdhanDurationSeconds, getAdhanDurationLabelFa, type Adhan, type AdhanPlaybackDurationMode
 } from '@/lib/adhans';
+import { AdhanDurationDial } from '@/components/AdhanDurationDial';
+import { getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
 import {
   loadAudioRotationSettings,
   updateChannelRotation,
@@ -44,13 +46,11 @@ import {
 } from '@/lib/audioRotationEngine';
 import { CITIES, getCityById, getCityDisplayName, getCountryDisplayName, getGuestCityId, setGuestCityId, findNearestCity, saveCustomGpsCoords, getCustomGpsCoords, clearCustomGpsCoords, type City, type CityRegion } from '@/lib/cities';
 import { NoorAlarm, cancelAllScheduledNotifications, rescheduleAllReminders, checkPermission, requestPermission } from '@/lib/reminderService';
-import {
-  HEADER_NOTIF_CHANGED_EVENT,
+import { HEADER_NOTIF_CHANGED_EVENT,
   loadHeaderNotifConfig,
   saveHeaderNotifConfig,
   syncPersistentHeaderNotificationFromStorage,
-  type PersistentHeaderNotifConfig,
-} from '@/lib/persistentHeaderNotification';
+  type PersistentHeaderNotifConfig, getHeaderBadgeMode, setHeaderBadgeMode, type HeaderStatusBadgeMode } from '@/lib/persistentHeaderNotification';
 import { getAvailableMethods, getRecommendedMethodForCountry, getAsrMadhab, saveAsrMadhab, getNightPrayerConfig, saveNightPrayerConfig, getPrayerManualOffsets, savePrayerManualOffsets, hasNonZeroManualOffsets, type AsrMadhab, type NightPrayerConfig, type PrayerManualOffsets } from '@/lib/prayerTimes';
 import { getSpiritualDashboardStats, type PeriodRange } from '@/lib/tasbihStorage';
 import { getDhikr } from '@/lib/dhikrLibrary';
@@ -421,10 +421,20 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const [guestAdhanId, setGuestAdhanId] = useState(getGuestAdhanId());
   const [downloadedAdhans, setDownloadedAdhans] = useState<string[]>(() => getDownloadedAdhanIds());
   const [headerNotifCfg, setHeaderNotifCfg] = useState<PersistentHeaderNotifConfig>(() => loadHeaderNotifConfig());
+  const [headerBadgeMode, setHeaderBadgeModeState] = useState<HeaderStatusBadgeMode>(() => getHeaderBadgeMode());
+  const [hijriOffset, setHijriOffsetState] = useState<HijriOffsetDays>(() => getHijriOffsetDays());
   useEffect(() => {
-    const onHeaderChanged = () => setHeaderNotifCfg(loadHeaderNotifConfig());
+    const onHeaderChanged = () => {
+      setHeaderNotifCfg(loadHeaderNotifConfig());
+      setHeaderBadgeModeState(getHeaderBadgeMode());
+    };
+    const onHijriChanged = () => setHijriOffsetState(getHijriOffsetDays());
     window.addEventListener(HEADER_NOTIF_CHANGED_EVENT, onHeaderChanged);
-    return () => window.removeEventListener(HEADER_NOTIF_CHANGED_EVENT, onHeaderChanged);
+    window.addEventListener(HIJRI_OFFSET_CHANGED_EVENT, onHijriChanged);
+    return () => {
+      window.removeEventListener(HEADER_NOTIF_CHANGED_EVENT, onHeaderChanged);
+      window.removeEventListener(HIJRI_OFFSET_CHANGED_EVENT, onHijriChanged);
+    };
   }, []);
   const [rotationSettings, setRotationSettings] = useState<AudioRotationSettings>(() => loadAudioRotationSettings());
   useEffect(() => {
@@ -1476,7 +1486,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       setAdhanDurationMode(m);
       window.dispatchEvent(new Event('noor-adhan-config-changed'));
       void rescheduleAllReminders(notifEnabled);
-      const label = m === '10s' ? '۱۰ ثانیه اول (خلاصه)' : m === '30s' ? '۳۰ ثانیه اول (ملایم)' : 'پخش کامل اذان';
+      const label = getAdhanDurationLabelFa(m);
       setAdhanNotice(`✨ مدت پخش اذان روی «${label}» تنظیم شد.`);
     };
 
@@ -1537,7 +1547,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                 const chosenObj = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30');
                 const chosenId = chosenObj?.id || 'ahlolbait_30';
                 const durSec = getAdhanDurationSeconds(durationMode);
-                const durLabel = durSec === 10 ? '۱۰ ثانیه اول' : durSec === 30 ? '۳۰ ثانیه اول' : 'اذان کامل';
+                const durLabel = getAdhanDurationLabelFa(durationMode);
                 if (Capacitor.isNativePlatform()) {
                   await NoorAlarm.scheduleNativeAlarm({
                     id: 70998,
@@ -1606,53 +1616,40 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           </div>
         )}
 
-        <div
-          className="mb-5 p-4 rounded-3xl border space-y-3"
-          style={{
-            borderColor: `color-mix(in srgb, ${theme.primary} 35%, ${theme.border})`,
-            background: `radial-gradient(circle at top right, color-mix(in srgb, ${theme.primary} 14%, transparent), ${theme.surface})`,
-          }}
-        >
-          <div>
-            <h2 className="text-sm font-black text-app">⏱️ مدت پخش اذان</h2>
-            <p className="text-[11px] text-muted mt-0.5">
-              انتخاب کنید موقع اذان، کل اذان پخش شود یا فقط ۱۰ ثانیه اول
-            </p>
-          </div>
-
-          <div
-            className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl"
-            style={{ background: theme.bg, border: `1px solid ${theme.border}` }}
-          >
-            {[
-              { id: 'full' as AdhanPlaybackDurationMode, title: 'اذان کامل', sub: 'پخش تا انتها' },
-              { id: '10s' as AdhanPlaybackDurationMode, title: '۱۰ ثانیه اول', sub: 'فقط تکبیر اول' },
-              { id: '30s' as AdhanPlaybackDurationMode, title: '۳۰ ثانیه اول', sub: 'نیمه اول اذان' },
-            ].map((opt) => {
-              const active = durationMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleChangeDurationMode(opt.id)}
-                  className="py-2.5 px-2 rounded-xl text-center transition-all"
-                  style={{
-                    background: active ? theme.primary : 'transparent',
-                    color: active ? theme.bg : theme.text,
-                  }}
-                >
-                  <span className="text-xs font-black block">{opt.title}</span>
-                  <span
-                    className="text-[10px] block mt-0.5"
-                    style={{ color: active ? theme.bg : theme.textMuted, opacity: active ? 0.9 : 0.75 }}
-                  >
-                    {opt.sub}
-                  </span>
-                </button>
+        <AdhanDurationDial
+          value={durationMode}
+          onChange={handleChangeDurationMode}
+          reciterLabel={getAllAdhans().find((a) => a.id === selectedAdhanId)?.nameFa}
+          isPreviewing={Boolean(previewingId)}
+          onTestPreview={async () => {
+            if (previewingId) {
+              await stopAdhanPreview();
+              setPreviewingId(null);
+              return;
+            }
+            const targetAdhan =
+              resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), selectedAdhanId) ||
+              getAllAdhans().find((a) => a.id === selectedAdhanId) ||
+              adhans[0];
+            if (!targetAdhan) return;
+            setPreviewingId(targetAdhan.id);
+            const dur = getAdhanDurationSeconds(durationMode);
+            try {
+              await playAdhanPreview(
+                targetAdhan,
+                dur,
+                100,
+                () => setPreviewingId((prev) => (prev === targetAdhan.id ? null : prev)),
+                (errMsg) => {
+                  setPreviewingId(null);
+                  setAdhanNotice(errMsg);
+                }
               );
-            })}
-          </div>
-        </div>
+            } catch {
+              setPreviewingId(null);
+            }
+          }}
+        />
 
         {(() => {
           const adhanRot = rotationSettings.adhan;
@@ -2287,6 +2284,86 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                   </span>
                 </button>
               </div>
+
+              {headerNotifCfg.enabled && (
+                <div
+                  data-header-badge-mode="true"
+                  className="pt-2 border-t space-y-2.5"
+                  style={{ borderColor: theme.border }}
+                >
+                  <div>
+                    <p className="text-[11px] font-bold text-app mb-1.5">عدد نوار بالای گوشی</p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'ramadan_smart', label: '🌙 هوشمند رمضانی' },
+                          { id: 'jalali', label: '📅 روز شمسی' },
+                          { id: 'hijri', label: '✨ روز قمری' },
+                        ] as { id: HeaderStatusBadgeMode; label: string }[]
+                      ).map((opt) => {
+                        const active = headerBadgeMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-badge-mode-opt={opt.id}
+                            aria-pressed={active}
+                            onClick={async () => {
+                              const nextM = setHeaderBadgeMode(opt.id);
+                              setHeaderBadgeModeState(nextM);
+                              await syncPersistentHeaderNotificationFromStorage({ badgeMode: nextM });
+                              setPermFeedback(`عدد نوار بالا روی «${opt.label}» تنظیم شد.`);
+                            }}
+                            className="py-1.5 px-1.5 rounded-lg border text-[10px] font-black text-center transition-all active:scale-95"
+                            style={{
+                              background: active ? 'rgba(251, 191, 36, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                              borderColor: active ? '#FBBF24' : theme.border,
+                              color: active ? '#FEF08A' : theme.textMuted,
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-app">تنظیم دقیق هلال ماه قمری</p>
+                      <p className="text-[10px] text-muted">انطباق روز رمضان و مناسبت‌ها با رؤیت هلال</p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0" data-hijri-offset-control="true">
+                      {([-1, 0, 1] as HijriOffsetDays[]).map((off) => {
+                        const active = hijriOffset === off;
+                        const lbl = off === -1 ? '−۱ روز' : off === 1 ? '+۱ روز' : 'پیش‌فرض';
+                        return (
+                          <button
+                            key={off}
+                            type="button"
+                            data-hijri-offset={String(off)}
+                            aria-pressed={active}
+                            onClick={async () => {
+                              const savedOff = setHijriOffsetDays(off);
+                              setHijriOffsetState(savedOff);
+                              await syncPersistentHeaderNotificationFromStorage({ hijriOffsetDays: savedOff });
+                              setPermFeedback(`تنظیم هلال ماه قمری روی «${lbl}» ذخیره شد.`);
+                            }}
+                            className="px-2 py-1 rounded-lg border text-[10px] font-black transition-all active:scale-95"
+                            style={{
+                              background: active ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255, 255, 255, 0.04)',
+                              borderColor: active ? '#34D399' : theme.border,
+                              color: active ? '#A7F3D0' : theme.textMuted,
+                            }}
+                          >
+                            {lbl}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {headerNotifCfg.enabled && (
                 <div

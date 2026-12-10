@@ -22,19 +22,43 @@ export type Adhan = {
   isFeatured?: boolean;
 };
 
-export type AdhanPlaybackDurationMode = 'full' | '10s' | '30s';
+export type AdhanPlaybackDurationMode = '10s' | '20s' | '30s' | '45s' | '60s' | '90s' | '120s' | 'full';
 
+export interface AdhanDurationStop {
+  mode: AdhanPlaybackDurationMode;
+  seconds: number;
+  shortFa: string;
+  labelFa: string;
+  descFa: string;
+}
+
+export const ADHAN_DURATION_STOPS: AdhanDurationStop[] = [
+  { mode: '10s', seconds: 10, shortFa: '۱۰ ث', labelFa: '۱۰ ثانیه', descFa: 'فقط تکبیر اول (الله‌اکبر)' },
+  { mode: '20s', seconds: 20, shortFa: '۲۰ ث', labelFa: '۲۰ ثانیه', descFa: 'تکبیر و آغاز شهادتین' },
+  { mode: '30s', seconds: 30, shortFa: '۳۰ ث', labelFa: '۳۰ ثانیه', descFa: 'تا پایان شهادتین (ملایم)' },
+  { mode: '45s', seconds: 45, shortFa: '۴۵ ث', labelFa: '۴۵ ثانیه', descFa: 'شهادتین و آغاز حی‌علی‌الصلاة' },
+  { mode: '60s', seconds: 60, shortFa: '۱ دق', labelFa: '۱ دقیقه', descFa: 'بخش اصلی اذان' },
+  { mode: '90s', seconds: 90, shortFa: '۱:۳۰', labelFa: '۱ دقیقه و ۳۰ ثانیه', descFa: 'اذان نیمه‌کامل' },
+  { mode: '120s', seconds: 120, shortFa: '۲ دق', labelFa: '۲ دقیقه', descFa: 'پخش طولانی اذان' },
+  { mode: 'full', seconds: 0, shortFa: 'کامل', labelFa: 'اذان کامل', descFa: 'پخش کامل تا انتها' },
+];
+
+const VALID_DURATION_MODES = new Set<string>(ADHAN_DURATION_STOPS.map((s) => s.mode));
 const ADHAN_DURATION_MODE_KEY = 'noor_adhan_duration_mode_v1';
 const DOWNLOADED_ADHANS_KEY = 'noor_downloaded_adhan_ids_v1';
 
 export function getAdhanDurationMode(): AdhanPlaybackDurationMode {
   try {
     const val = localStorage.getItem(ADHAN_DURATION_MODE_KEY);
-    if (val === '10s' || val === '30s' || val === 'full') return val;
+    if (val && VALID_DURATION_MODES.has(val)) return val as AdhanPlaybackDurationMode;
     return 'full';
   } catch {
     return 'full';
   }
+}
+
+export function getAdhanDurationLabelFa(mode: AdhanPlaybackDurationMode = getAdhanDurationMode()): string {
+  return ADHAN_DURATION_STOPS.find((s) => s.mode === mode)?.labelFa || 'اذان کامل';
 }
 
 export function setAdhanDurationMode(mode: AdhanPlaybackDurationMode): void {
@@ -57,9 +81,7 @@ export function setAdhanDurationMode(mode: AdhanPlaybackDurationMode): void {
 }
 
 export function getAdhanDurationSeconds(mode: AdhanPlaybackDurationMode = getAdhanDurationMode()): number {
-  if (mode === '10s') return 10;
-  if (mode === '30s') return 30;
-  return 0;
+  return ADHAN_DURATION_STOPS.find((s) => s.mode === mode)?.seconds ?? 0;
 }
 
 interface NativeAdhanBridge {
@@ -810,11 +832,30 @@ export async function playAdhanPreview(
   tryPlayUrlIndex(0);
 
   if (maxDurationSec > 0) {
+    const totalMs = maxDurationSec * 1000;
+    const fadeStartMs = totalMs >= 5000 ? totalMs - 2000 : 0;
+    if (fadeStartMs > 0) {
+      setTimeout(() => {
+        if (myToken !== currentSessionToken || !singletonAudio) return;
+        const baseVol = singletonAudio.volume;
+        let step = 0;
+        const fadeIv = setInterval(() => {
+          step++;
+          if (myToken !== currentSessionToken || !singletonAudio || step >= 10) {
+            clearInterval(fadeIv);
+            return;
+          }
+          try {
+            singletonAudio.volume = Math.max(0.02, baseVol * (1 - step / 10));
+          } catch {}
+        }, 190);
+      }, fadeStartMs);
+    }
     stopTimerId = setTimeout(() => {
       if (myToken === currentSessionToken) {
         void stopAdhanPreview();
         if (finalCallback) finalCallback();
       }
-    }, maxDurationSec * 1000);
+    }, totalMs);
   }
 }

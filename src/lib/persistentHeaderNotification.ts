@@ -5,14 +5,17 @@ import { getCityById, getGuestCityId, getCustomGpsCoords } from '@/lib/cities';
 import { calculatePrayerTimes } from '@/lib/prayerTimes';
 import { formatTempValue, getTemperatureUnit, type LiveWeatherData, type WeatherConditionType } from '@/lib/weatherService';
 import { toFaDigits } from '@/lib/jalali';
+import { getHijriOffsetDays, getHijriParts } from '@/lib/hijriCalendar';
 
 export const HEADER_NOTIF_CONFIG_KEY = 'noor_persistent_header_notif_v1';
 export const HEADER_NOTIF_CHANGED_EVENT = 'noor-header-notif-changed';
+export const HEADER_BADGE_MODE_KEY = 'noor_header_badge_mode_v1';
 export const ADHAN_BELLS_STORAGE_KEY = 'noor_adhan_bells_v1';
 export const ADHAN_BELLS_CHANGED_EVENT = 'noor-adhan-bells-changed';
 
 export type PrayerBellKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export type AdhanBellsMap = Record<PrayerBellKey, boolean>;
+export type HeaderStatusBadgeMode = 'jalali' | 'ramadan_smart' | 'hijri';
 
 export const DEFAULT_ADHAN_BELLS: AdhanBellsMap = {
   fajr: true,
@@ -60,6 +63,28 @@ export function saveHeaderNotifConfig(
     }
   } catch {}
   return next;
+}
+
+export function getHeaderBadgeMode(): HeaderStatusBadgeMode {
+  try {
+    const raw = localStorage.getItem(HEADER_BADGE_MODE_KEY);
+    if (raw === 'jalali' || raw === 'ramadan_smart' || raw === 'hijri') return raw;
+    return 'ramadan_smart';
+  } catch {
+    return 'ramadan_smart';
+  }
+}
+
+export function setHeaderBadgeMode(mode: HeaderStatusBadgeMode): HeaderStatusBadgeMode {
+  const clean: HeaderStatusBadgeMode =
+    mode === 'jalali' || mode === 'hijri' || mode === 'ramadan_smart' ? mode : 'ramadan_smart';
+  try {
+    localStorage.setItem(HEADER_BADGE_MODE_KEY, clean);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(HEADER_NOTIF_CHANGED_EVENT, { detail: loadHeaderNotifConfig() }));
+    }
+  } catch {}
+  return clean;
 }
 
 export function loadSavedAdhanBells(): AdhanBellsMap {
@@ -161,18 +186,11 @@ export function getPassiveCachedWeatherBadge(
   }
 }
 
-function getShortHijriDate(lang: 'fa' | 'en' | 'es'): string {
-  try {
-    const locale = lang === 'fa' ? 'fa-IR-u-ca-islamic-civil' : lang === 'es' ? 'es-ES-u-ca-islamic-civil' : 'en-US-u-ca-islamic-civil';
-    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-  } catch {
-    return '';
-  }
-}
-
 export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
   enabled?: boolean;
   showWeather?: boolean;
+  badgeMode?: HeaderStatusBadgeMode;
+  hijriOffsetDays?: number;
   cityName?: string;
   lang?: 'fa' | 'en' | 'es';
   lat?: number;
@@ -192,6 +210,8 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
     const cfg = loadHeaderNotifConfig();
     const enabled = overrides?.enabled !== undefined ? overrides.enabled : cfg.enabled;
     const showWeather = overrides?.showWeather !== undefined ? overrides.showWeather : cfg.showWeather;
+    const badgeMode = overrides?.badgeMode ?? getHeaderBadgeMode();
+    const hijriOffsetDays = overrides?.hijriOffsetDays ?? getHijriOffsetDays();
 
     const lang: 'fa' | 'en' | 'es' =
       overrides?.lang ||
@@ -213,11 +233,14 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
     }
 
     const weatherBadge = showWeather ? getPassiveCachedWeatherBadge(lat, lng, lang) : '';
-    const hijriText = getShortHijriDate(lang);
+    const hijri = getHijriParts(new Date(), hijriOffsetDays);
+    const hijriText = lang === 'fa' ? hijri.formattedFa : lang === 'es' ? hijri.formattedEs : hijri.formattedEn;
 
     await NoorAlarm.configurePersistentHeaderNotification?.({
       enabled,
       showWeather,
+      badgeMode,
+      hijriOffsetDays,
       cityName,
       weatherBadge,
       hijriText,

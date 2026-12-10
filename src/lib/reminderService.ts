@@ -39,6 +39,8 @@ export interface NoorAlarmPluginInterface {
   updatePrayerWidget(options: { nextPrayerText: string; subtitleText: string; titleText?: string; fajr?: string; sunrise?: string; dhuhr?: string; maghrib?: string; midnight?: string; lang?: string; dateText?: string }): Promise<void>;
   setAppLanguage?(options: { lang: 'fa' | 'en' | 'es' }): Promise<{ lang: string }>;
   configurePersistentHeaderNotification?(options: {
+    badgeMode?: string;
+    hijriOffsetDays?: number;
     enabled: boolean;
     showWeather: boolean;
     cityName?: string;
@@ -732,3 +734,5 @@ export function setAlarmPlaybackSpeed(speed: number): void {
     localStorage.setItem(ALARM_SPEED_KEY, String(speed));
   } catch {}
 }
+
+export const resolveAdhanAudioForReminder = resolvePrayerAlarmParams;

@@ -220,4 +220,47 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('5. Rotary Adhan Duration Dial (preset + keyboard snap) & Ramadan Badge + Crescent Offset persist across reload', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.addInitScript(() => {
+      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
+    });
+    await blockExternalNetwork(page, 'abort');
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'تنظیمات', exact: true }).click();
+
+    const headerCard = page.locator('[data-header-notif-toggle="true"]');
+    await headerCard.getByRole('switch').first().click();
+    await page.locator('[data-badge-mode-opt="hijri"]').click();
+    await page.locator('[data-hijri-offset="1"]').click();
+    await expect(page.locator('[data-badge-mode-opt="hijri"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-hijri-offset="1"]')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.locator('button').filter({ hasText: /کریم منصوری|منصوری|تنوع خودکار|مؤذن/ }).first().click();
+    const dial = page.locator('[data-adhan-duration-dial="true"]');
+    await expect(dial).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await dial.locator('[data-dial-preset="30s"]').click();
+    await expect(dial.locator('[data-dial-value-label="true"]')).toContainText('۳۰ ثانیه');
+
+    const slider = dial.getByRole('slider', { name: 'مدت پخش اذان' });
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(dial.locator('[data-dial-value-label="true"]')).toContainText('۴۵ ثانیه');
+
+    await page.reload();
+    const saved = await page.evaluate(() => ({
+      dur: localStorage.getItem('noor_adhan_duration_mode_v1'),
+      badge: localStorage.getItem('noor_header_badge_mode_v1'),
+      offset: localStorage.getItem('noor_hijri_offset_days_v1'),
+    }));
+    expect(saved).toEqual({ dur: '45s', badge: 'hijri', offset: '1' });
+    expect(pageErrors).toEqual([]);
+  });
 });
