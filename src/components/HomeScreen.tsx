@@ -12,6 +12,7 @@ import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, B
 import { useTheme } from '@/hooks/useTheme';
 import { HomeActiveKhatmStrip } from '@/components/KhatmEntryCards';
 import { HomeMoodStrip } from '@/components/HomeMoodStrip';
+import { FaslNoorHomeStrip } from '@/components/FaslNoorHomeStrip';
 import type { MoodId } from '@/data/moodGuidanceCatalog';
 const MoodGuidanceModal = lazy(() => import('@/components/MoodGuidanceModal'));
 import { useBackHandler } from '@/lib/backNavigation';
@@ -436,6 +437,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     window.addEventListener('storage', syncCity);
     window.addEventListener('noor-city-changed', syncCity);
     window.addEventListener('noor-hero-config-changed', syncCity);
+    window.addEventListener('noor-hijri-offset-changed', syncCity);
     return () => {
       clearInterval(timer);
       window.removeEventListener('storage', syncCity);
@@ -916,6 +918,15 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
             onClick={() => setShowCalendar(true)}
           />
         </div>
+
+        <FaslNoorHomeStrip
+          now={now}
+          onOpenCalendar={() => setShowCalendar(true)}
+          onOpenFaslSettings={() => {
+            try { sessionStorage.setItem('noor_open_settings_section', 'fasl_noor'); } catch {}
+            onNavigate('settings');
+          }}
+        />
 
         {/* ۳. داک ۴ آیکونی شیشه‌ای ۲۰۲۶ */}
         <div className="grid grid-cols-4 gap-2.5">

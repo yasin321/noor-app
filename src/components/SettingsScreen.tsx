@@ -30,6 +30,8 @@ import {
   getAdhanDurationSeconds, getAdhanDurationLabelFa, getAdhanFadeOutEnabled, setAdhanFadeOutEnabled, type Adhan, type AdhanPlaybackDurationMode
 } from '@/lib/adhans';
 import { AdhanDurationDial } from '@/components/AdhanDurationDial';
+import { FaslNoorSettingsSection } from '@/components/FaslNoorSettingsSection';
+import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
 import { getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
 import {
   loadAudioRotationSettings,
@@ -81,7 +83,7 @@ function setGuestNotifEnabled(enabled: boolean): void {
   try { localStorage.setItem(GUEST_NOTIF_KEY, enabled ? 'true' : 'false'); } catch {}
 }
 
-type SettingsSection = 'main' | 'language' | 'typography' | 'adhan' | 'city' | 'method' | 'theme' | 'customize' | 'neshan' | 'backup' | 'logs';
+type SettingsSection = 'main' | 'language' | 'typography' | 'adhan' | 'city' | 'method' | 'theme' | 'customize' | 'neshan' | 'backup' | 'logs' | 'fasl_noor';
 
 const FONT_OPTIONS = [
   { id: 'Vazirmatn', nameFa: 'وزیرمتن (پیش‌فرض)', desc: 'بهترین خوانایی در رابط کاربری مدرن', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
@@ -408,7 +410,22 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   const [copiedEmailToast, setCopiedEmailToast] = useState(false);
   const [showAdhanStudioInSettings, setShowAdhanStudioInSettings] = useState(false);
   const { profile, signOut, updateProfile, user, deleteAccount } = useAuth();
-  const [section, setSection] = useState<SettingsSection>('main');
+  const [section, setSection] = useState<SettingsSection>(() => {
+    try {
+      const pending = sessionStorage.getItem('noor_open_settings_section');
+      if (pending === 'fasl_noor') {
+        sessionStorage.removeItem('noor_open_settings_section');
+        return 'fasl_noor';
+      }
+    } catch {}
+    return 'main';
+  });
+  const [faslEnabled, setFaslEnabled] = useState<boolean>(() => loadFaslNoorConfig().masterEnabled);
+  useEffect(() => {
+    const onFasl = () => setFaslEnabled(loadFaslNoorConfig().masterEnabled);
+    window.addEventListener(FASL_NOOR_CHANGED_EVENT, onFasl);
+    return () => window.removeEventListener(FASL_NOOR_CHANGED_EVENT, onFasl);
+  }, []);
 
   const [guestCityId, setGuestCityIdState] = useState(getGuestCityId());
   const [citySearch, setCitySearch] = useState('');
@@ -1481,6 +1498,10 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   }
 
   // ۸. زیرصفحه کلکسیون مؤذنان (ایران، مصر، ترکیه، حرمین) + انتخاب مدت پخش
+  if (section === 'fasl_noor') {
+    return <FaslNoorSettingsSection onBack={() => setSection('main')} notifEnabled={notifEnabled} />;
+  }
+
   if (section === 'adhan') {
     const handleChangeDurationMode = (m: AdhanPlaybackDurationMode) => {
       setDurationModeState(m);
@@ -2082,6 +2103,15 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           value={rotationSettings.adhan.enabled ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.adhan.interval)})` : selectedAdhanObj.reciter.replace('مرحوم ', '').replace('استاد ', '')}
           onClick={() => setSection('adhan')}
         />
+        <div data-settings-fasl-noor="true">
+          <RowItem
+            icon={Crown}
+            title="🌙 فصل نور (رجب، شعبان و رمضان)"
+            value={faslEnabled ? 'فعال · دعای بعد از اذان' : 'اختیاری · والپیپر و دعای ماه‌ها'}
+            onClick={() => setSection('fasl_noor')}
+            accent
+          />
+        </div>
         <RowItem
           icon={MapPin}
           title={t('settings.rowCity')}

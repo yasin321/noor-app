@@ -53,8 +53,10 @@ describe('Hero Horizon Gallery — 40 Unique Verified Offline Photos (Shrines, O
     expect(resolveOccasionHeroDesign(new Date(2026, 2, 17, 19, 0), 'maghrib', { month: 5, day: 6 }).id).toBe('occ_iran_chaharshanbe');
 
     // ماه‌های رجب، شعبان، رمضان (هلال، افطار، قدر) و محرم/عاشورا
-    expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 10, 0), 'dhuhr', { month: 7, day: 13 }).id).toBe('occ_rajab_raghaib');
-    expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 10, 0), 'dhuhr', { month: 8, day: 15 }).id).toBe('occ_shaban_celebration');
+    expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 10, 0), 'dhuhr', { month: 7, day: 13 }).id).toBe('shrine_najaf_ali');
+    expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 10, 0), 'dhuhr', { month: 7, day: 5 }).id).toBe('occ_rajab_raghaib');
+    expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 10, 0), 'dhuhr', { month: 8, day: 15 }).id).toBe('occ_friday_mahdi');
+    expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 10, 0), 'dhuhr', { month: 8, day: 10 }).id).toBe('occ_shaban_celebration');
     expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 18, 0), 'maghrib', { month: 9, day: 12 }).id).toBe('occ_ramadan_iftar');
     expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 5, 0), 'fajr', { month: 9, day: 2 }).id).toBe('occ_ramadan_crescent');
     expect(resolveOccasionHeroDesign(new Date(2026, 5, 10, 22, 0), 'isha', { month: 9, day: 21 }).id).toBe('occ_laylat_al_qadr');

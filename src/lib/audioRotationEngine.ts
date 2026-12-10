@@ -1,4 +1,5 @@
 import { adhans, getAllAdhans, getDownloadedAdhanIds, type Adhan } from '@/lib/adhans';
+import { isMourningOccasionDay } from '@/data/shiaIranCalendarData';
 
 export const AUDIO_ROTATION_STORAGE_KEY = 'noor_audio_rotation_v1';
 export const AUDIO_ROTATION_CHANGED_EVENT = 'noor-audio-rotation-changed';
@@ -211,6 +212,18 @@ export function computeRotationStepIndex(
   }
 }
 
+const JOYOUS_ONLY_AUDIO_IDS = new Set<string>(['chant_rabbana_salli']);
+
+export function filterPoolForReligiousOccasion<T extends { id: string }>(
+  pool: T[],
+  targetDate: Date = new Date()
+): T[] {
+  if (!pool || pool.length <= 1) return pool;
+  if (!isMourningOccasionDay(targetDate)) return pool;
+  const filtered = pool.filter((item) => !JOYOUS_ONLY_AUDIO_IDS.has(item.id));
+  return filtered.length > 0 ? filtered : pool;
+}
+
 export function pickFromDynamicPool<T extends { id: string }>(
   channel: RotationChannel,
   pool: T[],
@@ -219,10 +232,14 @@ export function pickFromDynamicPool<T extends { id: string }>(
   prayerKey: string = 'dhuhr'
 ): T | null {
   if (!pool || pool.length === 0) return null;
-  if (pool.length === 1) return pool[0];
+  const activePool =
+    channel === 'pre_adhan' || channel === 'post_adhan'
+      ? filterPoolForReligiousOccasion(pool, targetDate)
+      : pool;
+  if (activePool.length === 1) return activePool[0];
 
   // Normalize stable base order by ID so dynamic additions/OTA syncs remain predictable
-  const orderedIds = Array.from(new Set(pool.map((item) => item.id))).sort();
+  const orderedIds = Array.from(new Set(activePool.map((item) => item.id))).sort();
   const len = orderedIds.length;
   const step = computeRotationStepIndex(cfg, targetDate, prayerKey);
   const round = Math.floor(step / len);
@@ -243,7 +260,7 @@ export function pickFromDynamicPool<T extends { id: string }>(
   }
 
   const chosenId = currentCycle[pos];
-  return pool.find((item) => item.id === chosenId) ?? pool[0];
+  return activePool.find((item) => item.id === chosenId) ?? activePool[0];
 }
 
 // Offline-safe dynamic Adhan pool: automatically includes all bundled + downloaded + OTA-downloaded adhans

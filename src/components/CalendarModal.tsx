@@ -6,6 +6,8 @@ import { Calendar, X, ChevronRight, ChevronLeft, Sparkles, ArrowLeftRight, Alert
 import { useTheme } from '@/hooks/useTheme';
 import { toJalaliShort, getJalaliWeekday, toFaDigits, jalaliMonths, jalaliToGregorian, getJalaliParts } from '@/lib/jalali';
 import { calculatePrayerTimes } from '@/lib/prayerTimes';
+import { getHijriParts, HIJRI_OFFSET_CHANGED_EVENT } from '@/lib/hijriCalendar';
+import { getDayOccasions, getDailyRecommendedDua, JALALI_IRAN_OCCASIONS as JALALI_OCCASIONS } from '@/data/shiaIranCalendarData';
 
 interface Props {
   cityLat: number;
@@ -24,109 +26,6 @@ const DAILY_WIRD: Record<number, { dayFa: string; imam: string; dhikr: string; c
   4: { dayFa: 'پنجشنبه', imam: 'متعلق به امام حسن عسکری (ع)', dhikr: 'لَا إِلَهَ إِلَّا اللَّهُ الْمَلِكُ الْحَقُّ الْمُبِينُ', count: 100, deed: 'فاتحه و خیرات برای والدین و اهل قبور و سلام شب جمعه در غروب' },
   5: { dayFa: 'جمعه', imam: 'متعلق به حضرت ولی‌عصر امام زمان (عج)', dhikr: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ وَعَجِّلْ فَرَجَهُمْ', count: 100, deed: 'تلاوت سوره صافات، دعای ندبه و صلوات ضراب اصفهانی در عصر جمعه' },
 };
-
-const JALALI_OCCASIONS: Record<string, Array<{ title: string; badge: string }>> = {
-  '1-1': [{ title: 'آغاز سال نو خورشیدی و عید باستانی نوروز (قرائت دعای تحویل سال)', badge: '🎉 عید ملی و باستانی' }],
-  '1-2': [{ title: 'عید نوروز — صله رحم و دید و بازدید خانواده', badge: '🌿 جشن نوروز' }],
-  '1-6': [{ title: 'روز امید و روز شادباش‌نویسی', badge: '✨ جشن ایرانی' }],
-  '1-12': [{ title: 'روز جمهوری اسلامی ایران', badge: '🇮🇷 مناسبت ملی' }],
-  '1-13': [{ title: 'جشن سیزده‌به‌در و روز طبیعت', badge: '🌱 جشن طبیعت' }],
-  '1-19': [{ title: 'جشن فروردینگان', badge: '✨ جشن ایرانی' }],
-  '1-25': [{ title: 'روز بزرگداشت عطار نیشابوری', badge: '📚 فرهنگ و ادب' }],
-  '2-1': [{ title: 'روز بزرگداشت سعدی شیرازی', badge: '📜 فرهنگ و ادب' }],
-  '2-2': [{ title: 'جشن اردیبهشتگان و روز زمین پاک', badge: '🌸 جشن ایرانی' }],
-  '2-3': [{ title: 'روز بزرگداشت شیخ بهایی', badge: '🕌 علم و عرفان' }],
-  '2-10': [{ title: 'روز ملی خلیج فارس', badge: '🌊 مناسبت ملی' }],
-  '2-12': [{ title: 'روز معلم و بزرگداشت استاد شهید مطهری', badge: '🎓 فرهنگ و دانش' }],
-  '2-25': [{ title: 'روز پاسداشت زبان فارسی و بزرگداشت حکیم ابوالقاسم فردوسی', badge: '📜 فرهنگ و ادب' }],
-  '2-28': [{ title: 'روز بزرگداشت حکیم عمر خیام', badge: '🌟 علم و ادب' }],
-  '3-3': [{ title: 'سالروز آزادسازی خرمشهر', badge: '🇮🇷 مناسبت ملی' }],
-  '3-4': [{ title: 'جشن خردادگان', badge: '💧 جشن ایرانی' }],
-  '3-14': [{ title: 'رحلت امام خمینی (ره)', badge: '🕯️ مناسبت رسمی' }],
-  '4-1': [{ title: 'جشن آب‌پاشونک و آغاز تابستان', badge: '☀️ جشن ایرانی' }],
-  '4-13': [{ title: 'جشن تیرگان و روز کمانگیر آرش', badge: '🏹 جشن باستانی' }],
-  '4-14': [{ title: 'روز قلم و اهل ادب', badge: '✒️ فرهنگ و ادب' }],
-  '5-7': [{ title: 'جشن امردادگان', badge: '🌿 جشن ایرانی' }],
-  '5-14': [{ title: 'سالروز صدور فرمان مشروطیت', badge: '📜 تاریخ ایران' }],
-  '6-1': [{ title: 'روز پزشک و بزرگداشت حکیم ابوعلی سینا', badge: '🩺 علم و دانش' }],
-  '6-4': [{ title: 'جشن شهریورگان', badge: '✨ جشن ایرانی' }],
-  '6-13': [{ title: 'روز بزرگداشت ابوریحان بیرونی', badge: '🔭 علم و نجوم' }],
-  '6-27': [{ title: 'روز شعر و ادب پارسی و بزرگداشت استاد شهریار', badge: '📖 فرهنگ و ادب' }],
-  '7-1': [{ title: 'آغاز پاییز و بازگشایی مدارس', badge: '🍁 آغاز مهر' }],
-  '7-8': [{ title: 'روز بزرگداشت مولوی', badge: '🕯️ عرفان و ادب' }],
-  '7-16': [{ title: 'جشن باستانی مهرگان', badge: '🌾 جشن باستانی' }],
-  '7-20': [{ title: 'روز بزرگداشت حافظ شیرازی (لسان‌الغیب)', badge: '📖 فرهنگ و ادب' }],
-  '8-1': [{ title: 'روز آمار و برنامه‌ریزی', badge: '📊 مناسبت روز' }],
-  '8-7': [{ title: 'پاسداشت میراث باستانی ایران', badge: '🏛️ تاریخ و فرهنگ' }],
-  '8-10': [{ title: 'جشن آبانگان (پاسداشت آب‌های پاک)', badge: '💧 جشن باستانی' }],
-  '8-13': [{ title: 'روز دانش‌آموز', badge: '🎓 مناسبت ملی' }],
-  '8-24': [{ title: 'روز کتاب و کتاب‌خوانی و بزرگداشت علامه طباطبایی (ره)', badge: '📚 علم و معرفت' }],
-  '9-9': [{ title: 'جشن آذرگان', badge: '🔥 جشن باستانی' }],
-  '9-16': [{ title: 'روز دانشجو', badge: '🎓 مناسبت ملی' }],
-  '9-25': [{ title: 'روز پژوهش و فناوری', badge: '🔬 علم و دانش' }],
-  '9-30': [{ title: 'شب یلدا (شب چله — بلندترین شب سال و صله رحم با خانواده)', badge: '🍉 جشن باستانی یلدا' }],
-  '10-1': [{ title: 'روز میلاد خورشید (خورروز) و آغاز زمستان', badge: '☀️ جشن دیگان' }],
-  '10-5': [{ title: 'روز ایمنی در برابر زلزله', badge: '🛡️ مناسبت ملی' }],
-  '11-2': [{ title: 'جشن بهمنگان', badge: '❄️ جشن ایرانی' }],
-  '11-10': [{ title: 'جشن باستانی سده', badge: '🔥 جشن باستانی' }],
-  '11-22': [{ title: 'سالروز پیروزی انقلاب اسلامی ایران', badge: '🇮🇷 مناسبت ملی' }],
-  '12-5': [{ title: 'جشن اسفندگان و روز بزرگداشت مهندس (خواجه نصیرالدین طوسی)', badge: '🌿 جشن ایرانی و علمی' }],
-  '12-15': [{ title: 'روز درختکاری و سرسبزی زمین', badge: '🌳 مناسبت ملی' }],
-  '12-29': [{ title: 'روز ملی شدن صنعت نفت ایران و پایان سال خورشیدی', badge: '🇮🇷 مناسبت ملی' }],
-};
-
-function getHijriOccasions(hijriDateStr: string): Array<{ title: string; badge: string }> {
-  const list: Array<{ title: string; badge: string }> = [];
-  const norm = hijriDateStr.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-  const dayMatch = norm.match(/(\d+)/);
-  const hDay = dayMatch ? Number(dayMatch[1]) : 0;
-
-  if (hDay === 1) list.push({ title: 'آغاز ماه قمری — استحباب قرائت دعای رؤیت هلال و صدقه اول ماه', badge: '🌙 اول ماه قمری' });
-  if (hDay === 13 || hDay === 14 || hDay === 15) list.push({ title: 'ایام البیض (روزهای ۱۳، ۱۴ و ۱۵ ماه قمری — فضیلت روزه، اعتکاف و دعای مجیر)', badge: '🌕 ایام البیض' });
-
-  if (hijriDateStr.includes('محرم')) {
-    if (hDay === 9) list.push({ title: 'تاسوعای حسینی و بزرگداشت حضرت ابوالفضل العباس (ع)', badge: '🏴 تاسوعای حسینی' });
-    if (hDay === 10) list.push({ title: 'عاشورای حسینی — شهادت سیدالشهدا امام حسین (ع)', badge: '🏴 عاشورای حسینی' });
-  }
-  if (hijriDateStr.includes('صفر')) {
-    if (hDay === 20) list.push({ title: 'اربعین حسینی — قرائت زیارت اربعین', badge: '🏴 اربعین حسینی' });
-    if (hDay === 28) list.push({ title: 'رحلت پیامبر اکرم (ص) و شهادت امام حسن مجتبی (ع)', badge: '🕯️ مناسبت مذهبی' });
-    if (hDay === 30 || hDay === 29) list.push({ title: 'شهادت حضرت علی بن موسی الرضا (ع)', badge: '🕯️ شهادت امام رضا (ع)' });
-  }
-  if (hijriDateStr.includes('ربیع‌الاول') || hijriDateStr.includes('ربیع الاول')) {
-    if (hDay === 9) list.push({ title: 'آغاز امامت و ولایت حضرت ولی‌عصر امام زمان (عج)', badge: '🌸 عید ولایت امام عصر (عج)' });
-    if (hDay === 17) list.push({ title: 'میلاد مسعود پیامبر اکرم حضرت محمد مصطفی (ص) و امام جعفر صادق (ع)', badge: '🌺 عید میلاد پیامبر (ص)' });
-  }
-  if (hijriDateStr.includes('جمادی‌الاول') || hijriDateStr.includes('جمادی الاول')) {
-    if (hDay === 5) list.push({ title: 'ولادت باسعادت حضرت زینب کبری (س) و روز پرستار', badge: '🌸 ولادت حضرت زینب (س)' });
-    if (hDay === 13) list.push({ title: 'ایام فاطمیه — شهادت حضرت فاطمه زهرا (س)', badge: '🏴 ایام فاطمیه' });
-  }
-  if (hijriDateStr.includes('جمادی‌الثانی') || hijriDateStr.includes('جمادی الثانی')) {
-    if (hDay === 3) list.push({ title: 'شهادت حضرت فاطمه زهرا (س) (فاطمیه دوم)', badge: '🏴 شهادت حضرت زهرا (س)' });
-    if (hDay === 20) list.push({ title: 'ولادت باسعادت حضرت فاطمه زهرا (س) و روز مادر', badge: '🌺 ولادت حضرت زهرا (س)' });
-  }
-  if (hijriDateStr.includes('رجب')) {
-    if (hDay === 13) list.push({ title: 'ولادت امیرالمؤمنین حضرت علی (ع) در کعبه و روز پدر', badge: '👑 ولادت امیرالمؤمنین (ع)' });
-    if (hDay === 27) list.push({ title: 'عید بزرگ مبعث پیامبر اکرم (ص)', badge: '✨ عید سعید مبعث' });
-  }
-  if (hijriDateStr.includes('شعبان')) {
-    if (hDay === 3) list.push({ title: 'ولادت باسعادت سیدالشهدا امام حسین (ع)', badge: '🌺 اعیاد شعبانیه' });
-    if (hDay === 4) list.push({ title: 'ولادت حضرت ابوالفضل العباس (ع)', badge: '🌺 اعیاد شعبانیه' });
-    if (hDay === 15) list.push({ title: 'عید بزرگ نیمه شعبان — ولادت باسعادت حضرت مهدی موعود (عج)', badge: '👑 عید نیمه شعبان' });
-  }
-  if (hijriDateStr.includes('رمضان')) {
-    if (hDay === 15) list.push({ title: 'ولادت باسعادت امام حسن مجتبی (ع)', badge: '🌺 میلاد امام حسن (ع)' });
-    if (hDay === 19 || hDay === 21 || hDay === 23) list.push({ title: 'شب‌های پرفضیلت قدر و ایام شهادت امیرالمؤمنین علی (ع)', badge: '🌌 لیالی قدر' });
-  }
-  if (hijriDateStr.includes('شوال') && hDay === 1) list.push({ title: 'عید سعید فطر', badge: '🎉 عید سعید فطر' });
-  if ((hijriDateStr.includes('ذی‌القعده') || hijriDateStr.includes('ذی القعده')) && hDay === 11) list.push({ title: 'ولادت حضرت علی بن موسی الرضا (ع)', badge: '👑 میلاد امام رضا (ع)' });
-  if (hijriDateStr.includes('ذی‌الحجه') || hijriDateStr.includes('ذی الحجه')) {
-    if (hDay === 9) list.push({ title: 'روز عرفه — قرائت دعای امام حسین (ع)', badge: '🤲 روز عرفه' });
-    if (hDay === 10) list.push({ title: 'عید سعید قربان', badge: '🎉 عید سعید قربان' });
-    if (hDay === 18) list.push({ title: 'عیدالله الاکبر؛ عید سعید غدیر خم', badge: '👑 عید سعید غدیر خم' });
-  }
-  return list;
-}
 
 function isQamarDarAghrab(date: Date): { inScorpio: boolean; noteFa: string } {
   const refMs = Date.UTC(2026, 10, 9, 18, 0, 0);
@@ -179,9 +78,15 @@ export function CalendarModal({ cityLat, cityLng, cityTimezone, cityName, onClos
   const weekdayIndex = selectedDate.getDay();
   const wird = DAILY_WIRD[weekdayIndex] ?? DAILY_WIRD[5];
   const qamarStatus = isQamarDarAghrab(selectedDate);
-  const jalaliOccList = JALALI_OCCASIONS[viewJm + '-' + selectedJd] ?? [];
-  const hijriOccList = getHijriOccasions(pTimes.hijriDate);
-  const allDayOccasions = [...jalaliOccList, ...hijriOccList];
+  const [, setHijriTick] = useState(0);
+  useEffect(() => {
+    const onOff = () => setHijriTick((v) => v + 1);
+    window.addEventListener(HIJRI_OFFSET_CHANGED_EVENT, onOff);
+    return () => window.removeEventListener(HIJRI_OFFSET_CHANGED_EVENT, onOff);
+  }, []);
+  const selectedHijriParts = getHijriParts(selectedDate);
+  const allDayOccasions = getDayOccasions(selectedDate);
+  const selectedDayDua = getDailyRecommendedDua(selectedDate);
 
   const stepDay = (delta: number) => {
     const nextDate = new Date(selectedDate);
@@ -327,7 +232,7 @@ export function CalendarModal({ cityLat, cityLng, cityTimezone, cityName, onClos
               <p className="text-xs font-bold text-primary mb-1">{getJalaliWeekday(selectedDate)}</p>
               <p className="text-2xl font-black text-app mb-2">{toJalaliShort(selectedDate)} خورشیدی</p>
               <div className="flex items-center justify-center gap-3 text-xs text-muted pt-2 border-t" style={{ borderColor: theme.border }}>
-                <span>🌙 {toFaDigits(pTimes.hijriDate)} قمری</span>
+                <span>🌙 {selectedHijriParts.formattedFa}</span>
                 <span>·</span>
                 <span dir="ltr">🌍 {gregorianStr}</span>
               </div>
@@ -352,22 +257,57 @@ export function CalendarModal({ cityLat, cityLng, cityTimezone, cityName, onClos
             </div>
 
             {allDayOccasions.length > 0 && (
-              <div className="space-y-2 mb-3">
-                {allDayOccasions.map((occ, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-2xl border text-xs space-y-1"
-                    style={{
-                      borderColor: theme.primary,
-                      background: 'color-mix(in srgb, ' + theme.primary + ' 14%, transparent)',
-                    }}
-                  >
-                    <span className="text-[10px] font-black text-primary block">{occ.badge}</span>
-                    <p className="text-xs font-bold text-app leading-relaxed">{occ.title}</p>
-                  </div>
-                ))}
+              <div className="space-y-2 mb-3" data-calendar-occasions="true">
+                {allDayOccasions.map((occ, idx) => {
+                  const isMartyr = occ.category === 'martyrdom';
+                  const isHoliday = Boolean(occ.isOfficialHoliday);
+                  const isBirth = occ.category === 'birth';
+                  const borderCol = isMartyr
+                    ? 'rgba(248, 113, 113, 0.55)'
+                    : isHoliday
+                    ? 'rgba(239, 68, 68, 0.55)'
+                    : isBirth
+                    ? '#34D399'
+                    : theme.primary;
+                  const bgCol = isMartyr
+                    ? 'rgba(127, 29, 29, 0.2)'
+                    : isHoliday
+                    ? 'rgba(239, 68, 68, 0.14)'
+                    : isBirth
+                    ? 'rgba(16, 185, 129, 0.15)'
+                    : 'color-mix(in srgb, ' + theme.primary + ' 14%, transparent)';
+                  return (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-2xl border text-xs space-y-1"
+                      style={{ borderColor: borderCol, background: bgCol }}
+                    >
+                      <span className="text-[10px] font-black block" style={{ color: isMartyr || isHoliday ? '#FCA5A5' : theme.primary }}>
+                        {occ.badge}
+                      </span>
+                      <p className="text-xs font-bold text-app leading-relaxed">{occ.title}</p>
+                    </div>
+                  );
+                })}
               </div>
             )}
+
+            <div
+              data-calendar-daily-dua="true"
+              className="p-3.5 rounded-2xl mb-3 border space-y-1.5"
+              style={{
+                borderColor: 'rgba(251, 191, 36, 0.4)',
+                background: 'rgba(251, 191, 36, 0.08)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black text-amber-300">{selectedDayDua.badgeFa}</span>
+                <span className="text-[10px] text-muted">دعای پیشنهادی این روز</span>
+              </div>
+              <p className="text-xs font-black text-app">{selectedDayDua.titleFa}</p>
+              <p className="text-xs font-bold text-app leading-loose">{selectedDayDua.arabic}</p>
+              <p className="text-[11px] text-muted leading-relaxed">{selectedDayDua.persian}</p>
+            </div>
 
             {qamarStatus.inScorpio && (
               <div

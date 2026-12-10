@@ -16,6 +16,7 @@ import { resolveEffectiveAdhanForOccurrence } from './audioRotationEngine';
 import { calculatePrayerTimes, getNightPrayerConfig, calculateNightPrayerWindow } from './prayerTimes';
 import { getCityById, getGuestCityId, getCustomGpsCoords } from './cities';
 import { addMinutesToTimeStr, PRE_ADHAN_CHANT_OPTIONS, POST_ADHAN_OPTIONS } from './deenIntelligenceStore';
+import { buildFaslNoorScheduledOccurrences, FASL_ALARM_ID_MAX, FASL_ALARM_ID_START, loadFaslNoorConfig } from './faslNoorStore';
 
 export { loadReminders, type LocalReminder };
 
@@ -589,6 +590,49 @@ export async function rescheduleAllReminders(
       failed.push(res.error);
     }
   }
+
+  // Schedule optional Fasl-e-Noor (Rajab / Shaban / Ramadan) post-Adhan Duas when user enabled it
+  if (Capacitor.getPlatform() === 'android') {
+    const cancelFn = (NoorAlarm as unknown as { cancelNativeAlarm?: (o: { id: number }) => Promise<void> }).cancelNativeAlarm;
+    if (typeof cancelFn === 'function') {
+      for (let id = FASL_ALARM_ID_START; id <= FASL_ALARM_ID_MAX; id++) {
+        try { await cancelFn({ id }); } catch {}
+      }
+    }
+    const faslCfg = loadFaslNoorConfig();
+    if (globalNotifEnabled && faslCfg.masterEnabled) {
+      try {
+        const city = getCityById(getGuestCityId());
+        const exactGps = getCustomGpsCoords();
+        const lat = exactGps?.lat ?? city.lat;
+        const lng = exactGps?.lng ?? city.lng;
+        const method = localStorage.getItem('noor_guest_calc_method') || 'tehran';
+        const items = buildFaslNoorScheduledOccurrences(
+          new Date(),
+          (d) => {
+            const pt = calculatePrayerTimes(d, lat, lng, city.timezone, method);
+            return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
+          },
+          faslCfg
+        );
+        for (const item of items) {
+          await NoorAlarm.scheduleNativeAlarm({
+            id: item.alarmId,
+            triggerAtMillis: item.triggerAtMillis,
+            title: item.title,
+            body: item.body,
+            soundType: item.soundType,
+            adhanId: item.adhanId,
+            durationSeconds: item.durationSeconds,
+            fadeOutEnabled: false,
+            volumePercent: item.volumePercent,
+            playbackRate: 1.0,
+          });
+        }
+      } catch {}
+    }
+  }
+
   return { total: reminders.length, succeeded, failed };
 }
 

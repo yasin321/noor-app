@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Sparkles, MapPin } from 'lucide-react';
 import { getCachedRemoteWallpapers, getCachedRemoteThemes, GLOBAL_SYNC_UPDATED_EVENT } from '@/lib/globalSyncService';
+import { getHijriParts } from '@/lib/hijriCalendar';
+import { getHijriOccasionsByTuple } from '@/data/shiaIranCalendarData';
 
 export type HeroCategoryKey =
   | 'all'
@@ -937,8 +939,14 @@ export function resolveOccasionHeroDesign(
 ): HeroArtDesign {
   const byId = (id: string) => HERO_30_DESIGNS.find((d) => d.id === id) || HERO_30_DESIGNS[0];
 
-  // ۱. مناسبت‌های کلیدی هجری قمری (عاشورا، محرم، اربعین، قدر، رمضان، رجب، شعبان، غدیر و حج)
-  const hijri = hijriOverride !== undefined ? hijriOverride : getHijriMonthDaySafe(now);
+  // ۱. مناسبت‌های کلیدی و کامل شیعه (عاشورا، محرم، فاطمیه، شهادت‌ها، ولادت‌ها، اربعین، قدر، رمضان، غدیر و حج)
+  const hijri =
+    hijriOverride !== undefined
+      ? hijriOverride
+      : (() => {
+          const hp = getHijriParts(now);
+          return hp ? { month: hp.hm, day: hp.hd } : getHijriMonthDaySafe(now);
+        })();
   if (hijri) {
     if (hijri.month === 1 && hijri.day === 10) return byId('muharram_ashura_candles');
     if (hijri.month === 1 && hijri.day >= 1 && hijri.day <= 13) return byId('muharram_golden_dome_flag');
@@ -953,6 +961,13 @@ export function resolveOccasionHeroDesign(
       return byId('occ_eid_ghadir_shaban');
     }
     if (hijri.month === 12 && hijri.day >= 8 && hijri.day <= 12) return byId('shrine_makkah_kaaba');
+
+    // اتصال مستقیم به بانک کامل شهادت‌ها و ولادت‌های شیعه (فاطمیه، ۲۸/۳۰ صفر، مبعث، ولادت امام علی، امام رضا و...)
+    const dayShiaOccs = getHijriOccasionsByTuple(hijri.month, hijri.day);
+    const matchedOccHero = dayShiaOccs.find((o) => o.heroDesignId && (o.category === 'martyrdom' || o.category === 'birth'));
+    if (matchedOccHero?.heroDesignId) {
+      return byId(matchedOccHero.heroDesignId);
+    }
   }
 
   // ۲. آیین‌های سنتی و فصلی ایران (نوروز، سیزده‌به‌در، شب یلدا، چهارشنبه‌سوری)

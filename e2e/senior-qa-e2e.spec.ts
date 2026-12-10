@@ -327,4 +327,61 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     });
     expect(pageErrors).toEqual([]);
   });
+
+  test('7. Fasl-e-Noor Home strip, Calendar daily Dua, Occasion Auto-Wallpaper & +30m post-Adhan settings persist across reload', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.addInitScript(() => {
+      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
+    });
+    await blockExternalNetwork(page, 'abort');
+
+    await page.goto('/');
+
+    // 1. Home Fasl-e-Noor strip is visible with zero horizontal overflow
+    const strip = page.locator('[data-fasl-noor-strip="true"]');
+    await expect(strip).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // 2. Tap strip -> centered modal opens with daily Dua -> jump to Fasl-e-Noor Settings
+    await strip.click();
+    const modal = page.locator('[data-fasl-noor-modal="true"]');
+    await expect(modal).toBeVisible();
+    await modal.locator('[data-open-fasl-settings="true"]').click();
+
+    const settingsView = page.locator('[data-fasl-noor-settings="true"]');
+    await expect(settingsView).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // 3. Enable Fasl-e-Noor master toggle, select Ramadan tab + 30 min delay, toggle Occasion Wallpaper
+    const masterSw = settingsView.locator('[data-fasl-master-toggle="true"]');
+    await expect(masterSw).toHaveAttribute('aria-checked', 'false');
+    await masterSw.click();
+    await expect(masterSw).toHaveAttribute('aria-checked', 'true');
+
+    await settingsView.locator('[data-fasl-month-tab="ramadan"]').click();
+    await settingsView.locator('[data-fasl-delay="30"]').click();
+    await expect(settingsView.locator('[data-fasl-delay="30"]')).toHaveAttribute('aria-pressed', 'true');
+
+    const wpSw = settingsView.locator('[data-occasion-wallpaper-toggle="true"]');
+    await wpSw.click();
+
+    // 4. Reload and assert full persistence
+    await page.reload();
+    const saved = await page.evaluate(() => {
+      const fasl = JSON.parse(localStorage.getItem('noor_fasl_noor_config_v1') || '{}');
+      const hero = JSON.parse(localStorage.getItem('noor_hero_gallery_config_v3') || '{}');
+      return {
+        masterEnabled: fasl.masterEnabled,
+        ramadanDelay: fasl.ramadan?.delayMinutes,
+        heroMode: hero.mode,
+      };
+    });
+    expect(saved.masterEnabled).toBe(true);
+    expect(saved.ramadanDelay).toBe(30);
+    expect(['auto_occasion', 'manual']).toContain(saved.heroMode);
+    expect(pageErrors).toEqual([]);
+  });
 });
