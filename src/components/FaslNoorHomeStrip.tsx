@@ -219,18 +219,20 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
                     <h3 className="text-xs font-black text-white mt-0.5">{dailyDua.titleFa}</h3>
                     <p className="text-[10px] text-emerald-200/80 mt-0.5">{dailyDua.subtitleFa}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={toggleDuaAudio}
-                    className="px-3 py-1.5 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95"
-                    style={{
-                      background: isPlayingAudio ? 'rgba(239, 68, 68, 0.25)' : 'rgba(251, 191, 36, 0.2)',
-                      color: isPlayingAudio ? '#FECACA' : '#FEF08A',
-                    }}
-                  >
-                    {isPlayingAudio ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
-                    <span>{isPlayingAudio ? 'توقف' : 'پخش'}</span>
-                  </button>
+                  {dailyDua.audioUrl && (
+                    <button
+                      type="button"
+                      onClick={toggleDuaAudio}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95"
+                      style={{
+                        background: isPlayingAudio ? 'rgba(239, 68, 68, 0.25)' : 'rgba(251, 191, 36, 0.2)',
+                        color: isPlayingAudio ? '#FECACA' : '#FEF08A',
+                      }}
+                    >
+                      {isPlayingAudio ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                      <span>{isPlayingAudio ? 'توقف' : 'پخش'}</span>
+                    </button>
+                  )}
                 </div>
 
                 <p className="text-sm font-bold text-white leading-loose text-right" style={{ fontFamily: 'Vazirmatn, serif' }}>

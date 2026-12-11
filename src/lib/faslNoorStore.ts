@@ -212,10 +212,10 @@ export function buildFaslNoorScheduledOccurrences(
         prayerKey: pk,
         title: `🌙 ${dua.titleFa}`,
         body: `${toFaDigits(mCfg.delayMinutes)} دقیقه پس از اذان ${prayerLabel} — ${dua.persian.slice(0, 120)}`,
-        soundType: mCfg.deliveryMode === 'silent_notif' ? 'silent' : 'surah_chant',
-        adhanId: dua.audioTrackId,
+        soundType: mCfg.deliveryMode === 'silent_notif' || !dua.audioTrackId ? 'silent' : 'surah_chant',
+        adhanId: dua.audioTrackId || 'silent',
         durationSeconds: 0,
-        volumePercent: mCfg.deliveryMode === 'silent_notif' ? 0 : 95,
+        volumePercent: mCfg.deliveryMode === 'silent_notif' || !dua.audioTrackId ? 0 : 95,
       });
     }
 

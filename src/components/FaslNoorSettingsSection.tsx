@@ -109,7 +109,7 @@ export function FaslNoorSettingsSection({ onBack, notifEnabled }: Props) {
   ];
 
   return (
-    <div data-fasl-noor-settings="true" className="max-w-lg mx-auto px-4 pt-4 pb-28 space-y-4" dir="rtl">
+    <div data-fasl-noor-settings="true" className="max-w-lg mx-auto px-4 pt-4 pb-36 space-y-4" dir="rtl">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -279,7 +279,18 @@ export function FaslNoorSettingsSection({ onBack, notifEnabled }: Props) {
       </div>
 
       {/* ۳. تنظیمات اختصاصی ماه انتخاب‌شده */}
-      <div className="p-4 rounded-3xl border space-y-3.5" style={{ background: theme.surface, borderColor: theme.border }}>
+      <div
+        className={`p-4 rounded-3xl border space-y-3.5 transition-opacity ${cfg.masterEnabled ? 'opacity-100' : 'opacity-55'}`}
+        style={{ background: theme.surface, borderColor: theme.border }}
+      >
+        {!cfg.masterEnabled && (
+          <div
+            className="px-3 py-1.5 rounded-xl border text-[10.5px] font-bold text-center"
+            style={{ background: 'rgba(251, 191, 36, 0.1)', borderColor: 'rgba(251, 191, 36, 0.35)', color: '#FEF08A' }}
+          >
+            برای فعال شدن زمان‌بندی خودکار، ابتدا سوییچ «پخش خودکار دعاهای فصل نور» را در بالا روشن کنید.
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-xs font-black text-app">وضعیت {monthMeta.find((x) => x.id === activeTab)?.titleFa}</p>
@@ -426,19 +437,25 @@ export function FaslNoorSettingsSection({ onBack, notifEnabled }: Props) {
             </span>
             <h2 className="text-xs font-black text-app mt-0.5">{activeDua.titleFa}</h2>
           </div>
-          <button
-            type="button"
-            onClick={toggleAudioPreview}
-            className="px-3 py-1.5 rounded-full border text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95"
-            style={{
-              background: isPreviewPlaying ? 'rgba(239,68,68,0.18)' : 'rgba(16,185,129,0.16)',
-              borderColor: isPreviewPlaying ? '#F87171' : '#34D399',
-              color: theme.text,
-            }}
-          >
-            {isPreviewPlaying ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
-            <span>{isPreviewPlaying ? 'توقف' : 'تست صوت'}</span>
-          </button>
+          {activeDua.audioUrl ? (
+            <button
+              type="button"
+              onClick={toggleAudioPreview}
+              className="px-3 py-1.5 rounded-full border text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95"
+              style={{
+                background: isPreviewPlaying ? 'rgba(239,68,68,0.18)' : 'rgba(16,185,129,0.16)',
+                borderColor: isPreviewPlaying ? '#F87171' : '#34D399',
+                color: theme.text,
+              }}
+            >
+              {isPreviewPlaying ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+              <span>{isPreviewPlaying ? 'توقف' : 'پخش صوت دقیق'}</span>
+            </button>
+          ) : (
+            <span className="px-2.5 py-1 rounded-full border text-[10px] font-bold text-muted shrink-0" style={{ borderColor: theme.border }}>
+              متن کامل آفلاین
+            </span>
+          )}
         </div>
 
         {activeTab === 'ramadan' && (

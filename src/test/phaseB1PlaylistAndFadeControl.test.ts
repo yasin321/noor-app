@@ -18,6 +18,8 @@ import {
   getReciterSurahUrls,
   estimatePlaylistDurationMinutes,
   computeNextPlaybackStep,
+  OFFLINE_PLAYLIST_TRACKS,
+  getOfflinePlaylistTrack,
 } from '@/lib/quranPlaylistStore';
 
 describe('Patch 1: User-Controlled Adhan Fade-Out & Personal Quran Playlist Engine', () => {
@@ -59,9 +61,14 @@ describe('Patch 1: User-Controlled Adhan Fade-Out & Personal Quran Playlist Engi
 
   it('loads morning 2x auto-stop preset and supports full CRUD + reordering + speed duration scaling', () => {
     const initial = loadQuranPlaylists();
-    expect(initial.length).toBeGreaterThanOrEqual(3);
+    expect(initial.length).toBeGreaterThanOrEqual(4);
     expect(initial[0].speed).toBe(2);
     expect(initial[0].endBehavior).toBe('stop');
+    expect(initial.some((p) => p.id === 'preset_offline_pack')).toBe(true);
+    expect(OFFLINE_PLAYLIST_TRACKS.length).toBeGreaterThanOrEqual(6);
+    expect(getOfflinePlaylistTrack(1001)?.audioUrl).toBe('/adhans/dua_rajab_mousavi.mp3');
+    expect(getOfflinePlaylistTrack(1002)?.audioUrl).toBe('/adhans/dua_shaban_salawat.mp3');
+    expect(getReciterSurahUrls('afasy', 1001)).toEqual(['/adhans/dua_rajab_mousavi.mp3']);
 
     const custom = createQuranPlaylist('صبحگاهی اختصاصی من', [36, 56, 67], 2);
     expect(custom.surahNumbers).toEqual([36, 56, 67]);

@@ -17,13 +17,20 @@ import {
   Repeat,
   Clock,
   ListMusic,
+  BellRing,
+  WifiOff,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { useTheme } from '@/hooks/useTheme';
 import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 import { toFaDigits } from '@/lib/jalali';
+import { NoorAlarm } from '@/lib/reminderService';
 import {
   QURAN_RECITERS,
   PLAYLIST_SPEED_OPTIONS,
+  OFFLINE_PLAYLIST_TRACKS,
+  getOfflinePlaylistTrack,
+  getPlaylistTrackLabel,
   loadQuranPlaylists,
   createQuranPlaylist,
   updateQuranPlaylist,
@@ -33,7 +40,6 @@ import {
   estimatePlaylistDurationMinutes,
   computeNextPlaybackStep,
   type QuranPlaylist,
-  type PlaylistPlaybackSpeed,
   type QuranReciterId,
   type PlaylistGapSeconds,
   type SurahRepeatCount,
@@ -73,12 +79,14 @@ export function QuranPlaylistSection() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [showSurahPicker, setShowSurahPicker] = useState(false);
+  const [pickerTab, setPickerTab] = useState<'offline' | 'surahs'>('offline');
   const [surahQuery, setSurahQuery] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Playback runtime state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [currentTrackIdx, setCurrentTrackIdx] = useState(0);
   const [currentRepeatIdx, setCurrentRepeatIdx] = useState(1);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
@@ -87,12 +95,22 @@ export function QuranPlaylistSection() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number>(0);
 
+  // Single reused HTMLAudioElement guarantees seamless auto-advance on Android WebView
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const gapTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionTokenRef = useRef(0);
   const activePlaylistRef = useRef<QuranPlaylist>(activePlaylist);
   activePlaylistRef.current = activePlaylist;
+
+  const ensureAudioElement = useCallback((): HTMLAudioElement => {
+    if (!audioRef.current) {
+      const el = new Audio();
+      el.preload = 'auto';
+      audioRef.current = el;
+    }
+    return audioRef.current;
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (gapTimerRef.current) {
@@ -116,13 +134,16 @@ export function QuranPlaylistSection() {
           audioRef.current.onended = null;
           audioRef.current.onerror = null;
           audioRef.current.ontimeupdate = null;
+          audioRef.current.onloadedmetadata = null;
+          audioRef.current.onplaying = null;
           audioRef.current.pause();
-          audioRef.current.src = '';
+          audioRef.current.removeAttribute('src');
+          audioRef.current.load();
         } catch {}
-        audioRef.current = null;
       }
       setIsPlaying(false);
       setIsPaused(false);
+      setIsBuffering(false);
       setCurrentTimeSec(0);
       setDurationSec(0);
       if (msg) setStatusMessage(msg);
@@ -135,7 +156,6 @@ export function QuranPlaylistSection() {
     [clearTimers]
   );
 
-  // Cleanup on unmount
   useEffect(() => () => stopPlayback(), [stopPlayback]);
 
   // Apply live playback rate immediately whenever user taps a speed chip
@@ -149,22 +169,22 @@ export function QuranPlaylistSection() {
     (trackIdx: number, repeatIdx: number, urlAttempt = 0) => {
       const pl = activePlaylistRef.current;
       if (!pl || pl.surahNumbers.length === 0) {
-        stopPlayback('ابتدا حداقل یک سوره به پلی‌لیست اضافه کنید.');
+        stopPlayback('ابتدا حداقل یک سوره یا دعای آفلاین به پلی‌لیست اضافه کنید.');
         return;
       }
 
       const safeIdx = Math.max(0, Math.min(pl.surahNumbers.length - 1, trackIdx));
-      const surahNum = pl.surahNumbers[safeIdx];
-      const surahMeta = ALL_114_SURAHS.find((s) => s.number === surahNum);
-      const urls = getReciterSurahUrls(pl.reciterId, surahNum);
+      const trackId = pl.surahNumbers[safeIdx];
+      const trackInfo = getPlaylistTrackLabel(trackId);
+      const urls = getReciterSurahUrls(pl.reciterId, trackId);
       const targetUrl = urls[urlAttempt];
 
       if (!targetUrl) {
-        setStatusMessage('عدم دسترسی به صوت این سوره — در حال رفتن به سورهٔ بعدی...');
         const nextStep = computeNextPlaybackStep({ trackIndex: safeIdx, repeatIndex: repeatIdx }, pl);
         if (nextStep.action === 'stop') {
-          stopPlayback('✨ پخش پلی‌لیست به پایان رسید و خودکار متوقف شد.');
+          stopPlayback('اتصال به سرور تلاوت برقرار نشد؛ می‌توانید از بسته ۱۰۰٪ آفلاین استفاده کنید.');
         } else {
+          setStatusMessage(`عبور از ${trackInfo.titleFa} و رفتن به مورد بعدی...`);
           startTrackAt(nextStep.trackIndex, nextStep.repeatIndex, 0);
         }
         return;
@@ -179,18 +199,16 @@ export function QuranPlaylistSection() {
       }
       setGapCountdown(0);
 
-      if (audioRef.current) {
-        try {
-          audioRef.current.onended = null;
-          audioRef.current.onerror = null;
-          audioRef.current.pause();
-        } catch {}
-      }
+      const el = ensureAudioElement();
+      el.onended = null;
+      el.onerror = null;
+      el.ontimeupdate = null;
+      el.onloadedmetadata = null;
+      el.onplaying = null;
+      try { el.pause(); } catch {}
 
-      const el = new Audio(targetUrl);
-      el.preload = 'auto';
+      el.src = targetUrl;
       applyNaturalRate(el, pl.speed);
-      audioRef.current = el;
 
       setCurrentTrackIdx(safeIdx);
       setCurrentRepeatIdx(repeatIdx);
@@ -198,12 +216,19 @@ export function QuranPlaylistSection() {
       setDurationSec(0);
       setIsPlaying(true);
       setIsPaused(false);
+      setIsBuffering(true);
       setStatusMessage(null);
 
       el.onloadedmetadata = () => {
         if (myToken !== sessionTokenRef.current) return;
         applyNaturalRate(el, activePlaylistRef.current.speed);
         if (Number.isFinite(el.duration)) setDurationSec(el.duration);
+      };
+
+      el.onplaying = () => {
+        if (myToken !== sessionTokenRef.current) return;
+        setIsBuffering(false);
+        applyNaturalRate(el, activePlaylistRef.current.speed);
       };
 
       el.ontimeupdate = () => {
@@ -214,6 +239,7 @@ export function QuranPlaylistSection() {
 
       el.onerror = () => {
         if (myToken !== sessionTokenRef.current) return;
+        setIsBuffering(false);
         if (urlAttempt + 1 < urls.length) {
           startTrackAt(safeIdx, repeatIdx, urlAttempt + 1);
         } else {
@@ -222,7 +248,7 @@ export function QuranPlaylistSection() {
             activePlaylistRef.current
           );
           if (nextStep.action === 'stop') {
-            stopPlayback('اتصال اینترنت برای دریافت تلاوت برقرار نیست.');
+            stopPlayback('عدم دسترسی به اینترنت برای فایل آنلاین؛ برای پخش بدون اینترنت از «⚡ بسته ۱۰۰٪ آفلاین» استفاده کنید.');
           } else {
             startTrackAt(nextStep.trackIndex, nextStep.repeatIndex, 0);
           }
@@ -263,12 +289,13 @@ export function QuranPlaylistSection() {
         }
       };
 
-      // Lockscreen & headset controls via MediaSession API
       try {
         if ('mediaSession' in navigator) {
-          const reciterName = QURAN_RECITERS.find((r) => r.id === pl.reciterId)?.nameFa || 'تلاوت قرآن';
+          const reciterName = trackInfo.isOffline
+            ? trackInfo.subtitleFa
+            : QURAN_RECITERS.find((r) => r.id === pl.reciterId)?.nameFa || 'تلاوت قرآن';
           navigator.mediaSession.metadata = new MediaMetadata({
-            title: surahMeta ? surahMeta.nameFa : `سوره ${surahNum}`,
+            title: trackInfo.titleFa,
             artist: `${reciterName} · ${toFaDigits(pl.speed)}x`,
             album: pl.name,
           });
@@ -296,26 +323,29 @@ export function QuranPlaylistSection() {
             else stopPlayback('✨ پخش پلی‌لیست به پایان رسید.');
           });
           navigator.mediaSession.setActionHandler('previoustrack', () => {
-            const prevIdx = Math.max(0, safeIdx - 1);
-            startTrackAt(prevIdx, 1, 0);
+            startTrackAt(Math.max(0, safeIdx - 1), 1, 0);
           });
         }
       } catch {}
 
+      try { el.load(); } catch {}
       void el.play().then(
         () => {
           if (myToken === sessionTokenRef.current) {
+            setIsBuffering(false);
             applyNaturalRate(el, activePlaylistRef.current.speed);
           }
         },
         () => {
           if (myToken === sessionTokenRef.current) {
+            setIsBuffering(false);
             setIsPaused(true);
+            setStatusMessage('برای شروع پخش دوباره روی دکمه پخش بزنید.');
           }
         }
       );
     },
-    [stopPlayback]
+    [ensureAudioElement, stopPlayback]
   );
 
   const armSleepTimerIfNeeded = useCallback(
@@ -344,7 +374,7 @@ export function QuranPlaylistSection() {
 
   const handlePrimaryPlayPause = () => {
     if (!activePlaylist || activePlaylist.surahNumbers.length === 0) {
-      setStatusMessage('ابتدا از بخش «افزودن سوره»، سوره‌های دلخواه خود را به لیست اضافه کنید.');
+      setStatusMessage('ابتدا از بخش «افزودن سوره / دعا»، موارد دلخواه را اضافه کنید.');
       return;
     }
     if (isPlaying && !isPaused && audioRef.current) {
@@ -374,6 +404,47 @@ export function QuranPlaylistSection() {
     setPlaylists(updated);
   };
 
+  const handleToggleDailyAlarm = async (enabled: boolean, timeStr: string) => {
+    if (!activePlaylist || activePlaylist.surahNumbers.length === 0) return;
+    patchActive({ dailyAlarmEnabled: enabled, dailyAlarmTime: timeStr });
+    const alarmId = 86500;
+    if (Capacitor.isNativePlatform()) {
+      const cancelFn = (NoorAlarm as unknown as { cancelNativeAlarm?: (o: { id: number }) => Promise<void> }).cancelNativeAlarm;
+      if (typeof cancelFn === 'function') {
+        try { await cancelFn({ id: alarmId }); } catch {}
+      }
+      if (enabled) {
+        const [hh, mm] = timeStr.split(':').map(Number);
+        const now = new Date();
+        const trigger = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 6, mm || 30, 0, 0);
+        if (trigger.getTime() <= now.getTime() + 10_000) trigger.setDate(trigger.getDate() + 1);
+        const firstId = activePlaylist.surahNumbers[0];
+        const off = getOfflinePlaylistTrack(firstId);
+        const urls = getReciterSurahUrls(activePlaylist.reciterId, firstId);
+        try {
+          await NoorAlarm.scheduleNativeAlarm({
+            id: alarmId,
+            triggerAtMillis: trigger.getTime(),
+            title: `🎧 ${activePlaylist.name}`,
+            body: `پخش روزانه · ${getPlaylistTrackLabel(firstId).titleFa} (${toFaDigits(activePlaylist.speed)}x)`,
+            soundType: 'surah_chant',
+            adhanId: off ? off.adhanId : `full_surah_${String(firstId).padStart(3, '0')}`,
+            audioUrl: off ? off.audioUrl : urls[0],
+            durationSeconds: 0,
+            fadeOutEnabled: false,
+            volumePercent: 100,
+            playbackRate: activePlaylist.speed,
+          });
+        } catch {}
+      }
+    }
+    setStatusMessage(
+      enabled
+        ? `⏰ پخش روزانه «${activePlaylist.name}» برای ساعت ${toFaDigits(timeStr)} کوک شد.`
+        : 'پخش روزانه این پلی‌لیست خاموش شد.'
+    );
+  };
+
   const handleCreateNewPlaylist = () => {
     const clean = newListName.trim();
     if (!clean) return;
@@ -384,7 +455,8 @@ export function QuranPlaylistSection() {
     setNewListName('');
     setShowCreateForm(false);
     setShowSurahPicker(true);
-    setStatusMessage(`✨ پلی‌لیست «${created.name}» ساخته شد. سوره‌های دلخواهتان را بچینید.`);
+    setPickerTab('surahs');
+    setStatusMessage(`✨ پلی‌لیست «${created.name}» ساخته شد. سوره‌ها یا دعاهای آفلاین را بچینید.`);
   };
 
   const handleDeleteActive = () => {
@@ -405,8 +477,8 @@ export function QuranPlaylistSection() {
       )
     : 0;
 
-  const currentSurahNum = activePlaylist?.surahNumbers[currentTrackIdx] ?? activePlaylist?.surahNumbers[0];
-  const currentSurahMeta = ALL_114_SURAHS.find((s) => s.number === currentSurahNum);
+  const currentTrackId = activePlaylist?.surahNumbers[currentTrackIdx] ?? activePlaylist?.surahNumbers[0];
+  const currentTrackInfo = currentTrackId ? getPlaylistTrackLabel(currentTrackId) : null;
   const reciterObj = QURAN_RECITERS.find((r) => r.id === activePlaylist?.reciterId) ?? QURAN_RECITERS[0];
 
   const filteredSurahs = useMemo(() => {
@@ -424,9 +496,9 @@ export function QuranPlaylistSection() {
   const progressPct = durationSec > 0 ? Math.min(100, Math.round((currentTimeSec / durationSec) * 100)) : 0;
 
   return (
-    <div data-quran-playlist-view="true" className="space-y-3.5" dir="rtl">
-      {/* ۱. نوار انتخاب پلی‌لیست‌های شخصی + دکمه ساخت لیست جدید */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+    <div data-quran-playlist-view="true" className="space-y-3.5 pb-6" dir="rtl">
+      {/* ۱. چیدمان منعطف و بدون بریدگی پلی‌لیست‌ها + دکمه لیست جدید همیشه در دید */}
+      <div className="flex flex-wrap items-center gap-1.5">
         {playlists.map((pl) => {
           const active = pl.id === activePlaylist?.id;
           return (
@@ -442,7 +514,7 @@ export function QuranPlaylistSection() {
                   setStatusMessage(null);
                 }
               }}
-              className="px-3 py-1.5 rounded-full border text-[11px] font-black whitespace-nowrap shrink-0 transition-all active:scale-95"
+              className="px-2.5 py-1.5 rounded-full border text-[10.5px] font-black transition-all active:scale-95"
               style={{
                 background: active ? theme.primary : theme.surfaceAlt,
                 borderColor: active ? theme.primary : theme.border,
@@ -458,7 +530,7 @@ export function QuranPlaylistSection() {
           type="button"
           data-playlist-create-btn="true"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="px-3 py-1.5 rounded-full border text-[11px] font-black whitespace-nowrap shrink-0 flex items-center gap-1 transition-all active:scale-95"
+          className="px-2.5 py-1.5 rounded-full border text-[10.5px] font-black flex items-center gap-1 transition-all active:scale-95"
           style={{
             background: 'rgba(251, 191, 36, 0.14)',
             borderColor: 'rgba(251, 191, 36, 0.45)',
@@ -469,7 +541,6 @@ export function QuranPlaylistSection() {
         </button>
       </div>
 
-      {/* فرم ساخت سریع پلی‌لیست جدید */}
       {showCreateForm && (
         <div
           className="p-3 rounded-2xl border space-y-2"
@@ -519,13 +590,14 @@ export function QuranPlaylistSection() {
                 <h3 className="text-sm font-black text-white truncate">{activePlaylist.name}</h3>
               </div>
               <p className="text-[11px] mt-0.5 truncate" style={{ color: '#A7F3D0' }}>
-                {currentSurahMeta
-                  ? `${isPlaying ? 'در حال پخش: ' : 'آماده پخش: '}${currentSurahMeta.nameFa}`
+                {currentTrackInfo
+                  ? `${isPlaying ? (isBuffering ? 'در حال بارگذاری: ' : 'در حال پخش: ') : 'آماده پخش: '}${currentTrackInfo.titleFa}`
                   : 'لیست خالی است'}
               </p>
               <p className="text-[10px] mt-0.5" style={{ color: 'rgba(253, 230, 138, 0.85)' }}>
-                {reciterObj.nameFa} · {toFaDigits(activePlaylist.surahNumbers.length)} سوره · حدود{' '}
-                {toFaDigits(estimatedMinutes)} دقیقه با سرعت {toFaDigits(activePlaylist.speed)}x
+                {currentTrackInfo?.isOffline ? '⚡ صوت ۱۰۰٪ آفلاین' : reciterObj.nameFa} ·{' '}
+                {toFaDigits(activePlaylist.surahNumbers.length)} مورد · حدود {toFaDigits(estimatedMinutes)} دقیقه با سرعت{' '}
+                {toFaDigits(activePlaylist.speed)}x
               </p>
             </div>
 
@@ -542,7 +614,7 @@ export function QuranPlaylistSection() {
             )}
           </div>
 
-          {/* نوار پیشرفت سوره فعلی */}
+          {/* نوار پیشرفت مورد فعلی */}
           <div className="space-y-1">
             <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.12)' }}>
               <div
@@ -553,7 +625,7 @@ export function QuranPlaylistSection() {
             <div className="flex items-center justify-between text-[10px]" style={{ color: 'rgba(167, 243, 208, 0.8)' }}>
               <span>{formatClock(currentTimeSec)}</span>
               <span>
-                سوره {toFaDigits(Math.min(currentTrackIdx + 1, Math.max(1, activePlaylist.surahNumbers.length)))} از{' '}
+                مورد {toFaDigits(Math.min(currentTrackIdx + 1, Math.max(1, activePlaylist.surahNumbers.length)))} از{' '}
                 {toFaDigits(activePlaylist.surahNumbers.length)}
                 {activePlaylist.repeatEachSurah > 1
                   ? ` · تکرار ${toFaDigits(currentRepeatIdx)}/${toFaDigits(activePlaylist.repeatEachSurah)}`
@@ -568,7 +640,7 @@ export function QuranPlaylistSection() {
               className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-center"
               style={{ background: 'rgba(251, 191, 36, 0.16)', color: '#FEF08A' }}
             >
-              ⏳ تلاوت سورهٔ بعدی تا {toFaDigits(gapCountdown)} ثانیه دیگر آغاز می‌شود...
+              ⏳ پخش مورد بعدی تا {toFaDigits(gapCountdown)} ثانیه دیگر آغاز می‌شود...
             </div>
           )}
 
@@ -590,19 +662,19 @@ export function QuranPlaylistSection() {
             </div>
           )}
 
-          {/* دکمه‌های کنترل اصلی */}
-          <div className="flex items-center justify-center gap-2.5 pt-0.5">
+          {/* دکمه‌های کنترل استاندارد (LTR: قبلی چپ، پخش وسط، بعدی راست) */}
+          <div className="flex items-center justify-center gap-2.5 pt-0.5" dir="ltr">
             <button
               type="button"
               onClick={() => {
                 if (activePlaylist.surahNumbers.length === 0) return;
                 startTrackAt(Math.max(0, currentTrackIdx - 1), 1, 0);
               }}
-              aria-label="سوره قبلی"
+              aria-label="مورد قبلی"
               className="w-10 h-10 rounded-full border flex items-center justify-center text-white active:scale-95"
               style={{ borderColor: 'rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.06)' }}
             >
-              <SkipForward size={16} />
+              <SkipBack size={16} />
             </button>
 
             <button
@@ -610,6 +682,7 @@ export function QuranPlaylistSection() {
               data-playlist-play-btn="true"
               onClick={handlePrimaryPlayPause}
               className="px-5 h-11 rounded-full font-black text-xs flex items-center gap-2 shadow-lg transition-transform active:scale-95"
+              dir="rtl"
               style={{
                 background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
                 color: '#FFFFFF',
@@ -648,11 +721,11 @@ export function QuranPlaylistSection() {
                 if (step.action === 'play') startTrackAt(step.trackIndex, 1, 0);
                 else stopPlayback('✨ به پایان لیست رسیدید.');
               }}
-              aria-label="سوره بعدی"
+              aria-label="مورد بعدی"
               className="w-10 h-10 rounded-full border flex items-center justify-center text-white active:scale-95"
               style={{ borderColor: 'rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.06)' }}
             >
-              <SkipBack size={16} />
+              <SkipForward size={16} />
             </button>
           </div>
 
@@ -690,7 +763,7 @@ export function QuranPlaylistSection() {
             </div>
           </div>
 
-          {/* ۴. تنظیمات تکمیلی جمع‌شونده (توقف پایان لیست، قاری، مکث، تکرار، تایمر خواب) */}
+          {/* ۴. تنظیمات تکمیلی جمع‌شونده (کوک روزانه، پایان لیست، قاری، مکث، تکرار، تایمر خواب) */}
           <button
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
@@ -703,18 +776,55 @@ export function QuranPlaylistSection() {
           >
             <span className="flex items-center gap-1.5">
               <Sparkles size={12} color="#FBBF24" />
-              تنظیمات پخش: {activePlaylist.endBehavior === 'stop' ? 'توقف خودکار در پایان' : 'تکرار لیست'} · مکث{' '}
-              {toFaDigits(activePlaylist.gapSeconds)}ث
+              تنظیمات پخش: {activePlaylist.endBehavior === 'stop' ? 'توقف خودکار در پایان' : 'تکرار لیست'} ·{' '}
+              {activePlaylist.dailyAlarmEnabled ? `⏰ ${toFaDigits(activePlaylist.dailyAlarmTime || '06:30')}` : `مکث ${toFaDigits(activePlaylist.gapSeconds)}ث`}
             </span>
             {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
 
           {showAdvanced && (
             <div className="space-y-3 pt-1">
+              {/* کوک پخش روزانه */}
+              <div className="p-2.5 rounded-xl border flex items-center justify-between gap-2" style={{ borderColor: 'rgba(251,191,36,0.35)', background: 'rgba(251,191,36,0.08)' }}>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-black text-amber-200 flex items-center gap-1">
+                    <BellRing size={12} /> کوک پخش روزانه این لیست
+                  </p>
+                  <p className="text-[9.5px] text-emerald-100/80">هر روز در ساعت انتخابی خودکار اجرا شود</p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <input
+                    type="time"
+                    value={activePlaylist.dailyAlarmTime || '06:30'}
+                    onChange={(e) => {
+                      const t = e.target.value || '06:30';
+                      void handleToggleDailyAlarm(Boolean(activePlaylist.dailyAlarmEnabled), t);
+                    }}
+                    className="px-2 py-1 rounded-lg border text-[11px] font-bold bg-black/30 text-white"
+                    style={{ borderColor: 'rgba(255,255,255,0.2)' }}
+                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(activePlaylist.dailyAlarmEnabled)}
+                    onClick={() =>
+                      void handleToggleDailyAlarm(!activePlaylist.dailyAlarmEnabled, activePlaylist.dailyAlarmTime || '06:30')
+                    }
+                    className="w-10 h-5 rounded-full p-0.5 flex items-center transition-all"
+                    style={{
+                      background: activePlaylist.dailyAlarmEnabled ? '#10B981' : 'rgba(255,255,255,0.2)',
+                      justifyContent: activePlaylist.dailyAlarmEnabled ? 'flex-start' : 'flex-end',
+                    }}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-white shadow block" />
+                  </button>
+                </div>
+              </div>
+
               {/* پایان لیست */}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-white flex items-center gap-1">
-                  <Repeat size={12} color="#34D399" /> پس از اتمام آخرین سوره
+                  <Repeat size={12} color="#34D399" /> پس از اتمام آخرین مورد
                 </span>
                 <div className="flex items-center gap-1">
                   {(
@@ -745,10 +855,10 @@ export function QuranPlaylistSection() {
                 </div>
               </div>
 
-              {/* انتخاب قاری */}
+              {/* انتخاب قاری سوره‌های آنلاین */}
               <div className="space-y-1">
                 <span className="text-[11px] font-bold text-white flex items-center gap-1">
-                  <Volume2 size={12} color="#34D399" /> قاری این پلی‌لیست
+                  <Volume2 size={12} color="#34D399" /> قاری سوره‌های کامل (سرور سریع تست‌شده)
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {QURAN_RECITERS.map((rec) => {
@@ -772,10 +882,10 @@ export function QuranPlaylistSection() {
                 </div>
               </div>
 
-              {/* مکث بین سوره‌ها و تکرار هر سوره */}
+              {/* مکث بین موارد و تکرار هر مورد */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <span className="text-[10.5px] font-bold text-white">مکث بین سوره‌ها</span>
+                  <span className="text-[10.5px] font-bold text-white">مکث بین موارد</span>
                   <div className="grid grid-cols-3 gap-1">
                     {([0, 2, 5] as PlaylistGapSeconds[]).map((g) => (
                       <button
@@ -796,7 +906,7 @@ export function QuranPlaylistSection() {
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[10.5px] font-bold text-white">تکرار هر سوره</span>
+                  <span className="text-[10.5px] font-bold text-white">تکرار هر مورد</span>
                   <div className="grid grid-cols-3 gap-1">
                     {([1, 2, 3] as SurahRepeatCount[]).map((rep) => (
                       <button
@@ -848,12 +958,12 @@ export function QuranPlaylistSection() {
         </div>
       )}
 
-      {/* ۵. صف سوره‌های چیده‌شده با قابلیت جابه‌جایی بالا/پایین و افزودن سوره */}
+      {/* ۵. صف موارد چیده‌شده + انتخابگر تفکیک‌شده (آفلاین آماده / ۱۱۴ سوره آنلاین) */}
       {activePlaylist && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 px-1">
             <span className="text-xs font-black text-app">
-              ترتیب پخش سوره‌ها ({toFaDigits(activePlaylist.surahNumbers.length)} سوره)
+              ترتیب پخش ({toFaDigits(activePlaylist.surahNumbers.length)} مورد)
             </span>
             <button
               type="button"
@@ -866,7 +976,7 @@ export function QuranPlaylistSection() {
                 color: showSurahPicker ? theme.bg : theme.primary,
               }}
             >
-              <Plus size={12} /> افزودن سوره
+              <Plus size={12} /> افزودن سوره / دعا
             </button>
           </div>
 
@@ -875,53 +985,121 @@ export function QuranPlaylistSection() {
               className="p-3 rounded-2xl border space-y-2.5"
               style={{ background: theme.surfaceAlt, borderColor: theme.border }}
             >
-              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border" style={{ borderColor: theme.border, background: theme.bg }}>
-                <Search size={14} color={theme.textMuted} />
-                <input
-                  type="text"
-                  data-playlist-surah-search="true"
-                  value={surahQuery}
-                  onChange={(e) => setSurahQuery(e.target.value)}
-                  placeholder="جستجوی نام یا شماره سوره (مثلاً کهف، ۵۶، یس)..."
-                  className="flex-1 min-w-0 bg-transparent text-xs text-app outline-none"
-                />
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  data-picker-tab="offline"
+                  onClick={() => setPickerTab('offline')}
+                  className="py-1.5 px-2 rounded-xl border text-[10.5px] font-black flex items-center justify-center gap-1"
+                  style={{
+                    background: pickerTab === 'offline' ? 'rgba(251,191,36,0.2)' : theme.bg,
+                    borderColor: pickerTab === 'offline' ? '#FBBF24' : theme.border,
+                    color: pickerTab === 'offline' ? '#FEF08A' : theme.textMuted,
+                  }}
+                >
+                  <WifiOff size={12} /> صوت آفلاین آماده ({toFaDigits(OFFLINE_PLAYLIST_TRACKS.length)})
+                </button>
+                <button
+                  type="button"
+                  data-picker-tab="surahs"
+                  onClick={() => setPickerTab('surahs')}
+                  className="py-1.5 px-2 rounded-xl border text-[10.5px] font-black"
+                  style={{
+                    background: pickerTab === 'surahs' ? theme.primary : theme.bg,
+                    borderColor: pickerTab === 'surahs' ? theme.primary : theme.border,
+                    color: pickerTab === 'surahs' ? theme.bg : theme.textMuted,
+                  }}
+                >
+                  همه ۱۱۴ سوره (آنلاین)
+                </button>
               </div>
 
-              <div className="max-h-48 overflow-y-auto space-y-1 pr-0.5">
-                {filteredSurahs.map((s) => {
-                  const alreadyIn = activePlaylist.surahNumbers.includes(s.number);
-                  return (
-                    <button
-                      key={s.number}
-                      type="button"
-                      data-add-surah-num={String(s.number)}
-                      onClick={() => {
-                        patchActive({ surahNumbers: [...activePlaylist.surahNumbers, s.number] });
-                      }}
-                      className="w-full px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-right transition-all active:scale-[0.99]"
-                      style={{
-                        background: alreadyIn ? 'rgba(16, 185, 129, 0.12)' : theme.bg,
-                        borderColor: alreadyIn ? 'rgba(16, 185, 129, 0.4)' : theme.border,
-                      }}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-app truncate">
-                          {toFaDigits(s.number)}. {s.nameFa}
-                        </p>
-                        <p className="text-[10px] text-muted">
-                          {toFaDigits(s.ayahCount)} آیه · {s.revelationType}
-                        </p>
-                      </div>
-                      <span
-                        className="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 flex items-center gap-0.5"
-                        style={{ background: theme.primary, color: theme.bg }}
+              {pickerTab === 'offline' ? (
+                <div className="max-h-52 overflow-y-auto space-y-1 pr-0.5">
+                  {OFFLINE_PLAYLIST_TRACKS.map((item) => {
+                    const alreadyIn = activePlaylist.surahNumbers.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-add-offline-id={String(item.id)}
+                        onClick={() =>
+                          patchActive({ surahNumbers: [...activePlaylist.surahNumbers, item.id] })
+                        }
+                        className="w-full px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-right transition-all active:scale-[0.99]"
+                        style={{
+                          background: alreadyIn ? 'rgba(16, 185, 129, 0.14)' : theme.bg,
+                          borderColor: alreadyIn ? 'rgba(16, 185, 129, 0.45)' : theme.border,
+                        }}
                       >
-                        {alreadyIn ? <Check size={11} /> : <Plus size={11} />} افزودن
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-app truncate">
+                            {item.kind === 'dua' ? '🤲 ' : '📖 '}
+                            {item.titleFa}
+                          </p>
+                          <p className="text-[10px] text-amber-300/90">{item.subtitleFa}</p>
+                        </div>
+                        <span
+                          className="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 flex items-center gap-0.5"
+                          style={{ background: theme.primary, color: theme.bg }}
+                        >
+                          {alreadyIn ? <Check size={11} /> : <Plus size={11} />} افزودن
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border" style={{ borderColor: theme.border, background: theme.bg }}>
+                    <Search size={14} color={theme.textMuted} />
+                    <input
+                      type="text"
+                      data-playlist-surah-search="true"
+                      value={surahQuery}
+                      onChange={(e) => setSurahQuery(e.target.value)}
+                      placeholder="جستجوی نام یا شماره سوره (مثلاً کهف، ۵۶، یس)..."
+                      className="flex-1 min-w-0 bg-transparent text-xs text-app outline-none"
+                    />
+                  </div>
+
+                  <div className="max-h-48 overflow-y-auto space-y-1 pr-0.5">
+                    {filteredSurahs.map((s) => {
+                      const alreadyIn = activePlaylist.surahNumbers.includes(s.number);
+                      return (
+                        <button
+                          key={s.number}
+                          type="button"
+                          data-add-surah-num={String(s.number)}
+                          onClick={() => {
+                            patchActive({ surahNumbers: [...activePlaylist.surahNumbers, s.number] });
+                          }}
+                          className="w-full px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-right transition-all active:scale-[0.99]"
+                          style={{
+                            background: alreadyIn ? 'rgba(16, 185, 129, 0.12)' : theme.bg,
+                            borderColor: alreadyIn ? 'rgba(16, 185, 129, 0.4)' : theme.border,
+                          }}
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-app truncate">
+                              {toFaDigits(s.number)}. {s.nameFa}
+                            </p>
+                            <p className="text-[10px] text-muted">
+                              {toFaDigits(s.ayahCount)} آیه · {s.revelationType}
+                            </p>
+                          </div>
+                          <span
+                            className="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 flex items-center gap-0.5"
+                            style={{ background: theme.primary, color: theme.bg }}
+                          >
+                            {alreadyIn ? <Check size={11} /> : <Plus size={11} />} افزودن
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -930,12 +1108,12 @@ export function QuranPlaylistSection() {
               className="p-5 rounded-2xl border text-center text-xs text-muted"
               style={{ background: theme.surfaceAlt, borderColor: theme.border }}
             >
-              هنوز سوره‌ای در این لیست نیست؛ روی «افزودن سوره» بزنید.
+              هنوز موردی در این لیست نیست؛ روی «افزودن سوره / دعا» بزنید.
             </div>
           ) : (
             <div className="space-y-1.5" data-playlist-queue="true">
               {activePlaylist.surahNumbers.map((num, idx) => {
-                const meta = ALL_114_SURAHS.find((s) => s.number === num);
+                const info = getPlaylistTrackLabel(num);
                 const isCurrent = isPlaying && idx === currentTrackIdx;
                 return (
                   <div
@@ -966,11 +1144,9 @@ export function QuranPlaylistSection() {
                         {toFaDigits(idx + 1)}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-black text-app truncate">
-                          {meta ? meta.nameFa : `سوره ${toFaDigits(num)}`}
-                        </p>
-                        <p className="text-[10px] text-muted">
-                          {meta ? `${toFaDigits(meta.ayahCount)} آیه · ${meta.nameAr}` : ''}
+                        <p className="text-xs font-black text-app truncate">{info.titleFa}</p>
+                        <p className="text-[10px] truncate" style={{ color: info.isOffline ? '#FDE68A' : theme.textMuted }}>
+                          {info.subtitleFa}
                         </p>
                       </div>
                     </button>

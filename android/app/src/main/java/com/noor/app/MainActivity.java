@@ -91,11 +91,31 @@ public class MainActivity extends BridgeActivity {
                     ViewCompat.requestApplyInsets(content);
                 }
             }
+            enforceDarkThemeLightSystemIcons();
+        } catch (Exception ignored) {}
+    }
+
+    private void enforceDarkThemeLightSystemIcons() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                getWindow().setStatusBarColor(Color.parseColor("#041511"));
+                getWindow().setNavigationBarColor(Color.parseColor("#041511"));
+            }
             WindowInsetsControllerCompat controller =
                     WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
             if (controller != null) {
                 controller.setAppearanceLightStatusBars(false);
                 controller.setAppearanceLightNavigationBars(false);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Build.VERSION.SDK_INT < 30) {
+                View decor = getWindow().getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+                decor.setSystemUiVisibility(flags);
             }
         } catch (Exception ignored) {}
     }
@@ -463,6 +483,15 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        enforceDarkThemeLightSystemIcons();
         NoorPersistentHeaderManager.refreshHeaderNotification(this);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            enforceDarkThemeLightSystemIcons();
+        }
     }
 }

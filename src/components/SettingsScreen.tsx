@@ -32,7 +32,7 @@ import {
 import { AdhanDurationDial } from '@/components/AdhanDurationDial';
 import { FaslNoorSettingsSection } from '@/components/FaslNoorSettingsSection';
 import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
-import { getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
+import { getHijriParts, getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
 import {
   loadAudioRotationSettings,
   updateChannelRotation,
@@ -1556,8 +1556,9 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
 
     return (
       <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
+        <SubHeader title="انتخاب مؤذن و اذان" />
         {/* بنر تست واقعی ۵ ثانیه بعد اذان در حالت قفل صفحه */}
-        <div className="max-w-lg mx-auto px-4 pt-3">
+        <div className="max-w-lg mx-auto mb-3">
           <div className="p-4 rounded-3xl border space-y-2" style={{ background: 'rgba(16, 185, 129, 0.14)', borderColor: '#34D399' }}>
             <p className="text-xs font-black text-white">⏱️ تست اذان در صفحه قفل</p>
             <p className="text-[11px] text-emerald-200/90 leading-relaxed">
@@ -1595,7 +1596,6 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             </button>
           </div>
         </div>
-        <SubHeader title="انتخاب مؤذن و اذان" />
         {Capacitor.isNativePlatform() && (fullScreenPerm.needsSettings || fullScreenPerm.apiLevel >= 34) && (
           <div
             className="rounded-2xl p-3.5 mb-3 border space-y-2"
@@ -2369,6 +2369,21 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                         );
                       })}
                     </div>
+                    <p className="text-[10px] mt-1.5 leading-relaxed" style={{ color: '#A7F3D0' }}>
+                      {(() => {
+                        const hp = getHijriParts(new Date(), hijriOffset);
+                        const jDayStr = toFaDigits(new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric' }).format(new Date()));
+                        if (headerBadgeMode === 'hijri') {
+                          return `عدد فعلی نوار بالا: ${toFaDigits(hp.hd)} (${hp.formattedFa})`;
+                        }
+                        if (headerBadgeMode === 'jalali') {
+                          return `عدد فعلی نوار بالا: ${jDayStr} (روز شمسی)`;
+                        }
+                        return hp.isRamadan
+                          ? `عدد فعلی نوار بالا: ${toFaDigits(hp.hd)} (حالت هوشمند · ماه رمضان)`
+                          : `عدد فعلی نوار بالا: ${jDayStr} (شمسی — با آغاز رمضان خودکار قمری می‌شود)`;
+                      })()}
+                    </p>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">

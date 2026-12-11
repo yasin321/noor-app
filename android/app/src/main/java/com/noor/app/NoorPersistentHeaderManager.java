@@ -619,6 +619,11 @@ public final class NoorPersistentHeaderManager {
                 builder.setPriority(Notification.PRIORITY_LOW);
             }
 
+            String lastRenderedBadge = prefs.getString("last_rendered_badge_day", "");
+            if (!badgeDayText.equals(lastRenderedBadge)) {
+                try { nm.cancel(NOTIF_ID); } catch (Exception ignored) {}
+                prefs.edit().putString("last_rendered_badge_day", badgeDayText).apply();
+            }
             nm.notify(NOTIF_ID, builder.build());
             scheduleSilentRefresh(context, nextRefreshAt);
         } catch (Exception ignored) {}

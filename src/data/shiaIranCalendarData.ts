@@ -183,9 +183,9 @@ export const RAJAB_POST_PRAYER_DUA: DailyDuaEntry = {
     'يَا مَنْ أَرْجُوهُ لِكُلِّ خَيْرٍ وَ آمَنُ سَخَطَهُ عِنْدَ كُلِّ شَرٍّ، يَا مَنْ يُعْطِي الْكَثِيرَ بِالْقَلِيلِ، يَا مَنْ يُعْطِي مَنْ سَأَلَهُ، يَا مَنْ يُعْطِي مَنْ لَمْ يَسْأَلْهُ وَ مَنْ لَمْ يَعْرِفْهُ تَحَنُّناً مِنْهُ وَ رَحْمَةً، أَعْطِنِي بِمَسْأَلَتِي إِيَّاكَ جَمِيعَ خَيْرِ الدُّنْيَا وَ جَمِيعَ خَيْرِ الْآخِرَةِ، وَ اصْرِفْ عَنِّي بِمَسْأَلَتِي إِيَّاكَ جَمِيعَ شَرِّ الدُّنْيَا وَ شَرِّ الْآخِرَةِ، فَإِنَّهُ غَيْرُ مَنْقُوصٍ مَا أَعْطَيْتَ، وَ زِدْنِي مِنْ فَضْلِكَ يَا كَرِيمُ',
   persian:
     'ای آن‌که برای هر خیری به او امید دارم و از خشمش در هر شری ایمنی می‌جویم؛ ای آن‌که در برابر اندک، بسیار عطا می‌کند و هم به درخواست‌کننده و هم به بی‌خبر از خود از سر مهر و رحمت می‌بخشد؛ به درخواست من، تمام خیر دنیا و آخرت را عطا کن و تمام شر دنیا و آخرت را از من دور گردان و از فضلت بر من بیفزای ای کریم.',
-  audioTrackId: 'chant_istighfar',
-  audioUrl: '/adhans/chant_istighfar.mp3',
-  badgeFa: '🌙 دعای ماه رجب',
+  audioTrackId: 'dua_rajab_mousavi',
+  audioUrl: '/adhans/dua_rajab_mousavi.mp3',
+  badgeFa: '🌙 دعای ماه رجب (استاد موسوی)',
 };
 
 export const SHABAN_SALAWAT_DUA: DailyDuaEntry = {
@@ -196,9 +196,9 @@ export const SHABAN_SALAWAT_DUA: DailyDuaEntry = {
     'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَ آلِ مُحَمَّدٍ، شَجَرَةِ النُّبُوَّةِ وَ مَوْضِعِ الرِّسَالَةِ وَ مُخْتَلَفِ الْمَلائِكَةِ وَ مَعْدِنِ الْعِلْمِ وَ أَهْلِ بَيْتِ الْوَحْيِ. اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَ آلِ مُحَمَّدٍ، الْفُلْكِ الْجَارِيَةِ فِي اللُّجَجِ الْغَامِرَةِ، يَأْمَنُ مَنْ رَكِبَهَا وَ يَغْرَقُ مَنْ تَرَكَهَا، الْمُتَقَدِّمُ لَهُمْ مَارِقٌ وَ الْمُتَأَخِّرُ عَنْهُمْ زَاهِقٌ وَ اللَّازِمُ لَهُمْ لاحِقٌ',
   persian:
     'خدایا بر محمد و آل محمد درود فرست؛ درخت نبوت، جایگاه رسالت، رفت‌وآمدگاه فرشتگان، معدن علم و خاندان وحی. خدایا بر محمد و آل محمد درود فرست؛ کشتی روان در موج‌های ژرف که هر کس بر آن سوار شود ایمن گردد و هر کس رهایش کند غرق شود.',
-  audioTrackId: 'chant_salawat',
-  audioUrl: '/adhans/chant_salawat.mp3',
-  badgeFa: '🌺 صلوات شعبانیه',
+  audioTrackId: 'dua_shaban_salawat',
+  audioUrl: '/adhans/dua_shaban_salawat.mp3',
+  badgeFa: '🌺 صلوات شعبانیه (حاج مهدی سماواتی)',
 };
 
 const SPECIAL_DUAS_MAP: Record<string, DailyDuaEntry> = {
@@ -208,8 +208,8 @@ const SPECIAL_DUAS_MAP: Record<string, DailyDuaEntry> = {
     subtitleFa: 'عمل ویژه ایام محرم، عاشورا و اربعین حسینی',
     arabic: 'السَّلامُ عَلَيْكَ يَا أَبَا عَبْدِ اللَّهِ، السَّلامُ عَلَيْكَ يَا ابْنَ رَسُولِ اللَّهِ، السَّلامُ عَلَيْكَ وَ عَلَى الْأَرْوَاحِ الَّتِي حَلَّتْ بِفِنَائِكَ، عَلَيْكَ مِنِّي سَلامُ اللَّهِ أَبَداً مَا بَقِيتُ وَ بَقِيَ اللَّيْلُ وَ النَّهَارُ',
     persian: 'سلام بر تو ای اباعبدالله، سلام بر تو ای فرزند رسول خدا، سلام بر تو و بر ارواحی که در آستانت فرود آمدند؛ از من بر تو سلام خدا باد تا زمانی که شب و روز برقرار است.',
-    audioTrackId: 'chant_istighfar',
-    audioUrl: '/adhans/chant_istighfar.mp3',
+    audioTrackId: '',
+    audioUrl: '',
     badgeFa: '🏴 زیارت عاشورا',
   },
   qadr_dua: {
@@ -218,8 +218,8 @@ const SPECIAL_DUAS_MAP: Record<string, DailyDuaEntry> = {
     subtitleFa: 'استغفار، جوشن کبیر و توسل شب‌های ۱۹، ۲۱ و ۲۳ رمضان',
     arabic: 'اللَّهُمَّ إِنِّي أَمْسَيْتُ لَكَ عَبْداً دَاخِراً لا أَمْلِكُ لِنَفْسِي نَفْعاً وَ لا ضَرّاً، يَا غِيَاثَ الْمُسْتَغِيثِينَ أَغِثْنِي، أَسْتَغْفِرُ اللَّهَ رَبِّي وَ أَتُوبُ إِلَيْهِ',
     persian: 'خدایا شب را در حالی آغاز کردم که بنده‌ای فروتن در برابر توأم و مالک سود و زیان خویش نیستم؛ ای فریادرس دادخواهان به فریادم رس.',
-    audioTrackId: 'rabbana',
-    audioUrl: '/adhans/rabbana.mp3',
+    audioTrackId: '',
+    audioUrl: '',
     badgeFa: '🌌 اعمال شب قدر',
   },
   arafah_dua: {
@@ -228,8 +228,8 @@ const SPECIAL_DUAS_MAP: Record<string, DailyDuaEntry> = {
     subtitleFa: 'عمل ویژه نهم ذی‌الحجه (روز عرفه)',
     arabic: 'مَاذَا وَجَدَ مَنْ فَقَدَكَ وَ مَا الَّذِي فَقَدَ مَنْ وَجَدَكَ، لَقَدْ خَابَ مَنْ رَضِيَ دُونَكَ بَدَلاً وَ لَقَدْ خَسِرَ مَنْ بَغَى عَنْكَ مُتَحَوِّلاً',
     persian: 'چه یافته است آن‌که تو را گم کرده؟ و چه گم کرده است آن‌که تو را یافته؟ به راستی نومید شد کسی که به جای تو به دیگری خشنود گشت.',
-    audioTrackId: 'rabbana',
-    audioUrl: '/adhans/rabbana.mp3',
+    audioTrackId: '',
+    audioUrl: '',
     badgeFa: '🤲 دعای عرفه',
   },
   rajab_post_prayer: RAJAB_POST_PRAYER_DUA,
@@ -245,8 +245,8 @@ export function getRamadanDailyDua(day: number): DailyDuaEntry {
     subtitleFa: 'متن کامل عربی و ترجمه فارسی · قابل پخش خودکار بعد از اذان',
     arabic: found.arabic,
     persian: found.persian,
-    audioTrackId: 'rabbana',
-    audioUrl: '/adhans/rabbana.mp3',
+    audioTrackId: '',
+    audioUrl: '',
     badgeFa: `🌙 روز ${toFaDigits(safeDay)} رمضان`,
   };
 }
@@ -368,14 +368,14 @@ export function getDailyRecommendedDua(
     subtitleFa: 'ذکر کوتاه آغاز روز و پس از نماز',
     arabic: 'اللَّهُمَّ كُنْ لِوَلِيِّكَ الْحُجَّةِ بْنِ الْحَسَنِ صَلَوَاتُكَ عَلَيْهِ وَ عَلَى آبَائِهِ فِي هَذِهِ السَّاعَةِ وَ فِي كُلِّ سَاعَةٍ وَلِيّاً وَ حَافِظاً وَ قَائِداً وَ نَاصِراً وَ دَلِيلاً وَ عَيْناً',
     persian: 'خدایا برای ولیّت حجت بن الحسن در این ساعت و هر ساعت سرپرست، نگهدار، رهبر، یاور، راهنما و نگهبان باش.',
-    audioTrackId: 'chant_salawat',
-    audioUrl: '/adhans/chant_salawat.mp3',
+    audioTrackId: '',
+    audioUrl: '',
     badgeFa: '✨ دعای امروز',
   };
 }
 
 export function getLunarPhaseEmoji(hijriDay: number): string {
-  if (hijriDay <= 2 || hijriDay >= 29) return '🌑';
+  if (hijriDay <= 2 || hijriDay >= 29) return '🌙';
   if (hijriDay <= 6) return '🌒';
   if (hijriDay <= 10) return '🌓';
   if (hijriDay <= 13) return '🌔';
