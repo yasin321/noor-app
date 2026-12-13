@@ -43,6 +43,7 @@ import {
 import { toFaDigits, toJalaliShort } from '@/lib/jalali';
 import { ZARRAB_SURAH_NUMBER, ZARRAB_ESFAHANI_PHRASES } from '@/lib/zarrabEsfahaniData';
 import type { DuaCatalogEntry } from '@/data/duasCatalog';
+import { DUA_ID_TO_PLAYLIST_TRACK_ID, PLAYLIST_SPEED_OPTIONS, addTrackToFirstPlaylist } from '@/lib/quranPlaylistStore';
 
 interface Props {
   initialMode?: 'quran' | 'playlist' | 'duas' | 'muhasaba';
@@ -163,6 +164,54 @@ export const CURATED_SURAHS: SelectedSurahInfo[] = [
     virtueFa: 'کفاره گناهان بین دو جمعه و ثبت پاداش به شمار نمازگزاران جمعه.',
     hadithSourceFa: 'امام باقر (ع): قرائت سوره جمعه در شب و روز جمعه از اعمال مؤکد است.',
     parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/062.mp3',
+  },
+  {
+    number: 59,
+    nameFa: 'سوره مبارکه حشر',
+    shortLabel: 'حشر',
+    revelationPlace: 'مدنی',
+    revelationIcon: '🕌',
+    ayahCount: 24,
+    bestTimeFa: '۴۰ روز پی‌درپی پس از نماز صبح یا مغرب',
+    virtueFa: 'ختم مجرب ۴۰ روزه برای برآورده شدن حاجات بزرگ، گشایش امور و نورانیت دل با اسماء حسنای الهی.',
+    hadithSourceFa: 'پیامبر اکرم (ص): هر کس آیات پایانی سوره حشر را بخواند، هفتاد هزار فرشته برای او آمرزش می‌طلبند.',
+    parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/059.mp3',
+  },
+  {
+    number: 71,
+    nameFa: 'سوره مبارکه نوح',
+    shortLabel: 'نوح',
+    revelationPlace: 'مکی',
+    revelationIcon: '🕋',
+    ayahCount: 28,
+    bestTimeFa: 'پس از نماز صبح یا هنگام استغفار و طلب برکت',
+    virtueFa: 'آیات پربرکت استغفار، نزول رزق فراوان، آرامش خانواده و ایمنی از غم و تنگدستی.',
+    hadithSourceFa: 'امام صادق (ع): هر کس بر خواندن سوره نوح مداومت کند، به خواست خدا حاجت‌هایش آسان برآورده شود.',
+    parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/071.mp3',
+  },
+  {
+    number: 91,
+    nameFa: 'سوره مبارکه شمس',
+    shortLabel: 'شمس',
+    revelationPlace: 'مکی',
+    revelationIcon: '🕋',
+    ayahCount: 15,
+    bestTimeFa: 'همراه با سوره لیل در برنامه روزانه یا شبانه',
+    virtueFa: 'تزکیه نفس، گشایش روزی و برکت فراوان؛ توصیه‌شده برای قرائت همراه با سوره لیل.',
+    hadithSourceFa: 'امام صادق (ع) در ثواب‌الاعمال: هر کس سوره شمس و لیل را بخواند، هر آنچه آفتاب بر آن بتابد برایش شهادت دهد.',
+    parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/091.mp3',
+  },
+  {
+    number: 92,
+    nameFa: 'سوره مبارکه لیل',
+    shortLabel: 'لیل',
+    revelationPlace: 'مکی',
+    revelationIcon: '🕋',
+    ayahCount: 21,
+    bestTimeFa: 'شب‌ها پیش از خواب و همراه با سوره شمس',
+    virtueFa: 'آسان شدن مسیر زندگی (فَسَنُيَسِّرُهُ لِلْيُسْرَىٰ)، برکت مال، خواب آرام و رضایت الهی.',
+    hadithSourceFa: 'پیامبر اکرم (ص): هر کس سوره لیل را بخواند، خداوند آن‌قدر به او عطا کند تا خشنود شود و سختی را از او بردارد.',
+    parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/092.mp3',
   },
   {
     number: 97,
@@ -308,6 +357,15 @@ export function QuranAndMuhasabaModal({
     initialDuaId || 'salawat_zarrab'
   );
   const [isPlayingDuaAudio, setIsPlayingDuaAudio] = useState(false);
+  const [duaPlaybackRate, setDuaPlaybackRate] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('noor_dua_playback_speed_v1'));
+      return PLAYLIST_SPEED_OPTIONS.includes(saved as (typeof PLAYLIST_SPEED_OPTIONS)[number]) ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const duaPlaybackRateRef = useRef<number>(duaPlaybackRate);
   const duaAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -360,13 +418,20 @@ export function QuranAndMuhasabaModal({
   const [isPlayingRecitation, setIsPlayingRecitation] = useState(false);
   const [isOfflineSingleTrack, setIsOfflineSingleTrack] = useState(false);
   const [playingAyahNumber, setPlayingAyahNumber] = useState<number | null>(null);
-  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [playbackRate, setPlaybackRate] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('noor_quran_ayah_speed_v1'));
+      return Number.isFinite(saved) && saved >= 0.75 && saved <= 2 ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   const playSessionTokenRef = useRef<number>(0);
-  const playbackRateRef = useRef<number>(1);
+  const playbackRateRef = useRef<number>(playbackRate);
   const longPressTimerRef = useRef<number | null>(null);
 
   const [surahAlarms, setSurahAlarms] = useState<Record<number, SurahAlarmRecord>>(() =>
@@ -401,6 +466,7 @@ export function QuranAndMuhasabaModal({
       audioRef.current.onloadedmetadata = null;
       audioRef.current.oncanplay = null;
       audioRef.current.onplay = null;
+      audioRef.current.onplaying = null;
       audioRef.current.ontimeupdate = null;
       try {
         audioRef.current.pause();
@@ -462,6 +528,7 @@ export function QuranAndMuhasabaModal({
   const handleChangeSpeed = (nextSpeed: number) => {
     setPlaybackRate(nextSpeed);
     playbackRateRef.current = nextSpeed;
+    try { localStorage.setItem('noor_quran_ayah_speed_v1', String(nextSpeed)); } catch {}
     if (audioRef.current) {
       applyAudioPlaybackRate(audioRef.current, nextSpeed);
     }
@@ -624,6 +691,11 @@ export function QuranAndMuhasabaModal({
             applyAudioPlaybackRate(player, playbackRateRef.current);
           }
         };
+        player.onplaying = () => {
+          if (playSessionTokenRef.current === myToken) {
+            applyAudioPlaybackRate(player, playbackRateRef.current);
+          }
+        };
         player.onended = () => {
           if (playSessionTokenRef.current !== myToken || !isPlayingRef.current) return;
           playAyahStep(ayahNum + 1, 0);
@@ -633,6 +705,7 @@ export function QuranAndMuhasabaModal({
           playAyahStep(ayahNum, urlIndex + 1);
         };
 
+        try { player.load(); } catch {}
         player
           .play()
           .then(() => {
@@ -941,7 +1014,7 @@ export function QuranAndMuhasabaModal({
                   className="text-[10px] font-black px-2.5 py-1 rounded-full border"
                   style={{ borderColor: theme.border, color: theme.primary, background: theme.bg }}
                 >
-                  {showAllSurahsGrid ? 'نمای فشرده ▴' : 'نمایش همه ۹ سوره ▾'}
+                  {showAllSurahsGrid ? 'نمای فشرده ▴' : 'نمایش همه ' + toFaDigits(CURATED_SURAHS.filter((s) => s.number !== ZARRAB_SURAH_NUMBER).length) + ' سوره ▾'}
                 </button>
               </div>
               {!showAllSurahsGrid && (
@@ -1477,6 +1550,56 @@ export function QuranAndMuhasabaModal({
             ) : (() => {
               const activeDua = duasList.find((d) => d.id === selectedDuaId) ?? duasList[0];
               if (!activeDua) return null;
+              const handleChangeDuaSpeed = (nextSpeed: number) => {
+                setDuaPlaybackRate(nextSpeed);
+                duaPlaybackRateRef.current = nextSpeed;
+                try { localStorage.setItem('noor_dua_playback_speed_v1', String(nextSpeed)); } catch {}
+                if (duaAudioRef.current) {
+                  applyAudioPlaybackRate(duaAudioRef.current, nextSpeed);
+                }
+              };
+
+              const startDuaWithUrls = (urls: string[], attemptIdx = 0) => {
+                const url = urls[attemptIdx];
+                if (!url) {
+                  setIsPlayingDuaAudio(false);
+                  showToast('پخش صوت ممکن نشد؛ اتصال اینترنت را بررسی کنید.');
+                  return;
+                }
+                const audio = duaAudioRef.current ?? new Audio();
+                duaAudioRef.current = audio;
+                audio.onended = null;
+                audio.onerror = null;
+                audio.onloadedmetadata = null;
+                audio.onplaying = null;
+                try { audio.pause(); } catch {}
+                audio.src = url;
+                applyAudioPlaybackRate(audio, duaPlaybackRateRef.current);
+                audio.onloadedmetadata = () => applyAudioPlaybackRate(audio, duaPlaybackRateRef.current);
+                audio.onplaying = () => applyAudioPlaybackRate(audio, duaPlaybackRateRef.current);
+                audio.onended = () => setIsPlayingDuaAudio(false);
+                audio.onerror = () => {
+                  if (attemptIdx + 1 < urls.length) {
+                    startDuaWithUrls(urls, attemptIdx + 1);
+                  } else {
+                    setIsPlayingDuaAudio(false);
+                    showToast('پخش صوت ممکن نشد؛ اتصال اینترنت را بررسی کنید.');
+                  }
+                };
+                setIsPlayingDuaAudio(true);
+                try { audio.load(); } catch {}
+                void audio.play().then(
+                  () => applyAudioPlaybackRate(audio, duaPlaybackRateRef.current),
+                  () => {
+                    if (attemptIdx + 1 < urls.length) {
+                      startDuaWithUrls(urls, attemptIdx + 1);
+                    } else {
+                      setIsPlayingDuaAudio(false);
+                    }
+                  }
+                );
+              };
+
               const toggleDuaAudio = () => {
                 if (!activeDua.audioUrl) return;
                 if (isPlayingDuaAudio && duaAudioRef.current) {
@@ -1484,16 +1607,13 @@ export function QuranAndMuhasabaModal({
                   setIsPlayingDuaAudio(false);
                   return;
                 }
-                if (duaAudioRef.current) {
-                  duaAudioRef.current.pause();
-                }
-                const audio = new Audio(activeDua.audioUrl);
-                duaAudioRef.current = audio;
-                audio.onended = () => setIsPlayingDuaAudio(false);
-                audio.onerror = () => setIsPlayingDuaAudio(false);
-                setIsPlayingDuaAudio(true);
-                void audio.play().catch(() => setIsPlayingDuaAudio(false));
+                const urls = activeDua.audioFallbackUrl
+                  ? [activeDua.audioUrl, activeDua.audioFallbackUrl]
+                  : [activeDua.audioUrl];
+                startDuaWithUrls(urls, 0);
               };
+
+              const playlistTrackIdForDua = DUA_ID_TO_PLAYLIST_TRACK_ID[activeDua.id];
               return (
                 <>
                   <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
@@ -1557,6 +1677,56 @@ export function QuranAndMuhasabaModal({
                     <p className="text-[10px] font-bold" style={{ color: theme.accent }}>
                       🕒 بهترین زمان: {activeDua.bestTimeFa}
                     </p>
+                    {activeDua.audioUrl && (
+                      <div className="pt-2 border-t space-y-2" style={{ borderColor: theme.border }}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10.5px] font-bold text-app">⚡ سرعت پخش صوت (بدون تغییر لحن):</span>
+                          <span className="text-[10.5px] font-black text-primary" data-dua-active-speed="true">
+                            {toFaDigits(duaPlaybackRate)}x
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-6 gap-1">
+                          {PLAYLIST_SPEED_OPTIONS.map((sp) => {
+                            const activeSp = duaPlaybackRate === sp;
+                            return (
+                              <button
+                                key={sp}
+                                type="button"
+                                data-dua-speed={String(sp)}
+                                aria-pressed={activeSp}
+                                onClick={() => handleChangeDuaSpeed(sp)}
+                                className="py-1 rounded-lg border text-[10px] font-black text-center transition-all active:scale-95"
+                                style={{
+                                  background: activeSp ? theme.primary : theme.card,
+                                  borderColor: activeSp ? theme.primary : theme.border,
+                                  color: activeSp ? theme.bg : theme.textMuted,
+                                }}
+                              >
+                                {toFaDigits(sp)}x
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {playlistTrackIdForDua && (
+                          <button
+                            type="button"
+                            data-dua-add-playlist="true"
+                            onClick={() => {
+                              const res = addTrackToFirstPlaylist(playlistTrackIdForDua);
+                              showToast(`✨ به «${res.playlistName}» اضافه شد (${toFaDigits(res.totalCount)} مورد).`);
+                            }}
+                            className="w-full py-1.5 rounded-xl border text-[11px] font-black transition-all active:scale-95"
+                            style={{
+                              background: 'rgba(251, 191, 36, 0.14)',
+                              borderColor: 'rgba(251, 191, 36, 0.45)',
+                              color: '#FDE68A',
+                            }}
+                          >
+                            ➕ افزودن این دعا به پلی‌لیست سرعتی
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2.5 max-h-[48vh] overflow-y-auto pr-0.5">

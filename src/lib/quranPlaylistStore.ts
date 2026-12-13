@@ -9,6 +9,7 @@ export type PlaylistEndBehavior = 'stop' | 'repeat_all';
 export type SurahRepeatCount = 1 | 2 | 3;
 export type PlaylistGapSeconds = 0 | 2 | 5;
 export type PlaylistSleepMinutes = 0 | 15 | 30 | 45 | 60;
+export type DailyAlarmScheduleMode = 'single_first' | 'nightly_rotate';
 
 export interface OfflineAudioTrackItem {
   id: number;
@@ -16,11 +17,21 @@ export interface OfflineAudioTrackItem {
   titleFa: string;
   subtitleFa: string;
   audioUrl: string;
+  fallbackUrl?: string;
   durationSec: number;
   kind: 'dua' | 'quran';
+  isBundledOffline?: boolean;
 }
 
-// اقلام ۱۰۰٪ آفلاین موجود در پوشه public/adhans با صوت دقیق و تضمینی بدون نیاز به اینترنت
+export interface NativeRotationQueueItem {
+  trackId: number;
+  title: string;
+  body: string;
+  adhanId: string;
+  audioUrl: string;
+  fallbackUrl?: string;
+}
+
 export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
   {
     id: 1001,
@@ -30,6 +41,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/dua_rajab_mousavi.mp3',
     durationSec: 195,
     kind: 'dua',
+    isBundledOffline: true,
   },
   {
     id: 1002,
@@ -39,6 +51,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/dua_shaban_salawat.mp3',
     durationSec: 540,
     kind: 'dua',
+    isBundledOffline: true,
   },
   {
     id: 1003,
@@ -48,6 +61,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/post_zarrab_esfahani.mp3',
     durationSec: 185,
     kind: 'dua',
+    isBundledOffline: true,
   },
   {
     id: 1004,
@@ -57,6 +71,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/rabbana.mp3',
     durationSec: 170,
     kind: 'dua',
+    isBundledOffline: true,
   },
   {
     id: 1005,
@@ -66,6 +81,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/nadali_alifani.mp3',
     durationSec: 165,
     kind: 'dua',
+    isBundledOffline: true,
   },
   {
     id: 1006,
@@ -75,6 +91,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/post_kursi.mp3',
     durationSec: 45,
     kind: 'quran',
+    isBundledOffline: true,
   },
   {
     id: 1007,
@@ -84,6 +101,7 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/post_quran_duha_1_5.mp3',
     durationSec: 52,
     kind: 'quran',
+    isBundledOffline: true,
   },
   {
     id: 1008,
@@ -93,8 +111,27 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     audioUrl: '/adhans/post_quran_sharh_1.mp3',
     durationSec: 42,
     kind: 'quran',
+    isBundledOffline: true,
+  },
+  {
+    id: 1009,
+    adhanId: 'hadith_kisa_farahmand',
+    titleFa: 'حدیث شریف کساء (کامل)',
+    subtitleFa: 'استاد محسن فرهمند آزاد · صوت کم‌حجم',
+    audioUrl: 'https://media.tebyan.net/old3/1400/07/hadith_360584.mp3',
+    fallbackUrl: 'https://static.ahlolbait.com/files/ahlolbait/old/u12/download/hadith_kasa.mp3',
+    durationSec: 435,
+    kind: 'dua',
+    isBundledOffline: false,
   },
 ];
+
+export const DUA_ID_TO_PLAYLIST_TRACK_ID: Record<string, number> = {
+  dua_rajab_ya_man_arjuhu: 1001,
+  dua_shaban_salawat: 1002,
+  salawat_zarrab: 1003,
+  hadith_kisa_khatm: 1009,
+};
 
 const OFFLINE_TRACK_BY_ID = new Map<number, OfflineAudioTrackItem>(
   OFFLINE_PLAYLIST_TRACKS.map((t) => [t.id, t])
@@ -105,13 +142,14 @@ export function getOfflinePlaylistTrack(trackId: number): OfflineAudioTrackItem 
 }
 
 export function isOfflinePlaylistTrack(trackId: number): boolean {
-  return OFFLINE_TRACK_BY_ID.has(trackId);
+  const item = OFFLINE_TRACK_BY_ID.get(trackId);
+  return Boolean(item && item.isBundledOffline !== false);
 }
 
 export function getPlaylistTrackLabel(trackId: number): { titleFa: string; subtitleFa: string; isOffline: boolean } {
   const off = OFFLINE_TRACK_BY_ID.get(trackId);
   if (off) {
-    return { titleFa: off.titleFa, subtitleFa: off.subtitleFa, isOffline: true };
+    return { titleFa: off.titleFa, subtitleFa: off.subtitleFa, isOffline: off.isBundledOffline !== false };
   }
   const surah = ALL_114_SURAHS.find((s) => s.number === trackId);
   if (surah) {
@@ -131,7 +169,6 @@ export interface QuranReciterOption {
   buildUrls: (pad3: string) => string[];
 }
 
-// تمام سرورهای زیر با تست مستقیم HTTP 200 روی اینترنت ایران تأیید شده‌اند (صفر خطای 404)
 export const QURAN_RECITERS: QuranReciterOption[] = [
   {
     id: 'afasy',
@@ -186,7 +223,7 @@ export interface QuranPlaylist {
   id: string;
   name: string;
   description?: string;
-  surahNumbers: number[]; // 1..114 for full Surahs, 1001..1008 for 100% offline bundled Duas & verses
+  surahNumbers: number[];
   reciterId: QuranReciterId;
   speed: PlaylistPlaybackSpeed;
   repeatEachSurah: SurahRepeatCount;
@@ -194,7 +231,8 @@ export interface QuranPlaylist {
   endBehavior: PlaylistEndBehavior;
   sleepTimerMinutes: PlaylistSleepMinutes;
   dailyAlarmEnabled?: boolean;
-  dailyAlarmTime?: string; // HH:mm
+  dailyAlarmTime?: string;
+  dailyAlarmMode?: DailyAlarmScheduleMode;
   updatedAt: string;
 }
 
@@ -226,6 +264,7 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       sleepTimerMinutes: 0,
       dailyAlarmEnabled: false,
       dailyAlarmTime: '06:30',
+      dailyAlarmMode: 'single_first',
       updatedAt: now,
     },
     {
@@ -241,6 +280,23 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       sleepTimerMinutes: 0,
       dailyAlarmEnabled: false,
       dailyAlarmTime: '07:00',
+      dailyAlarmMode: 'single_first',
+      updatedAt: now,
+    },
+    {
+      id: 'preset_shams_layl_waqiah',
+      name: '☀️🌙 شمس، لیل و واقعه',
+      description: 'زوج نورانی سوره شمس و لیل همراه با واقعه و نوح (مناسب پخش چرخشی شبانه)',
+      surahNumbers: [91, 92, 56, 71, 59],
+      reciterId: 'afasy',
+      speed: 1.5,
+      repeatEachSurah: 1,
+      gapSeconds: 2,
+      endBehavior: 'stop',
+      sleepTimerMinutes: 0,
+      dailyAlarmEnabled: false,
+      dailyAlarmTime: '21:30',
+      dailyAlarmMode: 'nightly_rotate',
       updatedAt: now,
     },
     {
@@ -256,6 +312,7 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       sleepTimerMinutes: 30,
       dailyAlarmEnabled: false,
       dailyAlarmTime: '22:00',
+      dailyAlarmMode: 'nightly_rotate',
       updatedAt: now,
     },
     {
@@ -271,6 +328,7 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       sleepTimerMinutes: 0,
       dailyAlarmEnabled: false,
       dailyAlarmTime: '06:45',
+      dailyAlarmMode: 'single_first',
       updatedAt: now,
     },
   ];
@@ -291,7 +349,6 @@ function sanitizeSurahNumbers(nums: unknown): number[] {
 function sanitizePlaylist(raw: Partial<QuranPlaylist>, fallbackIdx: number): QuranPlaylist {
   const speedNum = Number(raw.speed);
   const speed = (VALID_SPEEDS.has(speedNum) ? speedNum : 1) as PlaylistPlaybackSpeed;
-  // Auto-migrate legacy 'parhizgar' (404 server) to verified HTTP 200 'afasy'
   const reciterId = (raw.reciterId && VALID_RECITERS.has(raw.reciterId) ? raw.reciterId : 'afasy') as QuranReciterId;
   const rep = Number(raw.repeatEachSurah);
   const repeatEachSurah: SurahRepeatCount = rep === 2 ? 2 : rep === 3 ? 3 : 1;
@@ -305,6 +362,8 @@ function sanitizePlaylist(raw: Partial<QuranPlaylist>, fallbackIdx: number): Qur
     typeof raw.dailyAlarmTime === 'string' && /^\d{2}:\d{2}$/.test(raw.dailyAlarmTime)
       ? raw.dailyAlarmTime
       : '06:30';
+  const dailyAlarmMode: DailyAlarmScheduleMode =
+    raw.dailyAlarmMode === 'nightly_rotate' ? 'nightly_rotate' : 'single_first';
 
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `pl_${Date.now()}_${fallbackIdx}`,
@@ -319,6 +378,7 @@ function sanitizePlaylist(raw: Partial<QuranPlaylist>, fallbackIdx: number): Qur
     sleepTimerMinutes,
     dailyAlarmEnabled: Boolean(raw.dailyAlarmEnabled),
     dailyAlarmTime: alarmTime,
+    dailyAlarmMode,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
   };
 }
@@ -330,10 +390,12 @@ export function loadQuranPlaylists(): QuranPlaylist[] {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return createDefaultQuranPlaylists();
     const list = parsed.map((item, idx) => sanitizePlaylist(item as Partial<QuranPlaylist>, idx));
-    // Ensure existing users also get the new 100% offline pack preset without losing custom playlists
-    if (!list.some((p) => p.id === 'preset_offline_pack')) {
-      const offPreset = createDefaultQuranPlaylists().find((p) => p.id === 'preset_offline_pack');
-      if (offPreset) list.splice(1, 0, offPreset);
+    const defaults = createDefaultQuranPlaylists();
+    for (const presetId of ['preset_offline_pack', 'preset_shams_layl_waqiah']) {
+      if (!list.some((p) => p.id === presetId)) {
+        const preset = defaults.find((p) => p.id === presetId);
+        if (preset) list.splice(1, 0, preset);
+      }
     }
     return list;
   } catch {
@@ -371,6 +433,7 @@ export function createQuranPlaylist(
       sleepTimerMinutes: 0,
       dailyAlarmEnabled: false,
       dailyAlarmTime: '06:30',
+      dailyAlarmMode: 'single_first',
       updatedAt: new Date().toISOString(),
     },
     current.length
@@ -385,6 +448,18 @@ export function updateQuranPlaylist(id: string, patch: Partial<QuranPlaylist>): 
     pl.id === id ? sanitizePlaylist({ ...pl, ...patch, id: pl.id, updatedAt: new Date().toISOString() }, 0) : pl
   );
   return saveQuranPlaylists(updated);
+}
+
+export function addTrackToFirstPlaylist(trackId: number): { playlistName: string; totalCount: number } {
+  const list = loadQuranPlaylists();
+  const target = list[0];
+  if (!target) {
+    const created = createQuranPlaylist('پلی‌لیست من', [trackId], 1);
+    return { playlistName: created.name, totalCount: created.surahNumbers.length };
+  }
+  const nextNums = [...target.surahNumbers, trackId];
+  updateQuranPlaylist(target.id, { surahNumbers: nextNums });
+  return { playlistName: target.name, totalCount: nextNums.length };
 }
 
 export function deleteQuranPlaylist(id: string): QuranPlaylist[] {
@@ -405,12 +480,29 @@ export function moveSurahInList(surahNumbers: number[], fromIdx: number, toIdx: 
 export function getReciterSurahUrls(reciterId: QuranReciterId, surahNumber: number): string[] {
   const offlineItem = OFFLINE_TRACK_BY_ID.get(Math.floor(surahNumber));
   if (offlineItem) {
-    return [offlineItem.audioUrl];
+    return offlineItem.fallbackUrl ? [offlineItem.audioUrl, offlineItem.fallbackUrl] : [offlineItem.audioUrl];
   }
   const safeNum = Math.max(1, Math.min(114, Math.floor(surahNumber)));
   const pad3 = String(safeNum).padStart(3, '0');
   const reciter = QURAN_RECITERS.find((r) => r.id === reciterId) ?? QURAN_RECITERS[0];
   return reciter.buildUrls(pad3);
+}
+
+export function buildNativeRotationQueue(playlist: QuranPlaylist): NativeRotationQueueItem[] {
+  return playlist.surahNumbers.map((trackId, idx) => {
+    const off = getOfflinePlaylistTrack(trackId);
+    const info = getPlaylistTrackLabel(trackId);
+    const urls = getReciterSurahUrls(playlist.reciterId, trackId);
+    const adhanId = off ? off.adhanId : `full_surah_${String(trackId).padStart(3, '0')}`;
+    return {
+      trackId,
+      title: `🌙 ${playlist.name} · نوبت ${idx + 1}`,
+      body: `${info.titleFa} · سرعت ${playlist.speed}x`,
+      adhanId,
+      audioUrl: off ? off.audioUrl : urls[0],
+      fallbackUrl: off ? off.fallbackUrl : urls[1],
+    };
+  });
 }
 
 export function estimatePlaylistDurationMinutes(
@@ -442,21 +534,16 @@ export function computeNextPlaybackStep(
 ): PlaylistStepResult {
   const len = playlist.surahNumbers.length;
   if (len === 0) return { action: 'stop' };
-
   const safeTrack = Math.max(0, Math.min(len - 1, state.trackIndex));
   const maxRepeat = Math.max(1, playlist.repeatEachSurah || 1);
-
   if (state.repeatIndex < maxRepeat) {
     return { action: 'play', trackIndex: safeTrack, repeatIndex: state.repeatIndex + 1 };
   }
-
   if (safeTrack + 1 < len) {
     return { action: 'play', trackIndex: safeTrack + 1, repeatIndex: 1 };
   }
-
   if (playlist.endBehavior === 'repeat_all') {
     return { action: 'play', trackIndex: 0, repeatIndex: 1 };
   }
-
   return { action: 'stop' };
 }

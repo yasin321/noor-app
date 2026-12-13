@@ -198,16 +198,18 @@ public class AdhanForegroundService extends Service {
         }
 
         alarmStartElapsedMs = SystemClock.elapsedRealtime();
-        registerHardwareStopReceiver();
+        registerHardwareStopReceiver(isLongSurah);
         triggerShortVibration();
+        NoorAlarmPlugin.recordAlarmExecutionEvent(this, -1, title, "playback_started");
         startAudioPlayback(soundType, adhanId, audioUrl, durationSeconds, volumePercent, playbackRate);
 
         return START_NOT_STICKY;
     }
 
-    // گوش دادن سراسری به دکمه قفل/پاور (ACTION_SCREEN_OFF) و دکمه‌های ولوم صدا حتی وقتی صفحه آلارم بالا نباشد
-    private void registerHardwareStopReceiver() {
+    // گوش دادن سراسری به دکمه قفل/پاور و ولوم برای قطع سریع اذان (تلاوت سوره‌ها و پلی‌لیست در حالت قفل صفحه ادامه می‌یابد)
+    private void registerHardwareStopReceiver(final boolean isLongSurah) {
         unregisterHardwareStopReceiver();
+        if (isLongSurah) return;
         hardwareStopReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -330,6 +332,8 @@ public class AdhanForegroundService extends Service {
                 if (!loaded) {
                     String mappedAssetPath = null;
                     if ("post_zarrab_esfahani".equals(adhanId)) mappedAssetPath = "public/adhans/post_zarrab_esfahani.mp3";
+                    if ("dua_rajab_mousavi".equals(adhanId)) mappedAssetPath = "public/adhans/dua_rajab_mousavi.mp3";
+                    if ("dua_shaban_salawat".equals(adhanId)) mappedAssetPath = "public/adhans/dua_shaban_salawat.mp3";
                     if ("ahlolbait_30".equals(adhanId)) mappedAssetPath = "public/adhans/ahlolbait_30.mp3";
                     if ("moazenzadeh_ardabili".equals(adhanId)) mappedAssetPath = "public/adhans/ahlolbait_01.mp3";
                     if ("ahlolbait_2".equals(adhanId)) mappedAssetPath = "public/adhans/ahlolbait_02.mp3";

@@ -55,7 +55,8 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             } catch (Exception ignored) {}
 
             int alarmId = intent.getIntExtra("id", -1);
-            if (alarmId >= 73001 && alarmId <= 73114) {
+            NoorAlarmPlugin.recordAlarmExecutionEvent(context, alarmId, intent.getStringExtra("title"), "receiver_triggered");
+            if (alarmId != -1 && NoorAlarmPlugin.isDailyRepeatingAlarm(context, alarmId)) {
                 NoorAlarmPlugin.rescheduleDailyAlarmTomorrow(context, alarmId);
             } else if (alarmId != -1) {
                 NoorAlarmPlugin.removePersistedAlarm(context, alarmId);

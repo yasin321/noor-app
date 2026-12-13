@@ -17,6 +17,8 @@ interface SurahNativeAlarmBridge {
     durationSeconds?: number;
     volumePercent?: number;
     playbackRate?: number;
+    repeatDaily?: boolean;
+    rotationQueueJson?: string;
   }): Promise<{ scheduled?: boolean; exactAlarmGranted?: boolean }>;
   cancelNativeAlarm(opts: { id: number }): Promise<void>;
   downloadAdhanAudio(opts: {
@@ -91,6 +93,26 @@ export const SURAH_NATIVE_AUDIO_MAP: Record<number, SurahAudioDescriptor> = {
     adhanId: 'full_surah_062',
     remoteUrl: 'https://server8.mp3quran.net/afs/062.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/062.mp3',
+  },
+  59: {
+    adhanId: 'full_surah_059',
+    remoteUrl: 'https://server8.mp3quran.net/afs/059.mp3',
+    fallbackUrl: 'https://server6.mp3quran.net/qtm/059.mp3',
+  },
+  71: {
+    adhanId: 'full_surah_071',
+    remoteUrl: 'https://server8.mp3quran.net/afs/071.mp3',
+    fallbackUrl: 'https://server6.mp3quran.net/qtm/071.mp3',
+  },
+  91: {
+    adhanId: 'full_surah_091',
+    remoteUrl: 'https://server8.mp3quran.net/afs/091.mp3',
+    fallbackUrl: 'https://server6.mp3quran.net/qtm/091.mp3',
+  },
+  92: {
+    adhanId: 'full_surah_092',
+    remoteUrl: 'https://server8.mp3quran.net/afs/092.mp3',
+    fallbackUrl: 'https://server6.mp3quran.net/qtm/092.mp3',
   },
   97: {
     adhanId: 'full_surah_097',

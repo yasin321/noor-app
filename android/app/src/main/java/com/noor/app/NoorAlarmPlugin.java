@@ -151,13 +151,48 @@ public class NoorAlarmPlugin extends Plugin {
     }
 
     // بازیابی خودکار تمام آلارم‌های آینده از حافظه دائم نیتیو بلافاصله پس از روشن شدن یا ریستارت گوشی
+    public static boolean isDailyRepeatingAlarm(Context ctx, int alarmId) {
+        if ((alarmId >= 73001 && alarmId <= 73115) || alarmId == 86500 || alarmId == 86501) {
+            return true;
+        }
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            String rawJson = prefs.getString("alarm_" + alarmId, null);
+            if (rawJson != null && !rawJson.isEmpty()) {
+                JSONObject obj = new JSONObject(rawJson);
+                return obj.optBoolean("repeatDaily", false);
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public static void recordAlarmExecutionEvent(Context ctx, int alarmId, String title, String stage) {
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = prefs.edit();
+            long now = System.currentTimeMillis();
+            ed.putLong("diag_last_event_at", now);
+            ed.putString("diag_last_event_stage", stage != null ? stage : "");
+            if (alarmId != -1) ed.putInt("diag_last_event_id", alarmId);
+            if (title != null && !title.isEmpty()) ed.putString("diag_last_event_title", title);
+            if ("playback_started".equals(stage)) {
+                ed.putLong("diag_last_playback_ok_at", now);
+            }
+            ed.apply();
+        } catch (Exception ignored) {}
+    }
+
     public static void restorePersistedAlarms(Context ctx) {
         try {
             SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
             Map<String, ?> all = prefs.getAll();
             if (all == null || all.isEmpty()) return;
             long now = System.currentTimeMillis();
+            long dayMs = 24L * 60L * 60L * 1000L;
             SharedPreferences.Editor editor = prefs.edit();
+            boolean changed = false;
+            java.util.List<JSONObject> toSchedule = new java.util.ArrayList<>();
+
             for (Map.Entry<String, ?> entry : all.entrySet()) {
                 if (!entry.getKey().startsWith("alarm_")) continue;
                 try {
@@ -165,28 +200,63 @@ public class NoorAlarmPlugin extends Plugin {
                     JSONObject obj = new JSONObject(rawJson);
                     int id = obj.optInt("id", -1);
                     long triggerAt = obj.optLong("triggerAtMillis", 0L);
-                    if (id == -1 || triggerAt <= now) {
+                    if (id == -1 || triggerAt <= 0L) {
                         editor.remove(entry.getKey());
+                        changed = true;
                         continue;
                     }
-                    scheduleExactWithSystem(
-                            ctx,
-                            id,
-                            triggerAt,
-                            obj.optString("title", NoorNativeStrings.defaultAlarmTitle(ctx)),
-                            obj.optString("body", NoorNativeStrings.defaultAlarmBody(ctx)),
-                            obj.optString("soundType", "adhan"),
-                            obj.optString("adhanId", "ahlolbait_30"),
-                            obj.optInt("durationSeconds", 0),
-                            obj.optInt("volumePercent", 100)
-                    );
+                    boolean isDaily = obj.optBoolean("repeatDaily", false)
+                            || (id >= 73001 && id <= 73115)
+                            || id == 86500
+                            || id == 86501;
+
+                    if (triggerAt <= now) {
+                        if (isDaily) {
+                            while (triggerAt <= now + 60_000L) {
+                                triggerAt += dayMs;
+                            }
+                            obj.put("triggerAtMillis", triggerAt);
+                            editor.putString(entry.getKey(), obj.toString());
+                            changed = true;
+                        } else {
+                            editor.remove(entry.getKey());
+                            changed = true;
+                            continue;
+                        }
+                    }
+
+                    // اطمینان از همگامی سرعت و آدرس صوت پیش از ثبت مجدد پس از ریستارت
+                    if (obj.has("playbackRate")) {
+                        editor.putFloat("rate_" + id, (float) obj.optDouble("playbackRate", 1.0));
+                        changed = true;
+                    }
+                    if (obj.has("audioUrl")) {
+                        editor.putString("audioUrl_" + id, obj.optString("audioUrl", ""));
+                        changed = true;
+                    }
+                    toSchedule.add(obj);
                 } catch (Exception ignored) {}
             }
-            editor.apply();
+            if (changed) editor.commit();
+
+            for (JSONObject obj : toSchedule) {
+                scheduleExactWithSystem(
+                        ctx,
+                        obj.optInt("id", -1),
+                        obj.optLong("triggerAtMillis", now + 60_000L),
+                        obj.optString("title", NoorNativeStrings.defaultAlarmTitle(ctx)),
+                        obj.optString("body", NoorNativeStrings.defaultAlarmBody(ctx)),
+                        obj.optString("soundType", "adhan"),
+                        obj.optString("adhanId", "ahlolbait_30"),
+                        obj.optInt("durationSeconds", 0),
+                        obj.optInt("volumePercent", 100)
+                );
+            }
+            recordAlarmExecutionEvent(ctx, -1, "boot_restore_" + toSchedule.size(), "restored_persisted_alarms");
         } catch (Exception ignored) {}
     }
 
-    // تکرار خودکار روزانه آلارم سوره‌های قرآن برای ۲۴ ساعت بعد (حتی بدون باز کردن اپلیکیشن)
+    // تکرار خودکار روزانه آلارم سوره‌ها، پلی‌لیست و پخش چرخشی شبانه (شب ۱ ← شب ۲ ← شب ۳) حتی بدون باز کردن اپ
     public static void rescheduleDailyAlarmTomorrow(Context ctx, int alarmId) {
         try {
             SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
@@ -194,13 +264,40 @@ public class NoorAlarmPlugin extends Plugin {
             if (rawJson == null || rawJson.isEmpty()) return;
             JSONObject obj = new JSONObject(rawJson);
             long prevTrigger = obj.optLong("triggerAtMillis", System.currentTimeMillis());
-            long nextTrigger = prevTrigger + (24L * 60L * 60L * 1000L);
+            long dayMs = 24L * 60L * 60L * 1000L;
+            long nextTrigger = prevTrigger + dayMs;
             long now = System.currentTimeMillis();
             while (nextTrigger <= now + 60_000L) {
-                nextTrigger += (24L * 60L * 60L * 1000L);
+                nextTrigger += dayMs;
             }
             obj.put("triggerAtMillis", nextTrigger);
-            prefs.edit().putString("alarm_" + alarmId, obj.toString()).apply();
+
+            // پشتیبانی نیتیو از چرخش شبانه: شب اول سوره ۱، شب دوم سوره ۲، شب سوم سوره ۳...
+            String rotRaw = obj.optString("rotationQueueJson", "");
+            if (rotRaw != null && rotRaw.trim().startsWith("[")) {
+                try {
+                    org.json.JSONArray queue = new org.json.JSONArray(rotRaw);
+                    if (queue.length() >= 2) {
+                        int nextIdx = (obj.optInt("rotationIndex", 0) + 1) % queue.length();
+                        JSONObject nextItem = queue.optJSONObject(nextIdx);
+                        if (nextItem != null) {
+                            obj.put("rotationIndex", nextIdx);
+                            if (nextItem.has("title")) obj.put("title", nextItem.optString("title"));
+                            if (nextItem.has("body")) obj.put("body", nextItem.optString("body"));
+                            if (nextItem.has("adhanId")) obj.put("adhanId", nextItem.optString("adhanId"));
+                            if (nextItem.has("audioUrl")) obj.put("audioUrl", nextItem.optString("audioUrl"));
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.putString("alarm_" + alarmId, obj.toString());
+            ed.putString("audioUrl_" + alarmId, obj.optString("audioUrl", ""));
+            if (obj.has("playbackRate")) {
+                ed.putFloat("rate_" + alarmId, (float) obj.optDouble("playbackRate", 1.0));
+            }
+            ed.commit();
 
             scheduleExactWithSystem(
                     ctx,
@@ -254,7 +351,14 @@ public class NoorAlarmPlugin extends Plugin {
 
         Context ctx = getContext();
 
-        // ۱. ذخیره در حافظه دائم نیتیو برای بازیابی خودکار پس از ریستارت گوشی
+        Boolean repeatDailyObj = call.getBoolean("repeatDaily");
+        boolean repeatDaily = (repeatDailyObj != null && repeatDailyObj)
+                || (alarmId >= 73001 && alarmId <= 73115)
+                || alarmId == 86500
+                || alarmId == 86501;
+        String rotationQueueJson = call.getString("rotationQueueJson", "");
+
+        // ۱. ذخیره همگام (commit) در حافظه دائم نیتیو برای بقاء پس از Force-Stop و ریستارت گوشی
         try {
             JSONObject record = new JSONObject();
             record.put("id", alarmId);
@@ -266,8 +370,18 @@ public class NoorAlarmPlugin extends Plugin {
             record.put("audioUrl", audioUrl != null ? audioUrl : "");
             record.put("durationSeconds", durationSeconds);
             record.put("volumePercent", volumePercent);
+            record.put("playbackRate", reqRate);
+            record.put("repeatDaily", repeatDaily);
+            if (rotationQueueJson != null && !rotationQueueJson.trim().isEmpty()) {
+                record.put("rotationQueueJson", rotationQueueJson);
+                record.put("rotationIndex", 0);
+            }
             SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
-            prefs.edit().putString("alarm_" + alarmId, record.toString()).apply();
+            prefs.edit()
+                    .putString("alarm_" + alarmId, record.toString())
+                    .putFloat("rate_" + alarmId, reqRate)
+                    .putString("audioUrl_" + alarmId, audioUrl != null ? audioUrl : "")
+                    .commit();
         } catch (Exception ignored) {}
 
         // ۲. ثبت در AlarmManager هسته اندروید با اکشن صریح ACTION_TRIGGER
@@ -309,6 +423,36 @@ public class NoorAlarmPlugin extends Plugin {
         stopIntent.setAction(AdhanForegroundService.ACTION_STOP);
         ctx.startService(stopIntent);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void getPersistedNativeAlarms(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            org.json.JSONArray arr = new org.json.JSONArray();
+            Map<String, ?> all = prefs.getAll();
+            if (all != null) {
+                for (Map.Entry<String, ?> entry : all.entrySet()) {
+                    if (entry.getKey().startsWith("alarm_")) {
+                        try {
+                            arr.put(new JSONObject(String.valueOf(entry.getValue())));
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+            ret.put("alarmsJson", arr.toString());
+            ret.put("count", arr.length());
+            ret.put("lastEventAt", prefs.getLong("diag_last_event_at", 0L));
+            ret.put("lastEventStage", prefs.getString("diag_last_event_stage", ""));
+            ret.put("lastEventTitle", prefs.getString("diag_last_event_title", ""));
+            ret.put("lastPlaybackOkAt", prefs.getLong("diag_last_playback_ok_at", 0L));
+        } catch (Exception ignored) {
+            ret.put("alarmsJson", "[]");
+            ret.put("count", 0);
+        }
+        call.resolve(ret);
     }
 
     @PluginMethod

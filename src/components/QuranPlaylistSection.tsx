@@ -19,6 +19,7 @@ import {
   ListMusic,
   BellRing,
   WifiOff,
+  RefreshCw,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useTheme } from '@/hooks/useTheme';
@@ -26,6 +27,7 @@ import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 import { toFaDigits } from '@/lib/jalali';
 import { NoorAlarm } from '@/lib/reminderService';
 import {
+  QURAN_PLAYLISTS_CHANGED_EVENT,
   QURAN_RECITERS,
   PLAYLIST_SPEED_OPTIONS,
   OFFLINE_PLAYLIST_TRACKS,
@@ -37,6 +39,7 @@ import {
   deleteQuranPlaylist,
   moveSurahInList,
   getReciterSurahUrls,
+  buildNativeRotationQueue,
   estimatePlaylistDurationMinutes,
   computeNextPlaybackStep,
   type QuranPlaylist,
@@ -44,7 +47,32 @@ import {
   type PlaylistGapSeconds,
   type SurahRepeatCount,
   type PlaylistSleepMinutes,
+  type DailyAlarmScheduleMode,
 } from '@/lib/quranPlaylistStore';
+
+interface ExtendedNativeAlarmBridge {
+  scheduleNativeAlarm?: (opts: {
+    id: number;
+    triggerAtMillis: number;
+    title: string;
+    body: string;
+    soundType?: string;
+    adhanId?: string;
+    audioUrl?: string;
+    durationSeconds?: number;
+    fadeOutEnabled?: boolean;
+    volumePercent?: number;
+    playbackRate?: number;
+    repeatDaily?: boolean;
+    rotationQueueJson?: string;
+  }) => Promise<{ scheduled?: boolean }>;
+  cancelNativeAlarm?: (opts: { id: number }) => Promise<void>;
+  downloadAdhanAudio?: (opts: {
+    adhanId: string;
+    audioUrl: string;
+    fallbackUrl?: string;
+  }) => Promise<{ downloaded?: boolean }>;
+}
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '۰۰:۰۰';
@@ -75,7 +103,6 @@ export function QuranPlaylistSection() {
     [playlists, activeId]
   );
 
-  // Creation / Picker / Advanced drawers
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [showSurahPicker, setShowSurahPicker] = useState(false);
@@ -83,7 +110,6 @@ export function QuranPlaylistSection() {
   const [surahQuery, setSurahQuery] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Playback runtime state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -95,7 +121,6 @@ export function QuranPlaylistSection() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number>(0);
 
-  // Single reused HTMLAudioElement guarantees seamless auto-advance on Android WebView
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const gapTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -158,7 +183,12 @@ export function QuranPlaylistSection() {
 
   useEffect(() => () => stopPlayback(), [stopPlayback]);
 
-  // Apply live playback rate immediately whenever user taps a speed chip
+  useEffect(() => {
+    const onSync = () => setPlaylists(loadQuranPlaylists());
+    window.addEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
+    return () => window.removeEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
+  }, []);
+
   useEffect(() => {
     if (audioRef.current && activePlaylist) {
       applyNaturalRate(audioRef.current, activePlaylist.speed);
@@ -169,7 +199,7 @@ export function QuranPlaylistSection() {
     (trackIdx: number, repeatIdx: number, urlAttempt = 0) => {
       const pl = activePlaylistRef.current;
       if (!pl || pl.surahNumbers.length === 0) {
-        stopPlayback('ابتدا حداقل یک سوره یا دعای آفلاین به پلی‌لیست اضافه کنید.');
+        stopPlayback('ابتدا حداقل یک سوره یا دعا به پلی‌لیست اضافه کنید.');
         return;
       }
 
@@ -404,43 +434,70 @@ export function QuranPlaylistSection() {
     setPlaylists(updated);
   };
 
-  const handleToggleDailyAlarm = async (enabled: boolean, timeStr: string) => {
+  const handleToggleDailyAlarm = async (
+    enabled: boolean,
+    timeStr: string,
+    modeOverride?: DailyAlarmScheduleMode
+  ) => {
     if (!activePlaylist || activePlaylist.surahNumbers.length === 0) return;
-    patchActive({ dailyAlarmEnabled: enabled, dailyAlarmTime: timeStr });
+    const mode: DailyAlarmScheduleMode = modeOverride ?? activePlaylist.dailyAlarmMode ?? 'single_first';
+    const nextPlaylist: QuranPlaylist = {
+      ...activePlaylist,
+      dailyAlarmEnabled: enabled,
+      dailyAlarmTime: timeStr,
+      dailyAlarmMode: mode,
+    };
+    patchActive({ dailyAlarmEnabled: enabled, dailyAlarmTime: timeStr, dailyAlarmMode: mode });
+
     const alarmId = 86500;
+    const bridge = NoorAlarm as unknown as ExtendedNativeAlarmBridge;
     if (Capacitor.isNativePlatform()) {
-      const cancelFn = (NoorAlarm as unknown as { cancelNativeAlarm?: (o: { id: number }) => Promise<void> }).cancelNativeAlarm;
-      if (typeof cancelFn === 'function') {
-        try { await cancelFn({ id: alarmId }); } catch {}
-      }
+      try { await bridge.cancelNativeAlarm?.({ id: alarmId }); } catch {}
       if (enabled) {
         const [hh, mm] = timeStr.split(':').map(Number);
         const now = new Date();
         const trigger = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 6, mm || 30, 0, 0);
         if (trigger.getTime() <= now.getTime() + 10_000) trigger.setDate(trigger.getDate() + 1);
-        const firstId = activePlaylist.surahNumbers[0];
-        const off = getOfflinePlaylistTrack(firstId);
-        const urls = getReciterSurahUrls(activePlaylist.reciterId, firstId);
+
+        const queue = buildNativeRotationQueue(nextPlaylist);
+        const first = queue[0];
+        // پیش‌دانلود هوشمند فایل‌های آنلاین در حافظه گوشی برای پخش تضمینی در حالت قفل صفحه
+        const itemsToCache = mode === 'nightly_rotate' ? queue.slice(0, 5) : [first];
+        for (const item of itemsToCache) {
+          if (item.audioUrl.startsWith('http')) {
+            try {
+              void bridge.downloadAdhanAudio?.({
+                adhanId: item.adhanId,
+                audioUrl: item.audioUrl,
+                fallbackUrl: item.fallbackUrl,
+              });
+            } catch {}
+          }
+        }
         try {
-          await NoorAlarm.scheduleNativeAlarm({
+          await bridge.scheduleNativeAlarm?.({
             id: alarmId,
             triggerAtMillis: trigger.getTime(),
-            title: `🎧 ${activePlaylist.name}`,
-            body: `پخش روزانه · ${getPlaylistTrackLabel(firstId).titleFa} (${toFaDigits(activePlaylist.speed)}x)`,
+            title: mode === 'nightly_rotate' ? first.title : `🎧 ${activePlaylist.name}`,
+            body: first.body,
             soundType: 'surah_chant',
-            adhanId: off ? off.adhanId : `full_surah_${String(firstId).padStart(3, '0')}`,
-            audioUrl: off ? off.audioUrl : urls[0],
+            adhanId: first.adhanId,
+            audioUrl: first.audioUrl,
             durationSeconds: 0,
             fadeOutEnabled: false,
             volumePercent: 100,
             playbackRate: activePlaylist.speed,
+            repeatDaily: true,
+            rotationQueueJson: mode === 'nightly_rotate' && queue.length >= 2 ? JSON.stringify(queue) : '',
           });
         } catch {}
       }
     }
     setStatusMessage(
       enabled
-        ? `⏰ پخش روزانه «${activePlaylist.name}» برای ساعت ${toFaDigits(timeStr)} کوک شد.`
+        ? mode === 'nightly_rotate'
+          ? `🔄 چرخش شبانه «${activePlaylist.name}» هر شب ساعت ${toFaDigits(timeStr)} کوک شد (ماندگار پس از ریستارت).`
+          : `⏰ پخش روزانه «${activePlaylist.name}» ساعت ${toFaDigits(timeStr)} کوک شد (ماندگار پس از ریستارت).`
         : 'پخش روزانه این پلی‌لیست خاموش شد.'
     );
   };
@@ -456,7 +513,7 @@ export function QuranPlaylistSection() {
     setShowCreateForm(false);
     setShowSurahPicker(true);
     setPickerTab('surahs');
-    setStatusMessage(`✨ پلی‌لیست «${created.name}» ساخته شد. سوره‌ها یا دعاهای آفلاین را بچینید.`);
+    setStatusMessage(`✨ پلی‌لیست «${created.name}» ساخته شد. سوره‌ها یا دعاها را بچینید.`);
   };
 
   const handleDeleteActive = () => {
@@ -483,7 +540,15 @@ export function QuranPlaylistSection() {
 
   const filteredSurahs = useMemo(() => {
     const q = surahQuery.trim().toLowerCase();
-    if (!q) return ALL_114_SURAHS.slice(0, 30);
+    if (!q) {
+      const priorityNums = [71, 59, 91, 92, 36, 56, 67, 55, 51, 37, 62, 97, 112, 1];
+      const prioritySet = new Set(priorityNums);
+      const top = priorityNums
+        .map((n) => ALL_114_SURAHS.find((s) => s.number === n))
+        .filter((x): x is (typeof ALL_114_SURAHS)[number] => Boolean(x));
+      const rest = ALL_114_SURAHS.filter((s) => !prioritySet.has(s.number)).slice(0, 20);
+      return [...top, ...rest];
+    }
     return ALL_114_SURAHS.filter(
       (s) =>
         s.nameFa.toLowerCase().includes(q) ||
@@ -497,7 +562,6 @@ export function QuranPlaylistSection() {
 
   return (
     <div data-quran-playlist-view="true" className="space-y-3.5 pb-6" dir="rtl">
-      {/* ۱. چیدمان منعطف و بدون بریدگی پلی‌لیست‌ها + دکمه لیست جدید همیشه در دید */}
       <div className="flex flex-wrap items-center gap-1.5">
         {playlists.map((pl) => {
           const active = pl.id === activePlaylist?.id;
@@ -573,7 +637,6 @@ export function QuranPlaylistSection() {
         </div>
       )}
 
-      {/* ۲. کارت پخش‌کنندهٔ لوکس پلی‌لیست */}
       {activePlaylist && (
         <div
           className="p-4 rounded-3xl border space-y-3"
@@ -614,7 +677,6 @@ export function QuranPlaylistSection() {
             )}
           </div>
 
-          {/* نوار پیشرفت مورد فعلی */}
           <div className="space-y-1">
             <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.12)' }}>
               <div
@@ -662,7 +724,6 @@ export function QuranPlaylistSection() {
             </div>
           )}
 
-          {/* دکمه‌های کنترل استاندارد (LTR: قبلی چپ، پخش وسط، بعدی راست) */}
           <div className="flex items-center justify-center gap-2.5 pt-0.5" dir="ltr">
             <button
               type="button"
@@ -729,7 +790,6 @@ export function QuranPlaylistSection() {
             </button>
           </div>
 
-          {/* ۳. انتخاب سرعت پخش (0.75x تا 2x) */}
           <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-bold text-white flex items-center gap-1">
@@ -763,9 +823,9 @@ export function QuranPlaylistSection() {
             </div>
           </div>
 
-          {/* ۴. تنظیمات تکمیلی جمع‌شونده (کوک روزانه، پایان لیست، قاری، مکث، تکرار، تایمر خواب) */}
           <button
             type="button"
+            data-playlist-advanced-toggle="true"
             onClick={() => setShowAdvanced((v) => !v)}
             className="w-full py-1.5 px-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-between"
             style={{
@@ -776,52 +836,88 @@ export function QuranPlaylistSection() {
           >
             <span className="flex items-center gap-1.5">
               <Sparkles size={12} color="#FBBF24" />
-              تنظیمات پخش: {activePlaylist.endBehavior === 'stop' ? 'توقف خودکار در پایان' : 'تکرار لیست'} ·{' '}
-              {activePlaylist.dailyAlarmEnabled ? `⏰ ${toFaDigits(activePlaylist.dailyAlarmTime || '06:30')}` : `مکث ${toFaDigits(activePlaylist.gapSeconds)}ث`}
+              کوک شبانه و چرخشی · {activePlaylist.dailyAlarmEnabled ? `⏰ ${toFaDigits(activePlaylist.dailyAlarmTime || '06:30')}` : 'تنظیمات پخش'}
             </span>
             {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
 
           {showAdvanced && (
             <div className="space-y-3 pt-1">
-              {/* کوک پخش روزانه */}
-              <div className="p-2.5 rounded-xl border flex items-center justify-between gap-2" style={{ borderColor: 'rgba(251,191,36,0.35)', background: 'rgba(251,191,36,0.08)' }}>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-black text-amber-200 flex items-center gap-1">
-                    <BellRing size={12} /> کوک پخش روزانه این لیست
-                  </p>
-                  <p className="text-[9.5px] text-emerald-100/80">هر روز در ساعت انتخابی خودکار اجرا شود</p>
+              {/* کوک پخش روزانه + حالت چرخش شبانه (شب ۱ ← شب ۲ ← شب ۳) */}
+              <div className="p-2.5 rounded-xl border space-y-2" style={{ borderColor: 'rgba(251,191,36,0.35)', background: 'rgba(251,191,36,0.08)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-black text-amber-200 flex items-center gap-1">
+                      <BellRing size={12} /> کوک پخش خودکار (حتی در قفل صفحه و پس از ریستارت)
+                    </p>
+                    <p className="text-[9.5px] text-emerald-100/80">تکرار خودکار روزانه در هسته اندروید</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <input
+                      type="time"
+                      value={activePlaylist.dailyAlarmTime || '06:30'}
+                      onChange={(e) => {
+                        const t = e.target.value || '06:30';
+                        void handleToggleDailyAlarm(Boolean(activePlaylist.dailyAlarmEnabled), t);
+                      }}
+                      className="px-2 py-1 rounded-lg border text-[11px] font-bold bg-black/30 text-white"
+                      style={{ borderColor: 'rgba(255,255,255,0.2)' }}
+                    />
+                    <button
+                      type="button"
+                      role="switch"
+                      data-playlist-daily-alarm-switch="true"
+                      aria-checked={Boolean(activePlaylist.dailyAlarmEnabled)}
+                      onClick={() =>
+                        void handleToggleDailyAlarm(!activePlaylist.dailyAlarmEnabled, activePlaylist.dailyAlarmTime || '06:30')
+                      }
+                      className="w-10 h-5 rounded-full p-0.5 flex items-center transition-all"
+                      style={{
+                        background: activePlaylist.dailyAlarmEnabled ? '#10B981' : 'rgba(255,255,255,0.2)',
+                        justifyContent: activePlaylist.dailyAlarmEnabled ? 'flex-start' : 'flex-end',
+                      }}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow block" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <input
-                    type="time"
-                    value={activePlaylist.dailyAlarmTime || '06:30'}
-                    onChange={(e) => {
-                      const t = e.target.value || '06:30';
-                      void handleToggleDailyAlarm(Boolean(activePlaylist.dailyAlarmEnabled), t);
-                    }}
-                    className="px-2 py-1 rounded-lg border text-[11px] font-bold bg-black/30 text-white"
-                    style={{ borderColor: 'rgba(255,255,255,0.2)' }}
-                  />
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={Boolean(activePlaylist.dailyAlarmEnabled)}
-                    onClick={() =>
-                      void handleToggleDailyAlarm(!activePlaylist.dailyAlarmEnabled, activePlaylist.dailyAlarmTime || '06:30')
-                    }
-                    className="w-10 h-5 rounded-full p-0.5 flex items-center transition-all"
-                    style={{
-                      background: activePlaylist.dailyAlarmEnabled ? '#10B981' : 'rgba(255,255,255,0.2)',
-                      justifyContent: activePlaylist.dailyAlarmEnabled ? 'flex-start' : 'flex-end',
-                    }}
-                  >
-                    <span className="w-4 h-4 rounded-full bg-white shadow block" />
-                  </button>
+
+                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
+                  {(
+                    [
+                      { id: 'single_first', label: 'همیشگی (مورد اول)' },
+                      { id: 'nightly_rotate', label: '🔄 چرخشی (هر شب یکی)' },
+                    ] as { id: DailyAlarmScheduleMode; label: string }[]
+                  ).map((m) => {
+                    const active = (activePlaylist.dailyAlarmMode || 'single_first') === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        data-playlist-alarm-mode={m.id}
+                        aria-pressed={active}
+                        onClick={() =>
+                          void handleToggleDailyAlarm(
+                            Boolean(activePlaylist.dailyAlarmEnabled),
+                            activePlaylist.dailyAlarmTime || '06:30',
+                            m.id
+                          )
+                        }
+                        className="py-1.5 px-2 rounded-lg border text-[10px] font-black flex items-center justify-center gap-1"
+                        style={{
+                          background: active ? 'rgba(16, 185, 129, 0.28)' : 'rgba(255,255,255,0.04)',
+                          borderColor: active ? '#34D399' : 'rgba(255,255,255,0.14)',
+                          color: active ? '#ECFDF5' : '#A7F3D0',
+                        }}
+                      >
+                        {m.id === 'nightly_rotate' && <RefreshCw size={10} />}
+                        <span>{m.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* پایان لیست */}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-white flex items-center gap-1">
                   <Repeat size={12} color="#34D399" /> پس از اتمام آخرین مورد
@@ -855,7 +951,6 @@ export function QuranPlaylistSection() {
                 </div>
               </div>
 
-              {/* انتخاب قاری سوره‌های آنلاین */}
               <div className="space-y-1">
                 <span className="text-[11px] font-bold text-white flex items-center gap-1">
                   <Volume2 size={12} color="#34D399" /> قاری سوره‌های کامل (سرور سریع تست‌شده)
@@ -882,7 +977,6 @@ export function QuranPlaylistSection() {
                 </div>
               </div>
 
-              {/* مکث بین موارد و تکرار هر مورد */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <span className="text-[10.5px] font-bold text-white">مکث بین موارد</span>
@@ -927,7 +1021,6 @@ export function QuranPlaylistSection() {
                 </div>
               </div>
 
-              {/* تایمر خواب */}
               <div className="space-y-1">
                 <span className="text-[10.5px] font-bold text-white flex items-center gap-1">
                   <Clock size={12} color="#FBBF24" /> تایمر خواب (قطع خودکار)
@@ -958,7 +1051,6 @@ export function QuranPlaylistSection() {
         </div>
       )}
 
-      {/* ۵. صف موارد چیده‌شده + انتخابگر تفکیک‌شده (آفلاین آماده / ۱۱۴ سوره آنلاین) */}
       {activePlaylist && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 px-1">
@@ -997,7 +1089,7 @@ export function QuranPlaylistSection() {
                     color: pickerTab === 'offline' ? '#FEF08A' : theme.textMuted,
                   }}
                 >
-                  <WifiOff size={12} /> صوت آفلاین آماده ({toFaDigits(OFFLINE_PLAYLIST_TRACKS.length)})
+                  <WifiOff size={12} /> دعاها و صوت‌های آماده ({toFaDigits(OFFLINE_PLAYLIST_TRACKS.length)})
                 </button>
                 <button
                   type="button"
@@ -1058,7 +1150,7 @@ export function QuranPlaylistSection() {
                       data-playlist-surah-search="true"
                       value={surahQuery}
                       onChange={(e) => setSurahQuery(e.target.value)}
-                      placeholder="جستجوی نام یا شماره سوره (مثلاً کهف، ۵۶، یس)..."
+                      placeholder="جستجوی نام یا شماره سوره (مثلاً نوح، حشر، شمس، لیل)..."
                       className="flex-1 min-w-0 bg-transparent text-xs text-app outline-none"
                     />
                   </div>
