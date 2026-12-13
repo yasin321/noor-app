@@ -10,6 +10,7 @@ import {
   getDailyRecommendedDua,
 } from '@/data/shiaIranCalendarData';
 import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
+import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
 import {
   getDailyHorizonAyah,
   loadFastingLog,
@@ -59,6 +60,7 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
       audioRef.current = null;
     }
     setIsPlayingAudio(false);
+    releaseGlobalAudioChannel('ramadan_horizon_dua');
   };
 
   useEffect(() => () => stopAudio(), []);
@@ -84,6 +86,7 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
       audioRef.current = el;
       el.onended = () => setIsPlayingAudio(false);
       el.onerror = () => setIsPlayingAudio(false);
+      claimGlobalAudioChannel('ramadan_horizon_dua', () => stopAudio());
       setIsPlayingAudio(true);
       void el.play().catch(() => setIsPlayingAudio(false));
     } catch {
@@ -113,20 +116,11 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
 
   return (
     <>
-      {/* کارت اتمسفریک و آرام «افق استقبال از ماه مبارک رمضان» (جایگزین نوار خطی قبلی) */}
-      <div
-        data-fasl-noor-strip="true"
+      {/* کارت اتمسفریک و آرام «افق استقبال از ماه مبارک رمضان» (استاندارد WCAG بدون دکمه تو در تو) */}
+      <section
         data-ramadan-horizon-card="true"
-        role="button"
-        tabIndex={0}
-        onClick={() => setShowModal(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setShowModal(true);
-          }
-        }}
-        className="w-full rounded-3xl border p-3.5 text-right transition-all active:scale-[0.99] relative overflow-hidden cursor-pointer shadow-lg space-y-2.5"
+        aria-label="افق استقبال از ماه مبارک رمضان"
+        className="w-full rounded-3xl border p-3.5 text-right relative overflow-hidden shadow-lg space-y-2.5"
         style={{
           background: journey.isMourning
             ? 'radial-gradient(circle at 12% 18%, rgba(185, 28, 28, 0.24), transparent 55%), linear-gradient(145deg, rgba(36, 12, 16, 0.94) 0%, rgba(14, 7, 10, 0.97) 100%)'
@@ -149,8 +143,15 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
           <circle cx="64" cy="40" r="1.4" fill="#A7F3D0" />
         </svg>
 
+        {/* بخش بالایی قابل لمس برای باز کردن مودال اعمال و دعای امروز */}
+        <button
+          type="button"
+          data-fasl-noor-strip="true"
+          onClick={() => setShowModal(true)}
+          className="relative z-10 w-full text-right space-y-2.5 transition-opacity active:opacity-90"
+        >
         {/* ردیف بالا: شمارش معکوس شاعرانه + وضعیت روز */}
-        <div className="relative z-10 flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="text-sm leading-none" aria-hidden="true">{journey.moonEmoji}</span>
@@ -203,16 +204,15 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
           </p>
         </div>
 
-        {/* ردیف پایین: ثبت سریع روزه‌داری (رجب، شعبان یا رمضان) + شمارنده نرم روزهای نورانی */}
+        </button>
+
+        {/* ردیف پایین هم‌تراز: ثبت سریع روزه‌داری + شمارنده نرم روزهای نورانی */}
         <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5">
           <button
             type="button"
             data-fasting-today-toggle="true"
             aria-pressed={isTodayFasted}
-            onClick={(e) => {
-              e.stopPropagation();
-              setFastingLog(toggleTodayFastingStatus('fasted', now));
-            }}
+            onClick={() => setFastingLog(toggleTodayFastingStatus('fasted', now))}
             className="px-2.5 py-1 rounded-full border text-[10px] font-black flex items-center gap-1 transition-all active:scale-95"
             style={{
               background: isTodayFasted ? 'rgba(16, 185, 129, 0.28)' : 'rgba(255, 255, 255, 0.06)',
@@ -224,13 +224,18 @@ export function FaslNoorHomeStrip({ now, onOpenCalendar, onOpenFaslSettings }: P
             <span>{isTodayFasted ? 'روزه امروز ثبت شد ✨' : 'ثبت روزه امروز'}</span>
           </button>
 
-          <span className="text-[10px] font-bold text-amber-200/90" data-fasting-count-badge="true">
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="text-[10px] font-bold text-amber-200/90"
+            data-fasting-count-badge="true"
+          >
             {fastSummary.fastedCount > 0
               ? `🌟 ${toFaDigits(fastSummary.fastedCount)} روز روزه ثبت‌شده`
               : 'لمس برای اعمال و دعای امروز ←'}
-          </span>
+          </button>
         </div>
-      </div>
+      </section>
 
       {/* مودال وسط‌چین اعمال، مناسبت، پیگیری روزه و دعای اختصاصی امروز */}
       {showModal &&

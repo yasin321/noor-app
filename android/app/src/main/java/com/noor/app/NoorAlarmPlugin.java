@@ -152,7 +152,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     // بازیابی خودکار تمام آلارم‌های آینده از حافظه دائم نیتیو بلافاصله پس از روشن شدن یا ریستارت گوشی
     public static boolean isDailyRepeatingAlarm(Context ctx, int alarmId) {
-        if ((alarmId >= 73001 && alarmId <= 73115) || alarmId == 86500 || alarmId == 86501) {
+        if ((alarmId >= 73001 && alarmId <= 73115) || (alarmId >= 86500 && alarmId <= 86599)) {
             return true;
         }
         try {
@@ -207,8 +207,7 @@ public class NoorAlarmPlugin extends Plugin {
                     }
                     boolean isDaily = obj.optBoolean("repeatDaily", false)
                             || (id >= 73001 && id <= 73115)
-                            || id == 86500
-                            || id == 86501;
+                            || (id >= 86500 && id <= 86599);
 
                     if (triggerAt <= now) {
                         if (isDaily) {
@@ -354,8 +353,7 @@ public class NoorAlarmPlugin extends Plugin {
         Boolean repeatDailyObj = call.getBoolean("repeatDaily");
         boolean repeatDaily = (repeatDailyObj != null && repeatDailyObj)
                 || (alarmId >= 73001 && alarmId <= 73115)
-                || alarmId == 86500
-                || alarmId == 86501;
+                || (alarmId >= 86500 && alarmId <= 86599);
         String rotationQueueJson = call.getString("rotationQueueJson", "");
 
         // ۱. ذخیره همگام (commit) در حافظه دائم نیتیو برای بقاء پس از Force-Stop و ریستارت گوشی

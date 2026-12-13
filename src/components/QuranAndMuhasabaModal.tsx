@@ -44,6 +44,7 @@ import { toFaDigits, toJalaliShort } from '@/lib/jalali';
 import { ZARRAB_SURAH_NUMBER, ZARRAB_ESFAHANI_PHRASES } from '@/lib/zarrabEsfahaniData';
 import type { DuaCatalogEntry } from '@/data/duasCatalog';
 import { DUA_ID_TO_PLAYLIST_TRACK_ID, PLAYLIST_SPEED_OPTIONS, addTrackToFirstPlaylist } from '@/lib/quranPlaylistStore';
+import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
 
 interface Props {
   initialMode?: 'quran' | 'playlist' | 'duas' | 'muhasaba';
@@ -481,6 +482,7 @@ export function QuranAndMuhasabaModal({
     setIsPlayingRecitation(false);
     setIsOfflineSingleTrack(false);
     setPlayingAyahNumber(null);
+    releaseGlobalAudioChannel('quran_ayah_player');
   }, []);
 
   useEffect(() => {
@@ -582,6 +584,7 @@ export function QuranAndMuhasabaModal({
   const startAyahByAyahPlayback = useCallback(
     (startAyah: number) => {
       stopSurahAudio();
+      claimGlobalAudioChannel('quran_ayah_player', () => stopSurahAudio());
       const myToken = ++playSessionTokenRef.current;
       isPlayingRef.current = true;
       setIsPlayingRecitation(true);
@@ -1586,6 +1589,10 @@ export function QuranAndMuhasabaModal({
                     showToast('پخش صوت ممکن نشد؛ اتصال اینترنت را بررسی کنید.');
                   }
                 };
+                claimGlobalAudioChannel('quran_dua_player', () => {
+                  if (duaAudioRef.current) { try { duaAudioRef.current.pause(); } catch {} }
+                  setIsPlayingDuaAudio(false);
+                });
                 setIsPlayingDuaAudio(true);
                 try { audio.load(); } catch {}
                 void audio.play().then(
@@ -1605,6 +1612,7 @@ export function QuranAndMuhasabaModal({
                 if (isPlayingDuaAudio && duaAudioRef.current) {
                   duaAudioRef.current.pause();
                   setIsPlayingDuaAudio(false);
+                  releaseGlobalAudioChannel('quran_dua_player');
                   return;
                 }
                 const urls = activeDua.audioFallbackUrl
