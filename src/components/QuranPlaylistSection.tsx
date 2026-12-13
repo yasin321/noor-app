@@ -26,6 +26,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 import { toFaDigits } from '@/lib/jalali';
 import { NoorAlarm } from '@/lib/reminderService';
+import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
 import {
   QURAN_PLAYLISTS_CHANGED_EVENT,
   QURAN_RECITERS,
@@ -40,6 +41,7 @@ import {
   moveSurahInList,
   getReciterSurahUrls,
   buildNativeRotationQueue,
+  getPlaylistNativeAlarmId,
   estimatePlaylistDurationMinutes,
   computeNextPlaybackStep,
   type QuranPlaylist,
@@ -153,6 +155,7 @@ export function QuranPlaylistSection() {
   const stopPlayback = useCallback(
     (msg?: string) => {
       sessionTokenRef.current += 1;
+      releaseGlobalAudioChannel('quran_playlist');
       clearTimers();
       if (audioRef.current) {
         try {
@@ -229,6 +232,7 @@ export function QuranPlaylistSection() {
       }
       setGapCountdown(0);
 
+      claimGlobalAudioChannel('quran_playlist', () => stopPlayback());
       const el = ensureAudioElement();
       el.onended = null;
       el.onerror = null;
@@ -449,7 +453,7 @@ export function QuranPlaylistSection() {
     };
     patchActive({ dailyAlarmEnabled: enabled, dailyAlarmTime: timeStr, dailyAlarmMode: mode });
 
-    const alarmId = 86500;
+    const alarmId = getPlaylistNativeAlarmId(activePlaylist.id);
     const bridge = NoorAlarm as unknown as ExtendedNativeAlarmBridge;
     if (Capacitor.isNativePlatform()) {
       try { await bridge.cancelNativeAlarm?.({ id: alarmId }); } catch {}

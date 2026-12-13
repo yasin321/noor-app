@@ -25,7 +25,8 @@ import { useBackHandler } from '@/lib/backNavigation';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/hooks/useAuth';
 import { useTasbih } from '@/hooks/useTasbih';
-import { getAllDhikr } from '@/lib/dhikrLibrary';
+import { getAllDhikr, type Dhikr } from '@/lib/dhikrLibrary';
+import { PRAYER_ADHKAR_GROUPS } from '@/data/prayerAdhkarAndChilleh';
 import { toFaDigits } from '@/lib/jalali';
 import type { Tab } from '@/components/BottomNav';
 
@@ -149,9 +150,33 @@ export function TasbihCounter({ onNavigate }: { onNavigate?: (t: Tab) => void })
   const { user } = useAuth();
   const { session, start, increment, decrement, reset } = useTasbih(user?.id ?? null);
   const dhikrItems = useMemo(() => getAllDhikr(), []);
+  const prayerAdhkarLookup = useMemo(() => {
+    const map = new Map<string, Dhikr>();
+    for (const grp of PRAYER_ADHKAR_GROUPS) {
+      for (const item of grp.items) {
+        if (!map.has(item.id)) {
+          map.set(item.id, {
+            id: item.id,
+            arabic: item.arabic,
+            translit: item.titleFa,
+            translation: item.translationFa,
+            virtue: item.noteFa || `${item.titleFa} — ${grp.titleFa}`,
+            count: item.count,
+            category: 'mafatih',
+            source: item.sourceFa,
+            recommendedTime: item.phase === 'before' ? `پیش از ${grp.titleFa}` : `پس از ${grp.titleFa}`,
+          });
+        }
+      }
+    }
+    return map;
+  }, []);
   const activeDhikr = useMemo(
-    () => dhikrItems.find((d) => d.id === session.dhikrId) ?? dhikrItems[0],
-    [session.dhikrId, dhikrItems]
+    () =>
+      dhikrItems.find((d) => d.id === session.dhikrId) ??
+      (session.dhikrId ? prayerAdhkarLookup.get(session.dhikrId) : undefined) ??
+      dhikrItems[0],
+    [session.dhikrId, dhikrItems, prayerAdhkarLookup]
   );
 
   const [prefs, setPrefs] = useState<TasbihPrefs>(() => loadTasbihPrefs());

@@ -488,6 +488,25 @@ export function getReciterSurahUrls(reciterId: QuranReciterId, surahNumber: numb
   return reciter.buildUrls(pad3);
 }
 
+export const PLAYLIST_NATIVE_ALARM_ID_BASE = 86500;
+export const PLAYLIST_NATIVE_ALARM_ID_SPAN = 100; // 86500..86599
+
+export function getPlaylistNativeAlarmId(playlistId: string): number {
+  const presets: Record<string, number> = {
+    preset_morning_routine: 86500,
+    preset_offline_pack: 86501,
+    preset_shams_layl_waqiah: 86502,
+    preset_night_peace: 86503,
+    preset_short_morning: 86504,
+  };
+  if (playlistId in presets) return presets[playlistId];
+  let hash = 0;
+  for (let i = 0; i < playlistId.length; i++) {
+    hash = (hash * 31 + playlistId.charCodeAt(i)) >>> 0;
+  }
+  return PLAYLIST_NATIVE_ALARM_ID_BASE + 10 + (hash % (PLAYLIST_NATIVE_ALARM_ID_SPAN - 10));
+}
+
 export function buildNativeRotationQueue(playlist: QuranPlaylist): NativeRotationQueueItem[] {
   return playlist.surahNumbers.map((trackId, idx) => {
     const off = getOfflinePlaylistTrack(trackId);
