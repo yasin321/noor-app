@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useState, useMemo, useEffect } from 'react';
-import { BookOpen, Clock, Sparkles, BellPlus, Check, ArrowRight, Quote, Plus, Search, X, ScrollText, Star, Compass, HeartHandshake, Heart, Bookmark, Trash2 } from 'lucide-react';
+import { BookOpen, Clock, Sparkles, BellPlus, Check, ArrowRight, Quote, Plus, Search, X, ScrollText, Star, Compass, HeartHandshake, Heart, Bookmark, Trash2, CheckCircle2, Flame } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import {
   getAllDhikr,
@@ -20,8 +20,17 @@ import { toFaDigits } from '@/lib/jalali';
 import { toEnglishDigits } from '@/lib/authService';
 import { useBackHandler } from '@/lib/backNavigation';
 import type { Tab } from '@/components/BottomNav';
+import {
+  PRAYER_ADHKAR_GROUPS,
+  CHILLEH_40_PROGRAMS,
+  CREDIBILITY_META,
+  loadChillehProgressMap,
+  toggleChillehTodayDone,
+  getLocalDateKey,
+  type PrayerSlotKey,
+} from '@/data/prayerAdhkarAndChilleh';
 
-type MacroGroupKey = 'all' | 'favorites' | 'bookmarks' | 'scholars' | 'quran' | 'mafatih' | 'daily';
+type MacroGroupKey = 'all' | 'prayers' | 'chilleh' | 'favorites' | 'bookmarks' | 'scholars' | 'quran' | 'mafatih' | 'daily';
 
 const MACRO_GROUPS: Array<{
   key: MacroGroupKey;
@@ -67,9 +76,18 @@ export function resolveTargetCountInput(raw: string, fallback: number): number {
 
 export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void }) {
   const { theme } = useTheme();
-  const [items, setItems] = useState<Dhikr[]>(() => getAllDhikr().filter((d) => d.category !== 'quran' || d.id.startsWith('custom_')));
+  const [items, setItems] = useState<Dhikr[]>(() => getAllDhikr());
   const [selected, setSelected] = useState<Dhikr | null>(null);
   const [activeGroup, setActiveGroup] = useState<MacroGroupKey>('all');
+  const [selectedPrayerSlot, setSelectedPrayerSlot] = useState<PrayerSlotKey>(() => {
+    const h = new Date().getHours();
+    if (h >= 3 && h < 11) return 'fajr';
+    if (h >= 11 && h < 15) return 'dhuhr';
+    if (h >= 15 && h < 18) return 'asr';
+    if (h >= 18 && h < 20) return 'maghrib';
+    return 'isha';
+  });
+  const [chillehMap, setChillehMap] = useState(() => loadChillehProgressMap());
   const [favIds, setFavIds] = useState<string[]>(() => getFavoriteDhikrIds());
   const [qState, setQState] = useState(() => loadQuranContinuity());
   const [userTargetCount, setUserTargetCount] = useState<number>(33);
@@ -159,7 +177,7 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
       source: customSource,
       recommendedTime: customTimeNote,
     });
-    setItems(getAllDhikr().filter((d) => d.category !== 'quran' || d.id.startsWith('custom_')));
+    setItems(getAllDhikr());
     setShowAddCustom(false);
     setCustomArabic('');
     setCustomTranslation('');
@@ -532,6 +550,59 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
         )}
       </div>
 
+      {/* دو دسته‌بندی شاخص و کاربردی: ۱. 🕌 اذکار قبل و بعد نمازها | ۲. ✨ چله‌ها و برنامه‌های ۴۰روزه */}
+      <div className="grid grid-cols-2 gap-2.5 mb-2.5">
+        <button
+          type="button"
+          data-library-category="prayers"
+          onClick={() => setActiveGroup(activeGroup === 'prayers' ? 'all' : 'prayers')}
+          className="rounded-3xl p-3.5 text-right border transition-all active:scale-[0.98] flex flex-col justify-between relative overflow-hidden shadow-md"
+          style={{
+            borderColor: activeGroup === 'prayers' ? '#34D399' : 'rgba(52, 211, 153, 0.35)',
+            background:
+              activeGroup === 'prayers'
+                ? 'linear-gradient(145deg, rgba(16, 185, 129, 0.28) 0%, rgba(5, 32, 26, 0.92) 100%)'
+                : 'linear-gradient(145deg, rgba(10, 48, 39, 0.72) 0%, rgba(5, 22, 18, 0.9) 100%)',
+          }}
+        >
+          <div className="flex items-center justify-between w-full mb-1.5">
+            <span className="text-lg leading-none">🕌</span>
+            <span className="text-[10px] font-black px-2 py-0.5 rounded-full" style={{ background: 'rgba(16,185,129,0.22)', color: '#A7F3D0' }}>
+              ۵ نماز
+            </span>
+          </div>
+          <div>
+            <p className="text-white font-black text-xs">اذکار نمازها</p>
+            <p className="text-emerald-200/80 text-[10px] mt-0.5 truncate">پیش و پس از صبح، ظهر، مغرب...</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-library-category="chilleh"
+          onClick={() => setActiveGroup(activeGroup === 'chilleh' ? 'all' : 'chilleh')}
+          className="rounded-3xl p-3.5 text-right border transition-all active:scale-[0.98] flex flex-col justify-between relative overflow-hidden shadow-md"
+          style={{
+            borderColor: activeGroup === 'chilleh' ? '#FBBF24' : 'rgba(251, 191, 36, 0.35)',
+            background:
+              activeGroup === 'chilleh'
+                ? 'linear-gradient(145deg, rgba(251, 191, 36, 0.24) 0%, rgba(38, 22, 8, 0.92) 100%)'
+                : 'linear-gradient(145deg, rgba(64, 38, 12, 0.65) 0%, rgba(22, 14, 8, 0.9) 100%)',
+          }}
+        >
+          <div className="flex items-center justify-between w-full mb-1.5">
+            <Flame size={17} color="#FBBF24" />
+            <span className="text-[10px] font-black px-2 py-0.5 rounded-full" style={{ background: 'rgba(251,191,36,0.2)', color: '#FEF08A' }}>
+              ۴۰ روزه
+            </span>
+          </div>
+          <div>
+            <p className="text-white font-black text-xs">چله‌ها و برنامه‌ها</p>
+            <p className="text-amber-200/80 text-[10px] mt-0.5 truncate">ازدواج، رزق، سپر صبح و شب</p>
+          </div>
+        </button>
+      </div>
+
       {/* دو دسته‌بندی ویژه کاربر: ۱. ❤️ ذکرهای محبوب من | ۲. 🔖 نشانک‌های قرآن من */}
       <div className="grid grid-cols-2 gap-2.5 mb-2.5">
         <button
@@ -635,7 +706,11 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
       {activeGroup !== 'all' && (
         <div className="flex items-center justify-between mb-3 px-1">
           <span className="text-xs font-bold text-primary">
-            {activeGroup === 'favorites'
+            {activeGroup === 'prayers'
+              ? '🕌 اذکار پیش و پس از نمازهای یومیه'
+              : activeGroup === 'chilleh'
+              ? '✨ برنامه‌های منظم ۴۰روزه (چله‌های معتبر)'
+              : activeGroup === 'favorites'
               ? '❤️ نمایش ذکرهای محبوب شما'
               : activeGroup === 'bookmarks'
               ? '🔖 نمایش آیات نشانک‌شده شما در قرآن'
@@ -647,7 +722,255 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
         </div>
       )}
 
-      {activeGroup === 'bookmarks' ? (
+      {activeGroup === 'prayers' ? (
+        (() => {
+          const activePrayer =
+            PRAYER_ADHKAR_GROUPS.find((p) => p.key === selectedPrayerSlot) ?? PRAYER_ADHKAR_GROUPS[0];
+          const beforeItems = activePrayer.items.filter((x) => x.phase === 'before');
+          const afterItems = activePrayer.items.filter((x) => x.phase === 'after');
+          const launchPrayerItemTasbih = (item: (typeof activePrayer.items)[number]) => {
+            const targetId = item.dhikrId || item.id;
+            startSession(targetId, item.count);
+            onNavigate?.('tasbih');
+          };
+          return (
+            <div data-prayer-adhkar-panel="true" className="space-y-4">
+              {/* نوار ۵ نماز با آیکون و رنگ هماهنگ */}
+              <div className="grid grid-cols-5 gap-1.5">
+                {PRAYER_ADHKAR_GROUPS.map((pg) => {
+                  const isSel = pg.key === activePrayer.key;
+                  return (
+                    <button
+                      key={pg.key}
+                      type="button"
+                      data-prayer-slot-tab={pg.key}
+                      aria-pressed={isSel}
+                      onClick={() => setSelectedPrayerSlot(pg.key)}
+                      className="py-2 px-1 rounded-2xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
+                      style={{
+                        background: isSel ? pg.gradientCss : theme.surface,
+                        borderColor: isSel ? pg.accentHex : theme.border,
+                      }}
+                    >
+                      <span className="text-base leading-none">{pg.iconEmoji}</span>
+                      <span
+                        className="text-[10.5px] font-black"
+                        style={{ color: isSel ? '#FFFFFF' : theme.textMuted }}
+                      >
+                        {pg.shortFa}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* کارت هدر نماز انتخاب‌شده */}
+              <div
+                className="rounded-3xl p-4 border"
+                style={{ background: activePrayer.gradientCss, borderColor: activePrayer.accentHex }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-black text-white flex items-center gap-1.5">
+                      <span>{activePrayer.iconEmoji}</span>
+                      <span>اذکار {activePrayer.titleFa}</span>
+                    </h2>
+                    <p className="text-[11px] text-white/80 mt-0.5">{activePrayer.subtitleFa}</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-black/30 text-white">
+                    {toFaDigits(activePrayer.items.length)} ذکر
+                  </span>
+                </div>
+              </div>
+
+              {/* بخش ۱: اذکار پیش از نماز */}
+              <div className="space-y-2.5" data-prayer-phase="before">
+                <div className="flex items-center gap-2 px-1">
+                  <span className="w-2 h-2 rounded-full" style={{ background: activePrayer.accentHex }} />
+                  <h3 className="text-xs font-black text-app">پیش از {activePrayer.titleFa} (آمادگی و حضور قلب)</h3>
+                </div>
+                {beforeItems.map((item) => {
+                  const cred = CREDIBILITY_META[item.credibility];
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl p-4 border space-y-2"
+                      style={{ background: theme.surface, borderColor: theme.border }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-black text-app">{item.titleFa}</span>
+                        <span
+                          className="text-[9.5px] font-black px-2 py-0.5 rounded-full border"
+                          style={{ background: cred.bg, borderColor: cred.border, color: cred.color }}
+                        >
+                          {cred.labelFa}
+                        </span>
+                      </div>
+                      <p className="quran-mushaf-text text-base sm:text-lg font-bold text-app leading-[2.1]">
+                        {item.arabic}
+                      </p>
+                      <p className="text-xs text-muted leading-relaxed">{item.translationFa}</p>
+                      {item.noteFa && <p className="text-[10.5px] text-primary">{item.noteFa}</p>}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: theme.border }}>
+                        <span className="text-[10px] text-muted truncate">📚 {item.sourceFa}</span>
+                        <button
+                          type="button"
+                          onClick={() => launchPrayerItemTasbih(item)}
+                          className="px-3 py-1 rounded-xl text-[10.5px] font-black shrink-0 active:scale-95"
+                          style={{ background: theme.primary, color: theme.bg }}
+                        >
+                          ▶ تسبیح ({toFaDigits(item.count)}×)
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* بخش ۲: اذکار پس از نماز (تعقیبات) */}
+              <div className="space-y-2.5" data-prayer-phase="after">
+                <div className="flex items-center gap-2 px-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <h3 className="text-xs font-black text-app">پس از {activePrayer.titleFa} (تعقیبات معتبر)</h3>
+                </div>
+                {afterItems.map((item) => {
+                  const cred = CREDIBILITY_META[item.credibility];
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl p-4 border space-y-2"
+                      style={{ background: theme.surface, borderColor: 'rgba(52, 211, 153, 0.28)' }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-black text-app">{item.titleFa}</span>
+                        <span
+                          className="text-[9.5px] font-black px-2 py-0.5 rounded-full border"
+                          style={{ background: cred.bg, borderColor: cred.border, color: cred.color }}
+                        >
+                          {cred.labelFa}
+                        </span>
+                      </div>
+                      <p className="quran-mushaf-text text-base sm:text-lg font-bold text-app leading-[2.1]">
+                        {item.arabic}
+                      </p>
+                      <p className="text-xs text-muted leading-relaxed">{item.translationFa}</p>
+                      {item.noteFa && <p className="text-[10.5px] text-primary">{item.noteFa}</p>}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: theme.border }}>
+                        <span className="text-[10px] text-muted truncate">📚 {item.sourceFa}</span>
+                        <button
+                          type="button"
+                          onClick={() => launchPrayerItemTasbih(item)}
+                          className="px-3 py-1 rounded-xl text-[10.5px] font-black shrink-0 active:scale-95"
+                          style={{ background: theme.primary, color: theme.bg }}
+                        >
+                          ▶ تسبیح ({toFaDigits(item.count)}×)
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()
+      ) : activeGroup === 'chilleh' ? (
+        <div data-chilleh-programs-panel="true" className="space-y-3.5">
+          {CHILLEH_40_PROGRAMS.map((prog) => {
+            const doneDates = chillehMap[prog.id]?.completedDates ?? [];
+            const todayKey = getLocalDateKey();
+            const isTodayDone = doneDates.includes(todayKey);
+            return (
+              <div
+                key={prog.id}
+                data-chilleh-card={prog.id}
+                className="rounded-3xl p-4 border space-y-3"
+                style={{ background: theme.surface, borderColor: theme.border }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span
+                      className="inline-block text-[10px] font-black px-2.5 py-0.5 rounded-full mb-1"
+                      style={{ background: 'rgba(251, 191, 36, 0.16)', color: '#FEF08A' }}
+                    >
+                      {prog.badgeFa}
+                    </span>
+                    <h3 className="text-sm font-black text-app">{prog.titleFa}</h3>
+                    <p className="text-[11px] text-muted mt-0.5 leading-relaxed">{prog.descriptionFa}</p>
+                  </div>
+                </div>
+
+                {/* دکمه ثبت روز امروز + شمارنده چله */}
+                <div
+                  className="p-2.5 rounded-2xl border flex items-center justify-between gap-2"
+                  style={{ background: theme.bg, borderColor: theme.border }}
+                >
+                  <span className="text-xs font-black text-primary" data-chilleh-count={prog.id}>
+                    پیشرفت: روز {toFaDigits(doneDates.length)} از {toFaDigits(prog.daysTotal)}
+                  </span>
+                  <button
+                    type="button"
+                    data-chilleh-toggle={prog.id}
+                    aria-pressed={isTodayDone}
+                    onClick={() => setChillehMap(toggleChillehTodayDone(prog.id))}
+                    className="px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1 active:scale-95"
+                    style={{
+                      background: isTodayDone ? '#10B981' : theme.primary,
+                      color: '#041512',
+                    }}
+                  >
+                    <CheckCircle2 size={13} />
+                    <span>{isTodayDone ? 'امروز انجام شد ✓' : 'ثبت انجام امروز'}</span>
+                  </button>
+                </div>
+
+                {/* مراحل و اذکار برنامه */}
+                <div className="space-y-2">
+                  {prog.steps.map((st) => {
+                    const cred = CREDIBILITY_META[st.credibility];
+                    return (
+                      <div
+                        key={st.id}
+                        className="p-3 rounded-2xl border space-y-1.5"
+                        style={{ background: theme.surfaceAlt, borderColor: theme.border }}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-black text-app">{st.titleFa}</span>
+                          <span
+                            className="text-[9.5px] font-black px-2 py-0.5 rounded-full border"
+                            style={{ background: cred.bg, borderColor: cred.border, color: cred.color }}
+                          >
+                            {cred.labelFa}
+                          </span>
+                        </div>
+                        <p className="quran-mushaf-text text-sm sm:text-base font-bold text-app leading-loose">
+                          {st.arabic}
+                        </p>
+                        <p className="text-[11px] text-muted leading-relaxed">{st.translationFa}</p>
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t" style={{ borderColor: theme.border }}>
+                          <span className="text-[10px] text-muted truncate">🕒 {st.timingFa} · {st.sourceFa}</span>
+                          {st.dhikrId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                startSession(st.dhikrId!, st.count);
+                                onNavigate?.('tasbih');
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[10px] font-black shrink-0"
+                              style={{ background: theme.primary, color: theme.bg }}
+                            >
+                              ▶ تسبیح ({toFaDigits(st.count)}×)
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : activeGroup === 'bookmarks' ? (
         qState.bookmarks.length === 0 ? (
           <div className="card-flat p-8 text-center space-y-2">
             <Bookmark size={34} color={theme.textMuted} className="mx-auto opacity-40" />

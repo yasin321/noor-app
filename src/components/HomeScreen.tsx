@@ -303,7 +303,18 @@ function getDynamicDailyHourlySuggestion(now: Date): DailyHourlySuggestion {
       ctaLabel: '📖 تلاوت سوره',
     };
   }
-  if (hour >= 6 && hour < 11) {
+  if (hour >= 6 && hour < 9) {
+    return {
+      badgeFa: `سپر ایمنی صبح ${dInfo.dayFa} · روایت اصول کافی (۳ مرتبه صبح و شب)`,
+      titleFa: 'دعای مخزون صبحگاهی (۳ مرتبه) + ۷ حوقله',
+      arabicFa: 'اللَّهُمَّ اجْعَلْنِي فِي دِرْعِكَ الْحَصِينَةِ الَّتِي تَجْعَلُ فِيهَا مَنْ تُرِيدُ',
+      actionType: 'dhikr',
+      dhikrId: 'dua_makhzun_shield_morning_night',
+      targetCount: 3,
+      ctaLabel: '▶ شروع ذکر',
+    };
+  }
+  if (hour >= 9 && hour < 11) {
     return {
       badgeFa: `پیشنهاد صبح ${dInfo.dayFa} · ${dInfo.masoomFa}`,
       titleFa: dInfo.dayDhikrTitle,
@@ -346,13 +357,34 @@ function getDynamicDailyHourlySuggestion(now: Date): DailyHourlySuggestion {
       ctaLabel: '▶ شروع ذکر',
     };
   }
+  // شب جمعه (عصر/شام پنجشنبه): سوره مبارکه جمعه + واقعه
+  if (day === 4 && hour >= 18) {
+    return {
+      badgeFa: 'پیشنهاد ویژه شب جمعه · اعمال مؤکد شب جمعه',
+      titleFa: 'تلاوت سوره مبارکه جمعه (و واقعه + حدیث کساء)',
+      arabicFa: 'يُسَبِّحُ لِلَّهِ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ الْمَلِكِ الْقُدُّوسِ',
+      actionType: 'surah',
+      surahNumber: 62,
+      ctaLabel: '📖 تلاوت سوره',
+    };
+  }
   if (hour >= 18 && hour < 21) {
     return {
-      badgeFa: `پیشنهاد شامگاه ${dInfo.dayFa} · برکت و وسعت رزق`,
+      badgeFa: `پیشنهاد شامگاه ${dInfo.dayFa} · برکت رزق + ۷ حوقله`,
       titleFa: 'تلاوت سوره مبارکه واقعه (توصیه هر شب امام صادق ع)',
       arabicFa: 'إِذَا وَقَعَتِ الْوَاقِعَةُ ۝ لَيْسَ لِوَقْعَتِهَا كَاذِبَةٌ',
       actionType: 'surah',
       surahNumber: 56,
+      ctaLabel: '📖 تلاوت سوره',
+    };
+  }
+  if (hour >= 21 && hour < 23) {
+    return {
+      badgeFa: `برنامه شبانه ${dInfo.dayFa} · جفت نورانی شمس و لیل`,
+      titleFa: 'تلاوت سوره مبارکه شمس و لیل + ۳ مرتبه دعای مخزون شب',
+      arabicFa: 'وَالشَّمْسِ وَضُحَاهَا ۝ وَالْقَمَرِ إِذَا تَلَاهَا',
+      actionType: 'surah',
+      surahNumber: 91,
       ctaLabel: '📖 تلاوت سوره',
     };
   }

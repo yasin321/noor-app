@@ -612,7 +612,7 @@ public final class NoorPersistentHeaderManager {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 builder.setVisibility(Notification.VISIBILITY_PUBLIC);
                 builder.setCategory(Notification.CATEGORY_STATUS);
-                builder.setColor(Color.parseColor("#10B981"));
+                builder.setColor(Color.parseColor("#06211B"));
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 //noinspection deprecation
