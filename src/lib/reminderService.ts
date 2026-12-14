@@ -89,7 +89,7 @@ function resolvePrayerAlarmParams(
   const resolvedAdhanObj = resolveEffectiveAdhanForOccurrence(prayerKeyForRotation, occurrenceDate);
   const selectedAdhan = resolvedAdhanObj?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
   const matchedAdhanObj = resolvedAdhanObj ?? adhans.find((a) => a.id === selectedAdhan);
-  const selectedAdhanAudioUrl = (Object.values((matchedAdhanObj || {}) as Record<string, unknown>).find((v): v is string => typeof v === 'string' && v.includes('/adhans/')) || '');
+  const selectedAdhanAudioUrl = (matchedAdhanObj?.audioUrl || '');
   const globalDurSec = getAdhanDurationSeconds(getAdhanDurationMode());
   const userSpeed = typeof getAlarmPlaybackSpeed === 'function' ? getAlarmPlaybackSpeed() : 1.0;
 

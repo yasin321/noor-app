@@ -59,47 +59,15 @@ jobs:
           npm run typecheck
           npm test
 
-      - name: Safely Refresh Bundled Full Surahs (Non-Destructive)
-        timeout-minutes: 2
-        continue-on-error: true
+      - name: Verify Lean Offline Audio Footprint (No Full-Surah APK Bloat)
         run: |
-          safe_fetch() {
-            local url="$1"
-            local dest="$2"
-            local min_bytes="${3:-50000}"
-            local tmp="${dest}.dl"
-            rm -f "$tmp"
-            if curl -4 -fsSL --retry 1 --connect-timeout 8 --max-time 25 -A "Mozilla/5.0" "$url" -o "$tmp"; then
-              local sz
-              sz=$(stat -c%s "$tmp" 2>/dev/null || echo 0)
-              if [ "$sz" -ge "$min_bytes" ]; then
-                mv "$tmp" "$dest"
-                echo "✅ Updated $dest ($sz bytes)"
-                return 0
-              fi
-            fi
-            rm -f "$tmp"
-            echo "⚠️ Kept existing committed $dest"
-          }
-
-          safe_fetch "https://server8.mp3quran.net/afs/056.mp3" "public/adhans/post_waqiah.mp3" 200000
-          safe_fetch "https://server8.mp3quran.net/afs/067.mp3" "public/adhans/post_mulk.mp3" 200000
-          safe_fetch "https://server8.mp3quran.net/afs/055.mp3" "public/adhans/post_rahman.mp3" 200000
-          safe_fetch "https://server8.mp3quran.net/afs/036.mp3" "public/adhans/post_yasin.mp3" 200000
-          safe_fetch "https://server8.mp3quran.net/afs/051.mp3" "public/adhans/post_dhariyat.mp3" 200000
-
-          for pair in \
-            "public/adhans/rabbana.mp3|https://irsv.upmusics.com/Tracks/Songs/MohammadReza%20Shajryan%20%E2%80%93%20Rabbana128%20(UpMusic).mp3" \
-            "public/adhans/nadali_alifani.mp3|https://irsv.upmusics.com/singletracks/2025/12/Doaye%20Nadali%20-%20Ali%20Fani%20UpMusics.mp3"; do
-            dest="${pair%%|*}"
-            url="${pair#*|}"
-            cur_sz=$(stat -c%s "$dest" 2>/dev/null || echo 0)
-            if [ "$cur_sz" -lt 200000 ]; then
-              safe_fetch "$url" "$dest" 200000
-            else
-              echo "✓ Using committed offline $dest ($cur_sz bytes)"
-            fi
-          done
+          du -sh public/adhans
+          total_kb=$(du -sk public/adhans | awk '{print $1}')
+          echo "Total public/adhans size: ${total_kb} KB"
+          if [ "$total_kb" -gt 20480 ]; then
+            echo "❌ public/adhans exceeded 20 MB budget (${total_kb} KB)!"
+            exit 1
+          fi
 
       - name: Optimize Heavy Speech Audio (>900KB -> 48kbps Mono)
         timeout-minutes: 3

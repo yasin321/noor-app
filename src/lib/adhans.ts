@@ -145,12 +145,10 @@ export const adhans: Adhan[] = [
     "name": "Ahlolbait Adhan 3",
     "nameFa": "۳. استاد حسین صبحدل (۱)",
     "reciter": "استاد حسین صبحدل",
-    "originFa": "پخش آفلاین · شماره ۳",
-    "audioUrl": "/adhans/ahlolbait_03.mp3",
-    "fallbackUrls": [
-      "https://static.ahlolbait.com/files/ahlolbait/old/u12/01/A0030.mp3"
-    ],
-    "bundledOffline": true,
+    "originFa": "دانلود دائمی روی گوشی · شماره ۳",
+    "audioUrl": "https://static.ahlolbait.com/files/ahlolbait/old/u12/01/A0030.mp3",
+    "fallbackUrls": [],
+    "bundledOffline": false,
     "license": "مؤسسه تحقیقات و نشر معارف اهل‌البیت (ع)"
   },
   {
@@ -158,12 +156,10 @@ export const adhans: Adhan[] = [
     "name": "Ahlolbait Adhan 4",
     "nameFa": "۴. استاد حسین صبحدل (۲)",
     "reciter": "استاد حسین صبحدل",
-    "originFa": "پخش آفلاین · شماره ۴",
-    "audioUrl": "/adhans/ahlolbait_04.mp3",
-    "fallbackUrls": [
-      "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920230000576.mp3"
-    ],
-    "bundledOffline": true,
+    "originFa": "دانلود دائمی روی گوشی · شماره ۴",
+    "audioUrl": "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920230000576.mp3",
+    "fallbackUrls": [],
+    "bundledOffline": false,
     "license": "مؤسسه تحقیقات و نشر معارف اهل‌البیت (ع)"
   },
   {
@@ -171,12 +167,10 @@ export const adhans: Adhan[] = [
     "name": "Ahlolbait Adhan 5",
     "nameFa": "۵. استاد محمد الطوخی (۱)",
     "reciter": "استاد محمد الطوخی",
-    "originFa": "پخش آفلاین · شماره ۵",
-    "audioUrl": "/adhans/ahlolbait_05.mp3",
-    "fallbackUrls": [
-      "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920305000907.mp3"
-    ],
-    "bundledOffline": true,
+    "originFa": "دانلود دائمی روی گوشی · شماره ۵",
+    "audioUrl": "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920305000907.mp3",
+    "fallbackUrls": [],
+    "bundledOffline": false,
     "license": "مؤسسه تحقیقات و نشر معارف اهل‌البیت (ع)"
   },
   {
@@ -184,12 +178,10 @@ export const adhans: Adhan[] = [
     "name": "Ahlolbait Adhan 6",
     "nameFa": "۶. استاد محمد الطوخی (۲)",
     "reciter": "استاد محمد الطوخی",
-    "originFa": "پخش آفلاین · شماره ۶",
-    "audioUrl": "/adhans/ahlolbait_06.mp3",
-    "fallbackUrls": [
-      "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920305000909.mp3"
-    ],
-    "bundledOffline": true,
+    "originFa": "دانلود دائمی روی گوشی · شماره ۶",
+    "audioUrl": "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920305000909.mp3",
+    "fallbackUrls": [],
+    "bundledOffline": false,
     "license": "مؤسسه تحقیقات و نشر معارف اهل‌البیت (ع)"
   },
   {
@@ -509,12 +501,10 @@ export const adhans: Adhan[] = [
     "name": "Ahlolbait Adhan 31",
     "nameFa": "۳۱. استاد احمد ابوالقاسمی",
     "reciter": "استاد احمد ابوالقاسمی",
-    "originFa": "پخش آفلاین · شماره ۳۱",
-    "audioUrl": "/adhans/ahlolbait_31.mp3",
-    "fallbackUrls": [
-      "https://static.ahlolbait.com/files/ahlolbait/old/u12/13950331000617.mp3"
-    ],
-    "bundledOffline": true,
+    "originFa": "دانلود دائمی روی گوشی · شماره ۳۱",
+    "audioUrl": "https://static.ahlolbait.com/files/ahlolbait/old/u12/13950331000617.mp3",
+    "fallbackUrls": [],
+    "bundledOffline": false,
     "license": "مؤسسه تحقیقات و نشر معارف اهل‌البیت (ع)"
   },
   {
