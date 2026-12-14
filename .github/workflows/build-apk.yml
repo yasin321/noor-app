@@ -69,44 +69,6 @@ jobs:
             exit 1
           fi
 
-      - name: Optimize Heavy Speech Audio (>900KB -> 48kbps Mono)
-        timeout-minutes: 3
-        continue-on-error: true
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            echo "Installing ffmpeg (IPv4, non-interactive, bounded timeout)..."
-            timeout 45s sudo -E apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=15 update -qq || true
-            timeout 75s sudo -E apt-get -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=15 install -y -qq --no-install-recommends ffmpeg || true
-          fi
-
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            echo "⚠️ ffmpeg unavailable; skipping audio compression and proceeding with APK build."
-            exit 0
-          fi
-
-          for f in public/adhans/*.mp3; do
-            [ -f "$f" ] || continue
-            size=$(stat -c%s "$f")
-            if [ "$size" -gt 900000 ]; then
-              echo "Compressing $f ($size bytes)..."
-              if timeout 20s ffmpeg -nostdin -y -i "$f" -vn -ac 1 -ar 24000 -b:a 48k "${f}.tmp.mp3" -loglevel error; then
-                new_size=$(stat -c%s "${f}.tmp.mp3" 2>/dev/null || echo 0)
-                if [ "$new_size" -gt 10000 ]; then
-                  mv "${f}.tmp.mp3" "$f"
-                  echo "  -> $new_size bytes"
-                else
-                  rm -f "${f}.tmp.mp3"
-                fi
-              else
-                echo "  ⚠️ Timed out or failed on $f; keeping original."
-                rm -f "${f}.tmp.mp3"
-              fi
-            fi
-          done
-          du -sh public/adhans
-
       - name: Prepare Dynamic Version & Build Mode
         id: meta
         env:
