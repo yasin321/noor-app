@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const configuredSupabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-const configuredSupabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+const configuredSupabaseUrl = (import.meta.env.VITE_E2E_OFFLINE === '1' ? '' : import.meta.env.VITE_SUPABASE_URL)?.trim();
+const configuredSupabaseAnonKey = (import.meta.env.VITE_E2E_OFFLINE === '1' ? '' : import.meta.env.VITE_SUPABASE_ANON_KEY)?.trim();
 
 function isValidSupabaseUrl(value: string | undefined): value is string {
   if (!value) return false;
