@@ -44,6 +44,16 @@ import { toFaDigits, toJalaliShort } from '@/lib/jalali';
 import { ZARRAB_SURAH_NUMBER, ZARRAB_ESFAHANI_PHRASES } from '@/lib/zarrabEsfahaniData';
 import type { DuaCatalogEntry } from '@/data/duasCatalog';
 import { DUA_ID_TO_PLAYLIST_TRACK_ID, PLAYLIST_SPEED_OPTIONS, addTrackToFirstPlaylist } from '@/lib/quranPlaylistStore';
+import { Download as SaveSurahIcon, CheckCircle2 as SurahSavedIcon } from 'lucide-react';
+import {
+  SURAH_VAULT_UPDATED_EVENT,
+  isSurahSavedOnDevice,
+  getSavedSurahPlayableUrl,
+  syncSurahOfflineVault,
+  downloadSurahToDeviceVault,
+  getHydratedAyahUrl,
+  hydrateAndCacheAyahUrl,
+} from '@/lib/surahOfflineVault';
 import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
 
 interface Props {
@@ -335,6 +345,8 @@ export function QuranAndMuhasabaModal({
     initialDuaId || 'salawat_zarrab'
   );
   const [isPlayingDuaAudio, setIsPlayingDuaAudio] = useState(false);
+  const [surahVaultTick, setSurahVaultTick] = useState(0);
+  const [savingSurahToPhone, setSavingSurahToPhone] = useState(false);
   const [duaPlaybackRate, setDuaPlaybackRate] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('noor_dua_playback_speed_v1'));
@@ -506,6 +518,13 @@ export function QuranAndMuhasabaModal({
     };
   }, [currentSurah.number, stopSurahAudio, lang]);
 
+  useEffect(() => {
+    const onVault = () => setSurahVaultTick((v) => v + 1);
+    window.addEventListener(SURAH_VAULT_UPDATED_EVENT, onVault);
+    void syncSurahOfflineVault().then(() => setSurahVaultTick((v) => v + 1));
+    return () => window.removeEventListener(SURAH_VAULT_UPDATED_EVENT, onVault);
+  }, []);
+
   const handleChangeSpeed = (nextSpeed: number) => {
     setPlaybackRate(nextSpeed);
     playbackRateRef.current = nextSpeed;
@@ -587,35 +606,67 @@ export function QuranAndMuhasabaModal({
         } catch {}
       };
 
-      const playOfflineBundledFallback = () => {
+      const playOfflineBundledFallback = (fromAyah = startAyah) => {
         if (playSessionTokenRef.current !== myToken || !isPlayingRef.current) return;
         const desc = getSurahAudioDescriptor(surahNum);
-        if (!desc.bundledPath) {
+        const savedPhoneUrl = getSavedSurahPlayableUrl(surahNum);
+        const localSrc = savedPhoneUrl || desc.bundledPath;
+        if (!localSrc) {
           stopSurahAudio();
-          showToast('برای پخش صوت آیه‌به‌آیه این سوره، اتصال اینترنت را بررسی کنید.');
+          showToast('این سوره هنوز روی گوشی ذخیره نشده؛ یک‌بار با اینترنت دکمه «ذخیره روی گوشی» را بزنید.');
           return;
         }
+        const safeStart = Math.max(1, Math.min(maxAyah, fromAyah));
         setIsOfflineSingleTrack(true);
+        setPlayingAyahNumber(safeStart);
+        updateQuranPosition(surahNum, safeStart);
+
         player.onended = null;
         player.onerror = null;
-        player.src = desc.bundledPath;
+        player.onloadedmetadata = null;
+        player.onplay = null;
+        player.onplaying = null;
+        player.ontimeupdate = null;
+        player.src = localSrc;
         applyAudioPlaybackRate(player, playbackRateRef.current);
-        player.onloadedmetadata = () => applyAudioPlaybackRate(player, playbackRateRef.current);
+
+        player.onloadedmetadata = () => {
+          if (playSessionTokenRef.current !== myToken) return;
+          applyAudioPlaybackRate(player, playbackRateRef.current);
+          if (safeStart > 1 && Number.isFinite(player.duration) && player.duration > 0) {
+            try {
+              player.currentTime = ((safeStart - 1) / maxAyah) * player.duration;
+            } catch {}
+          }
+        };
         player.onplay = () => applyAudioPlaybackRate(player, playbackRateRef.current);
+        player.onplaying = () => applyAudioPlaybackRate(player, playbackRateRef.current);
+        player.ontimeupdate = () => {
+          if (playSessionTokenRef.current !== myToken || !isPlayingRef.current) return;
+          if (!Number.isFinite(player.duration) || player.duration <= 0) return;
+          const ratio = Math.max(0, Math.min(0.9999, player.currentTime / player.duration));
+          const approxAyah = Math.min(maxAyah, Math.max(1, Math.floor(ratio * maxAyah) + 1));
+          setPlayingAyahNumber((prev) => {
+            if (prev !== approxAyah) updateQuranPosition(surahNum, approxAyah);
+            return approxAyah;
+          });
+        };
         player.onended = () => {
-          if (playSessionTokenRef.current === myToken) stopSurahAudio();
+          if (playSessionTokenRef.current === myToken) {
+            stopSurahAudio();
+            showToast('تلاوت ' + currentSurah.nameFa + ' به پایان رسید ✨');
+          }
         };
         player.onerror = () => {
           if (playSessionTokenRef.current === myToken) {
             stopSurahAudio();
-            showToast('پخش صوتی ممکن نشد؛ اتصال اینترنت را بررسی کنید.');
+            showToast('پخش فایل آفلاین ممکن نشد؛ یک‌بار دیگر سوره را ذخیره کنید.');
           }
         };
         player
           .play()
           .then(() => {
             applyAudioPlaybackRate(player, playbackRateRef.current);
-            showToast('حالت آفلاین: پخش صوت یکپارچه سوره (برای حرکت آیه‌به‌آیه اینترنت را وصل کنید)');
           })
           .catch(() => {
             if (playSessionTokenRef.current === myToken) stopSurahAudio();
@@ -648,7 +699,8 @@ export function QuranAndMuhasabaModal({
           preloadNextAyah(ayahNum + 1);
         }
 
-        const targetUrl = candidates[urlIndex];
+        const rawTargetUrl = candidates[urlIndex];
+        const targetUrl = getHydratedAyahUrl(rawTargetUrl);
         player.onended = null;
         player.onerror = null;
         player.onloadedmetadata = null;
@@ -680,6 +732,12 @@ export function QuranAndMuhasabaModal({
               ayahStallTimerRef.current = null;
             }
             applyAudioPlaybackRate(player, playbackRateRef.current);
+            void hydrateAndCacheAyahUrl(rawTargetUrl);
+            if (ayahNum === startAyah && !isSurahSavedOnDevice(surahNum)) {
+              void downloadSurahToDeviceVault(surahNum, 'afasy').then((r) => {
+                if (r.ok) setSurahVaultTick((v) => v + 1);
+              });
+            }
           }
         };
         player.onended = () => {
@@ -788,6 +846,11 @@ export function QuranAndMuhasabaModal({
         return;
       }
 
+      const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (isOfflineNow && getSavedSurahPlayableUrl(surahNum)) {
+        playOfflineBundledFallback(startAyah);
+        return;
+      }
       playAyahStep(Math.max(1, startAyah), 0);
     },
     [ayahs.length, currentSurah.ayahCount, currentSurah.nameFa, currentSurah.number, showToast, stopSurahAudio, updateQuranPosition]
@@ -1149,6 +1212,44 @@ export function QuranAndMuhasabaModal({
                   <span>{isPlayingRecitation ? 'توقف' : 'پخش ترتیل'}</span>
                 </button>
               </div>
+
+              {currentSurah.number !== ZARRAB_SURAH_NUMBER && (() => {
+                void surahVaultTick;
+                const savedOnPhone = isSurahSavedOnDevice(currentSurah.number);
+                return (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: theme.border }}>
+                    <span className="text-[10px] font-bold flex items-center gap-1 min-w-0 truncate" style={{ color: savedOnPhone ? '#6EE7B7' : theme.textMuted }}>
+                      {savedOnPhone ? <SurahSavedIcon size={12} color="#34D399" /> : <SaveSurahIcon size={12} color={theme.accent} />}
+                      <span className="truncate">
+                        {savedOnPhone ? '⚡ ذخیره دائمی روی گوشی (پخش آفلاین آماده)' : 'ذخیره یک‌باره روی گوشی (بدون نیاز به دانلود مجدد)'}
+                      </span>
+                    </span>
+                    {!savedOnPhone && (
+                      <button
+                        type="button"
+                        data-save-single-surah="true"
+                        disabled={savingSurahToPhone}
+                        onClick={() => {
+                          setSavingSurahToPhone(true);
+                          void downloadSurahToDeviceVault(currentSurah.number, 'afasy').then((res) => {
+                            setSavingSurahToPhone(false);
+                            setSurahVaultTick((v) => v + 1);
+                            if (res.ok) {
+                              showToast(`✅ ${currentSurah.nameFa} برای همیشه روی گوشی ذخیره شد.`);
+                            } else {
+                              showToast('ذخیره روی گوشی انجام نشد؛ اتصال اینترنت را بررسی کنید.');
+                            }
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-xl text-[10px] font-black shrink-0 disabled:opacity-60 active:scale-95"
+                        style={{ background: theme.accent, color: theme.bg }}
+                      >
+                        {savingSurahToPhone ? 'در حال ذخیره...' : '⬇️ ذخیره روی گوشی'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: theme.border }}>
                 <span className="text-[10px] font-bold text-muted flex items-center gap-1">

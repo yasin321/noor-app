@@ -22,6 +22,16 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { Download as DownloadVaultIcon, CheckCircle2 as SavedVaultIcon } from 'lucide-react';
+import {
+  SURAH_VAULT_UPDATED_EVENT,
+  getSavedCuratedSurahNumbers,
+  isSurahSavedOnDevice,
+  syncSurahOfflineVault,
+  downloadSurahToDeviceVault,
+  downloadAllCuratedSurahsToVault,
+  resolveLocalFirstTrackUrls,
+} from '@/lib/surahOfflineVault';
 import { useTheme } from '@/hooks/useTheme';
 import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 import { toFaDigits } from '@/lib/jalali';
@@ -112,6 +122,12 @@ export function QuranPlaylistSection() {
   const [pickerTab, setPickerTab] = useState<'offline' | 'surahs'>('offline');
   const [surahQuery, setSurahQuery] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [savedSurahNums, setSavedSurahNums] = useState<number[]>(() => getSavedCuratedSurahNumbers());
+  const [bulkSaving, setBulkSaving] = useState<{ active: boolean; done: number; total: number }>({
+    active: false,
+    done: 0,
+    total: CURATED_PLAYLIST_SURAH_NUMBERS.length,
+  });
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -194,8 +210,14 @@ export function QuranPlaylistSection() {
 
   useEffect(() => {
     const onSync = () => setPlaylists(loadQuranPlaylists());
+    const onVault = () => setSavedSurahNums(getSavedCuratedSurahNumbers());
     window.addEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
-    return () => window.removeEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
+    window.addEventListener(SURAH_VAULT_UPDATED_EVENT, onVault);
+    void syncSurahOfflineVault().then((nums) => setSavedSurahNums(nums));
+    return () => {
+      window.removeEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
+      window.removeEventListener(SURAH_VAULT_UPDATED_EVENT, onVault);
+    };
   }, []);
 
   useEffect(() => {
@@ -215,7 +237,7 @@ export function QuranPlaylistSection() {
       const safeIdx = Math.max(0, Math.min(pl.surahNumbers.length - 1, trackIdx));
       const trackId = pl.surahNumbers[safeIdx];
       const trackInfo = getPlaylistTrackLabel(trackId);
-      const urls = getReciterSurahUrls(pl.reciterId, trackId);
+      const { urls } = resolveLocalFirstTrackUrls(pl.reciterId, trackId);
       const targetUrl = urls[urlAttempt];
 
       if (!targetUrl) {
@@ -273,6 +295,11 @@ export function QuranPlaylistSection() {
         }
         setIsBuffering(false);
         applyNaturalRate(el, activePlaylistRef.current.speed);
+        if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId)) {
+          void downloadSurahToDeviceVault(trackId, activePlaylistRef.current.reciterId).then((r) => {
+            if (r.ok) setSavedSurahNums(getSavedCuratedSurahNumbers());
+          });
+        }
       };
 
       el.ontimeupdate = () => {
@@ -611,8 +638,70 @@ export function QuranPlaylistSection() {
 
   const progressPct = durationSec > 0 ? Math.min(100, Math.round((currentTimeSec / durationSec) * 100)) : 0;
 
+  const handleBulkSaveAllSurahs = async () => {
+    if (bulkSaving.active) return;
+    setBulkSaving({ active: true, done: savedSurahNums.length, total: CURATED_PLAYLIST_SURAH_NUMBERS.length });
+    setStatusMessage('در حال ذخیره دائمی ۱۱ سوره روی حافظه گوشی (بدون افزایش حجم اپ)...');
+    const res = await downloadAllCuratedSurahsToVault(
+      activePlaylist?.reciterId || 'afasy',
+      (done, total) => setBulkSaving({ active: true, done, total })
+    );
+    const updated = getSavedCuratedSurahNumbers();
+    setSavedSurahNums(updated);
+    setBulkSaving({ active: false, done: updated.length, total: CURATED_PLAYLIST_SURAH_NUMBERS.length });
+    if (res.failed === 0) {
+      setStatusMessage('✅ همه ۱۱ سوره برای همیشه روی گوشی ذخیره شدند؛ از این به بعد فوری و بدون اینترنت پخش می‌شوند.');
+    } else {
+      setStatusMessage(`ذخیره انجام شد (${toFaDigits(updated.length)} از ${toFaDigits(res.total)} سوره روی گوشی آماده است).`);
+    }
+  };
+
+  const allCuratedSaved = savedSurahNums.length >= CURATED_PLAYLIST_SURAH_NUMBERS.length;
+
   return (
     <div data-quran-playlist-view="true" className="space-y-3.5 pb-6" dir="rtl">
+      <div
+        data-surah-vault-bar="true"
+        className="px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2"
+        style={{
+          background: allCuratedSaved ? 'rgba(16, 185, 129, 0.14)' : 'rgba(251, 191, 36, 0.1)',
+          borderColor: allCuratedSaved ? 'rgba(52, 211, 153, 0.42)' : 'rgba(251, 191, 36, 0.35)',
+        }}
+      >
+        <div className="min-w-0">
+          <p className="text-[11px] font-black text-app flex items-center gap-1 truncate">
+            {allCuratedSaved ? (
+              <SavedVaultIcon size={13} color="#34D399" />
+            ) : (
+              <DownloadVaultIcon size={13} color="#FBBF24" />
+            )}
+            <span>
+              حافظه دائمی گوشی: {toFaDigits(savedSurahNums.length)} از {toFaDigits(CURATED_PLAYLIST_SURAH_NUMBERS.length)} سوره
+            </span>
+          </p>
+          <p className="text-[9.5px] text-muted truncate">
+            {bulkSaving.active
+              ? `در حال ذخیره دائمی (${toFaDigits(bulkSaving.done)} از ${toFaDigits(bulkSaving.total)})...`
+              : allCuratedSaved
+              ? 'پخش فوری و بدون نیاز به اینترنت فعال است'
+              : 'یک‌بار ذخیره کنید تا هرگز دوباره دانلود نشود'}
+          </p>
+        </div>
+
+        {!allCuratedSaved && (
+          <button
+            type="button"
+            data-surah-vault-save-all="true"
+            disabled={bulkSaving.active}
+            onClick={() => void handleBulkSaveAllSurahs()}
+            className="px-2.5 py-1.5 rounded-xl text-[10px] font-black shrink-0 flex items-center gap-1 disabled:opacity-60 active:scale-95"
+            style={{ background: '#FBBF24', color: '#041512' }}
+          >
+            <DownloadVaultIcon size={12} />
+            <span>{bulkSaving.active ? `${toFaDigits(bulkSaving.done)}/${toFaDigits(bulkSaving.total)}` : 'ذخیره ۱۱ سوره'}</span>
+          </button>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {playlists.map((pl) => {
           const active = pl.id === activePlaylist?.id;
@@ -1288,9 +1377,18 @@ export function QuranPlaylistSection() {
                       </span>
                       <div className="min-w-0">
                         <p className="text-xs font-black text-app truncate">{info.titleFa}</p>
-                        <p className="text-[10px] truncate" style={{ color: info.isOffline ? '#FDE68A' : theme.textMuted }}>
-                          {info.subtitleFa}
-                        </p>
+                        {(() => {
+                          const onDevice = info.isOffline || (num >= 1 && num <= 114 && savedSurahNums.includes(num));
+                          return (
+                            <p className="text-[10px] truncate" style={{ color: onDevice ? '#6EE7B7' : theme.textMuted }}>
+                              {info.isOffline
+                                ? info.subtitleFa
+                                : onDevice
+                                ? '⚡ ذخیره دائمی روی گوشی · پخش آنی آفلاین'
+                                : info.subtitleFa}
+                            </p>
+                          );
+                        })()}
                       </div>
                     </button>
 
