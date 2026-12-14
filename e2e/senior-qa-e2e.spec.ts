@@ -108,7 +108,7 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       localStorage.setItem(
         'noor_live_weather_cache_v1_36.29_59.60',
@@ -131,7 +131,7 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
     await blockExternalNetwork(page, 'abort');
@@ -189,7 +189,7 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
     await blockExternalNetwork(page, 'abort');
@@ -226,7 +226,7 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
     await blockExternalNetwork(page, 'abort');
@@ -269,7 +269,7 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
     await blockExternalNetwork(page, 'abort');
@@ -333,7 +333,7 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
     await blockExternalNetwork(page, 'abort');

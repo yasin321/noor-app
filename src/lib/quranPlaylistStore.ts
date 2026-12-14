@@ -2,6 +2,7 @@ import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 
 export const QURAN_PLAYLISTS_STORAGE_KEY = 'noor_quran_playlists_v1';
 export const QURAN_PLAYLISTS_CHANGED_EVENT = 'noor-quran-playlists-changed';
+export const CURATED_PLAYLIST_SURAH_NUMBERS = [56, 36, 67, 55, 51, 37, 59, 71, 91, 92, 97] as const;
 
 export type QuranReciterId = 'afasy' | 'abdulbasit' | 'minshawi' | 'husary' | 'qatami';
 export type PlaylistPlaybackSpeed = 0.75 | 1 | 1.25 | 1.5 | 1.75 | 2;
@@ -174,46 +175,67 @@ export const QURAN_RECITERS: QuranReciterOption[] = [
     id: 'afasy',
     nameFa: 'شیخ مشاری العفاسی',
     styleFa: 'ترتیل شفاف و پرسرعت (پیشنهادی)',
-    buildUrls: (p) => [
-      `https://server8.mp3quran.net/afs/${p}.mp3`,
-      `https://server6.mp3quran.net/qtm/${p}.mp3`,
-    ],
+    buildUrls: (p) => {
+      const n = Number(p);
+      return [
+        `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
+        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
+        `https://server6.mp3quran.net/qtm/${p}.mp3`,
+        `https://server8.mp3quran.net/afs/${p}.mp3`,
+      ];
+    },
   },
   {
-    id: 'abdulbasit',
-    nameFa: 'استاد عبدالباسط (مرتل)',
-    styleFa: 'ترتیل کلاسیک مصری',
-    buildUrls: (p) => [
-      `https://server7.mp3quran.net/basit/${p}.mp3`,
-      `https://server8.mp3quran.net/afs/${p}.mp3`,
-    ],
+    id: 'qatami',
+    nameFa: 'شیخ ناصر القطامی',
+    styleFa: 'ترتیل معاصر و پرسرعت',
+    buildUrls: (p) => {
+      const n = Number(p);
+      return [
+        `https://server6.mp3quran.net/qtm/${p}.mp3`,
+        `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
+        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
+      ];
+    },
   },
   {
     id: 'minshawi',
     nameFa: 'استاد محمدصدیق منشاوی',
     styleFa: 'ترتیل خاشع و آرامش‌بخش',
-    buildUrls: (p) => [
-      `https://server10.mp3quran.net/minsh/${p}.mp3`,
-      `https://server8.mp3quran.net/afs/${p}.mp3`,
-    ],
+    buildUrls: (p) => {
+      const n = Number(p);
+      return [
+        `https://server10.mp3quran.net/minsh/${p}.mp3`,
+        `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
+        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
+      ];
+    },
+  },
+  {
+    id: 'abdulbasit',
+    nameFa: 'استاد عبدالباسط (مرتل)',
+    styleFa: 'ترتیل کلاسیک مصری',
+    buildUrls: (p) => {
+      const n = Number(p);
+      return [
+        `https://server7.mp3quran.net/basit/${p}.mp3`,
+        `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
+        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
+      ];
+    },
   },
   {
     id: 'husary',
     nameFa: 'استاد محمود خلیل الحصری',
     styleFa: 'ترتیل دقیق و آموزشی',
-    buildUrls: (p) => [
-      `https://server13.mp3quran.net/husr/${p}.mp3`,
-      `https://server8.mp3quran.net/afs/${p}.mp3`,
-    ],
-  },
-  {
-    id: 'qatami',
-    nameFa: 'شیخ ناصر القطامی',
-    styleFa: 'ترتیل معاصر و دلنشین',
-    buildUrls: (p) => [
-      `https://server6.mp3quran.net/qtm/${p}.mp3`,
-      `https://server8.mp3quran.net/afs/${p}.mp3`,
-    ],
+    buildUrls: (p) => {
+      const n = Number(p);
+      return [
+        `https://server13.mp3quran.net/husr/${p}.mp3`,
+        `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
+        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
+      ];
+    },
   },
 ];
 
@@ -255,7 +277,7 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       id: 'preset_morning_routine',
       name: '🌅 روتین صبحگاهی من',
       description: 'پخش پشت‌سرهم سوره‌های پررزق آغاز روز با سرعت ۲x و توقف خودکار',
-      surahNumbers: [36, 56, 51, 97, 112],
+      surahNumbers: [36, 56, 51, 97],
       reciterId: 'afasy',
       speed: 2,
       repeatEachSurah: 1,
@@ -316,19 +338,19 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       updatedAt: now,
     },
     {
-      id: 'preset_short_morning',
-      name: '✨ سوره‌های کوتاه صبح',
-      description: 'تلاوت سریع و مختصر برای مسیر کار یا بعد از نماز صبح',
-      surahNumbers: [1, 94, 97, 112, 113, 114],
+      id: 'preset_hajat_khatm',
+      name: '✨ ختم حاجت (حشر، نوح، شمس، لیل)',
+      description: 'مجموعه سوره‌های مجرب برای حاجات، استغفار و گشایش امور',
+      surahNumbers: [59, 71, 91, 92],
       reciterId: 'afasy',
-      speed: 1.25,
+      speed: 1.5,
       repeatEachSurah: 1,
-      gapSeconds: 0,
+      gapSeconds: 2,
       endBehavior: 'stop',
       sleepTimerMinutes: 0,
       dailyAlarmEnabled: false,
       dailyAlarmTime: '06:45',
-      dailyAlarmMode: 'single_first',
+      dailyAlarmMode: 'nightly_rotate',
       updatedAt: now,
     },
   ];
@@ -339,7 +361,7 @@ function sanitizeSurahNumbers(nums: unknown): number[] {
   const out: number[] = [];
   for (const n of nums) {
     const v = Math.floor(Number(n));
-    if (Number.isFinite(v) && ((v >= 1 && v <= 114) || OFFLINE_TRACK_BY_ID.has(v))) {
+    if (Number.isFinite(v) && v !== 62 && v !== 112 && ((v >= 1 && v <= 114) || OFFLINE_TRACK_BY_ID.has(v))) {
       out.push(v);
     }
   }

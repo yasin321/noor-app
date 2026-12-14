@@ -35,7 +35,7 @@ describe('Six-Item UX & Native Reliability Polish', () => {
     const waqiah = getSurahAudioDescriptor(56);
     expect(waqiah.adhanId).toBe('full_surah_056');
     expect(waqiah.bundledPath).toBeUndefined();
-    expect(waqiah.remoteUrl).toContain('056.mp3');
+    expect(waqiah.remoteUrl).toContain('/56.mp3');
   });
 
   it('detects both Jalali and Gregorian birthdays accurately', async () => {

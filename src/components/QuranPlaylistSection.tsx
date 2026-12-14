@@ -29,6 +29,7 @@ import { NoorAlarm } from '@/lib/reminderService';
 import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
 import {
   QURAN_PLAYLISTS_CHANGED_EVENT,
+  CURATED_PLAYLIST_SURAH_NUMBERS,
   QURAN_RECITERS,
   PLAYLIST_SPEED_OPTIONS,
   OFFLINE_PLAYLIST_TRACKS,
@@ -125,6 +126,7 @@ export function QuranPlaylistSection() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const gapTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionTokenRef = useRef(0);
   const activePlaylistRef = useRef<QuranPlaylist>(activePlaylist);
@@ -143,6 +145,10 @@ export function QuranPlaylistSection() {
     if (gapTimerRef.current) {
       clearInterval(gapTimerRef.current);
       gapTimerRef.current = null;
+    }
+    if (stallTimerRef.current) {
+      clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
     }
     if (sleepTimerRef.current) {
       clearInterval(sleepTimerRef.current);
@@ -261,6 +267,10 @@ export function QuranPlaylistSection() {
 
       el.onplaying = () => {
         if (myToken !== sessionTokenRef.current) return;
+        if (stallTimerRef.current) {
+          clearTimeout(stallTimerRef.current);
+          stallTimerRef.current = null;
+        }
         setIsBuffering(false);
         applyNaturalRate(el, activePlaylistRef.current.speed);
       };
@@ -362,19 +372,56 @@ export function QuranPlaylistSection() {
         }
       } catch {}
 
-      try { el.load(); } catch {}
+      if (stallTimerRef.current) {
+        clearTimeout(stallTimerRef.current);
+        stallTimerRef.current = null;
+      }
+      stallTimerRef.current = setTimeout(() => {
+        if (myToken !== sessionTokenRef.current) return;
+        if (el.readyState < 2 || el.paused) {
+          if (urlAttempt + 1 < urls.length) {
+            setStatusMessage('تعویض خودکار به سرور سریع‌تر...');
+            startTrackAt(safeIdx, repeatIdx, urlAttempt + 1);
+          }
+        }
+      }, 7500);
+
       void el.play().then(
         () => {
           if (myToken === sessionTokenRef.current) {
+            if (stallTimerRef.current) {
+              clearTimeout(stallTimerRef.current);
+              stallTimerRef.current = null;
+            }
             setIsBuffering(false);
             applyNaturalRate(el, activePlaylistRef.current.speed);
           }
         },
-        () => {
-          if (myToken === sessionTokenRef.current) {
+        (err: unknown) => {
+          if (myToken !== sessionTokenRef.current) return;
+          if (stallTimerRef.current) {
+            clearTimeout(stallTimerRef.current);
+            stallTimerRef.current = null;
+          }
+          const errName = (err as { name?: string } | null)?.name || '';
+          if (errName === 'NotAllowedError') {
             setIsBuffering(false);
             setIsPaused(true);
-            setStatusMessage('برای شروع پخش دوباره روی دکمه پخش بزنید.');
+            setStatusMessage('برای شروع پخش یک‌بار دیگر روی دکمه پخش بزنید.');
+            return;
+          }
+          if (urlAttempt + 1 < urls.length) {
+            startTrackAt(safeIdx, repeatIdx, urlAttempt + 1);
+          } else {
+            const nextStep = computeNextPlaybackStep(
+              { trackIndex: safeIdx, repeatIndex: repeatIdx },
+              activePlaylistRef.current
+            );
+            if (nextStep.action === 'play') {
+              startTrackAt(nextStep.trackIndex, nextStep.repeatIndex, 0);
+            } else {
+              stopPlayback('اتصال به سرور تلاوت برقرار نشد؛ اینترنت را چک کنید یا از بسته ۱۰۰٪ آفلاین استفاده نمایید.');
+            }
           }
         }
       );
@@ -542,25 +589,25 @@ export function QuranPlaylistSection() {
   const currentTrackInfo = currentTrackId ? getPlaylistTrackLabel(currentTrackId) : null;
   const reciterObj = QURAN_RECITERS.find((r) => r.id === activePlaylist?.reciterId) ?? QURAN_RECITERS[0];
 
+  const curatedOnlySurahs = useMemo(
+    () =>
+      CURATED_PLAYLIST_SURAH_NUMBERS.map((n) => ALL_114_SURAHS.find((s) => s.number === n)).filter(
+        (x): x is (typeof ALL_114_SURAHS)[number] => Boolean(x)
+      ),
+    []
+  );
+
   const filteredSurahs = useMemo(() => {
     const q = surahQuery.trim().toLowerCase();
-    if (!q) {
-      const priorityNums = [71, 59, 91, 92, 36, 56, 67, 55, 51, 37, 62, 97, 112, 1];
-      const prioritySet = new Set(priorityNums);
-      const top = priorityNums
-        .map((n) => ALL_114_SURAHS.find((s) => s.number === n))
-        .filter((x): x is (typeof ALL_114_SURAHS)[number] => Boolean(x));
-      const rest = ALL_114_SURAHS.filter((s) => !prioritySet.has(s.number)).slice(0, 20);
-      return [...top, ...rest];
-    }
-    return ALL_114_SURAHS.filter(
+    if (!q) return curatedOnlySurahs;
+    return curatedOnlySurahs.filter(
       (s) =>
         s.nameFa.toLowerCase().includes(q) ||
         s.nameAr.includes(q) ||
         String(s.number) === q ||
         toFaDigits(s.number) === q
-    ).slice(0, 30);
-  }, [surahQuery]);
+    );
+  }, [curatedOnlySurahs, surahQuery]);
 
   const progressPct = durationSec > 0 ? Math.min(100, Math.round((currentTimeSec / durationSec) * 100)) : 0;
 
@@ -1106,7 +1153,7 @@ export function QuranPlaylistSection() {
                     color: pickerTab === 'surahs' ? theme.bg : theme.textMuted,
                   }}
                 >
-                  همه ۱۱۴ سوره (آنلاین)
+                  سوره‌های منتخب ({toFaDigits(curatedOnlySurahs.length)} سوره)
                 </button>
               </div>
 
