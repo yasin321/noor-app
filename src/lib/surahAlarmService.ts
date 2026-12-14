@@ -61,62 +61,57 @@ export interface SurahAudioDescriptor {
 export const SURAH_NATIVE_AUDIO_MAP: Record<number, SurahAudioDescriptor> = {
   56: {
     adhanId: 'full_surah_056',
-    remoteUrl: 'https://server8.mp3quran.net/afs/056.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/56.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/056.mp3',
   },
   36: {
     adhanId: 'full_surah_036',
-    remoteUrl: 'https://server8.mp3quran.net/afs/036.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/36.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/036.mp3',
   },
   67: {
     adhanId: 'full_surah_067',
-    remoteUrl: 'https://server8.mp3quran.net/afs/067.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/67.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/067.mp3',
   },
   55: {
     adhanId: 'full_surah_055',
-    remoteUrl: 'https://server8.mp3quran.net/afs/055.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/55.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/055.mp3',
   },
   51: {
     adhanId: 'full_surah_051',
-    remoteUrl: 'https://server8.mp3quran.net/afs/051.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/51.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/051.mp3',
   },
   37: {
     adhanId: 'full_surah_037',
-    remoteUrl: 'https://server8.mp3quran.net/afs/037.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/37.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/037.mp3',
-  },
-  62: {
-    adhanId: 'full_surah_062',
-    remoteUrl: 'https://server8.mp3quran.net/afs/062.mp3',
-    fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/062.mp3',
   },
   59: {
     adhanId: 'full_surah_059',
-    remoteUrl: 'https://server8.mp3quran.net/afs/059.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/59.mp3',
     fallbackUrl: 'https://server6.mp3quran.net/qtm/059.mp3',
   },
   71: {
     adhanId: 'full_surah_071',
-    remoteUrl: 'https://server8.mp3quran.net/afs/071.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/71.mp3',
     fallbackUrl: 'https://server6.mp3quran.net/qtm/071.mp3',
   },
   91: {
     adhanId: 'full_surah_091',
-    remoteUrl: 'https://server8.mp3quran.net/afs/091.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/91.mp3',
     fallbackUrl: 'https://server6.mp3quran.net/qtm/091.mp3',
   },
   92: {
     adhanId: 'full_surah_092',
-    remoteUrl: 'https://server8.mp3quran.net/afs/092.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/92.mp3',
     fallbackUrl: 'https://server6.mp3quran.net/qtm/092.mp3',
   },
   97: {
     adhanId: 'full_surah_097',
-    remoteUrl: 'https://server8.mp3quran.net/afs/097.mp3',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/97.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/097.mp3',
   },
   115: {
@@ -124,11 +119,6 @@ export const SURAH_NATIVE_AUDIO_MAP: Record<number, SurahAudioDescriptor> = {
     bundledPath: '/adhans/post_zarrab_esfahani.mp3',
     remoteUrl: 'https://file.erfan.ir/files/sound/mafatih/1489_1.mp3',
     fallbackUrl: 'https://file.erfan.ir/files/sound/mafatih/1489_1.mp3',
-  },
-  112: {
-    adhanId: 'full_surah_112',
-    remoteUrl: 'https://server8.mp3quran.net/afs/112.mp3',
-    fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/112.mp3',
   },
 };
 

@@ -34,7 +34,7 @@ describe('Rajab Update: Native Reliability, 4 Offline Surahs, Hadith Kisa, Rotat
       expect(ayahs[0].translationFa.length).toBeGreaterThan(5);
       expect(ayahs[t.count - 1].number).toBe(t.count);
       expect(CURATED_SURAHS.some((s) => s.number === t.num)).toBe(true);
-      expect(SURAH_NATIVE_AUDIO_MAP[t.num]?.remoteUrl).toContain('mp3quran.net');
+      expect(SURAH_NATIVE_AUDIO_MAP[t.num]?.remoteUrl).toContain('cdn.islamic.network');
     }
   });
 
@@ -62,7 +62,7 @@ describe('Rajab Update: Native Reliability, 4 Offline Surahs, Hadith Kisa, Rotat
     expect(rotQueue[1].adhanId).toBe('full_surah_092');
 
     const res = addTrackToFirstPlaylist(1009);
-    expect(res.totalCount).toBeGreaterThan(5);
+    expect(res.totalCount).toBeGreaterThanOrEqual(5);
     expect(loadQuranPlaylists()[0].surahNumbers).toContain(1009);
   });
 
@@ -91,7 +91,7 @@ describe('Rajab Update: Native Reliability, 4 Offline Surahs, Hadith Kisa, Rotat
     expect(plugin).toContain('while (triggerAt <= now + 60_000L)');
     expect(receiver).toContain('isDailyRepeatingAlarm(context, alarmId)');
     expect(service).toContain('registerHardwareStopReceiver(isLongSurah)');
-    expect(service).toContain('if (isLongSurah) return;');
+    expect(service).toContain('unregisterHardwareStopReceiver();');
     expect(service).toContain('dua_rajab_mousavi');
     expect(service).toContain('dua_shaban_salawat');
     // BOOT_COMPLETED must appear only once (on BootReceiver, not duplicated on AdhanAlarmReceiver)

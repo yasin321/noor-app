@@ -19,6 +19,7 @@ import { syncAllSurahNativeAlarms } from '@/lib/surahAlarmService';
 import { runGlobalSync } from '@/lib/globalSyncService';
 import { runFullUserCloudSync, installAutoCloudSync } from '@/lib/cloudSyncService';
 import { GlobalUpdateBanner } from '@/components/GlobalUpdateBanner';
+import { WhatsNewModal, shouldShowWhatsNewAfterUpdate, markWhatsNewVersionSeen } from '@/components/WhatsNewModal';
 import { LiveNotificationPopup, BirthdayCelebrationModal } from '@/components/InboxAndBirthdayModal';
 import {
   fetchInboxMessages,
@@ -78,10 +79,13 @@ function AppContent() {
       return false;
     }
   });
+  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(() => shouldShowWhatsNewAfterUpdate());
   const dismissFirstTimeGuide = () => {
     try {
       localStorage.setItem(FIRST_RUN_TUTORIAL_KEY, '1');
     } catch {}
+    markWhatsNewVersionSeen();
+    setShowWhatsNew(false);
     setShowFirstTimeGuide(false);
   };
   const [livePopupMsg, setLivePopupMsg] = useState<InboxMessage | null>(null);
@@ -316,7 +320,8 @@ function AppContent() {
       onTouchEndCapture={handleTouchEnd}
     >
       {showFirstTimeGuide && !deepLinkKhatmCode && !deepLinkCircle && <Suspense fallback={null}><AppTutorialModal onClose={dismissFirstTimeGuide} /></Suspense>}
-      {!showFirstTimeGuide && <NotificationPermissionModal />}
+      {!showFirstTimeGuide && showWhatsNew && !deepLinkKhatmCode && !deepLinkCircle && <WhatsNewModal onClose={() => setShowWhatsNew(false)} />}
+      {!showFirstTimeGuide && !showWhatsNew && <NotificationPermissionModal />}
       <GlobalUpdateBanner />
       {livePopupMsg && (
         <LiveNotificationPopup

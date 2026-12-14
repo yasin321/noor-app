@@ -45,7 +45,7 @@ describe('Permanent Android 7–16 (API 24–36) Universal Compatibility Gate', 
 
   it('guards every dynamic registerReceiver with API 33+ export flag (Android 14–16)', () => {
     for (const file of readAllJavaFiles()) {
-      if (file.content.includes('registerReceiver(')) {
+      if (/\bregisterReceiver\(/.test(file.content)) {
         expect(file.content, `Unprotected registerReceiver in ${file.name}`).toMatch(
           /RECEIVER_NOT_EXPORTED|RECEIVER_EXPORTED/
         );

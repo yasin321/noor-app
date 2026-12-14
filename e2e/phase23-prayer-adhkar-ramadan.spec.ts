@@ -23,7 +23,7 @@ test.describe('Phase 2 & 3 E2E: Ramadan Horizon Card, 5-Prayer Before/After Adhk
     await page.addInitScript(() => {
       if (!sessionStorage.getItem('p23_t1')) {
         sessionStorage.setItem('p23_t1', '1');
-        localStorage.setItem('noor_tutorial_seen_v1', '1');
+        localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       }
     });
@@ -52,7 +52,7 @@ test.describe('Phase 2 & 3 E2E: Ramadan Horizon Card, 5-Prayer Before/After Adhk
     await page.addInitScript(() => {
       if (!sessionStorage.getItem('p23_t2')) {
         sessionStorage.setItem('p23_t2', '1');
-        localStorage.setItem('noor_tutorial_seen_v1', '1');
+        localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       }
     });

@@ -45,7 +45,7 @@ describe('First-Run 6-Slide Onboarding, Minimalist Defaults & Permission Manager
     const modalSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/AppTutorialModal.tsx'), 'utf8');
 
     expect(appSrc).toContain("localStorage.getItem(FIRST_RUN_TUTORIAL_KEY) !== '1'");
-    expect(appSrc).toContain('{!showFirstTimeGuide && <NotificationPermissionModal />}');
+    expect(appSrc).toContain('!showFirstTimeGuide && !showWhatsNew && <NotificationPermissionModal />');
     expect(homeSrc).not.toContain('onOpenGuide');
     expect(homeSrc).not.toContain('showQuickGuide');
 

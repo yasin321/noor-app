@@ -130,7 +130,7 @@ describe('Patch 1: User-Controlled Adhan Fade-Out & Personal Quran Playlist Engi
     for (const r of QURAN_RECITERS) {
       const urls = getReciterSurahUrls(r.id, 36);
       expect(urls.length).toBeGreaterThanOrEqual(2);
-      expect(urls[0]).toContain('036.mp3');
+      expect(urls.some((u) => u.includes('/36.mp3') || u.includes('036.mp3'))).toBe(true);
     }
   });
 });

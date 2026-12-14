@@ -43,10 +43,8 @@ public class AdhanForegroundService extends Service {
 
     public static void killActivePlayer(Context ctx) {
         synchronized (PLAYER_LOCK) {
-            if (stopRunnable != null) {
-                stopHandler.removeCallbacks(stopRunnable);
-                stopRunnable = null;
-            }
+            stopHandler.removeCallbacksAndMessages(null);
+            stopRunnable = null;
             if (activePlayer != null) {
                 try {
                     if (activePlayer.isPlaying()) {
@@ -206,33 +204,10 @@ public class AdhanForegroundService extends Service {
         return START_NOT_STICKY;
     }
 
-    // گوش دادن سراسری به دکمه قفل/پاور و ولوم برای قطع سریع اذان (تلاوت سوره‌ها و پلی‌لیست در حالت قفل صفحه ادامه می‌یابد)
+    // جلوگیری از قطع زودهنگام اذان هنگام خاموش شدن خودکار صفحه قفل (10-15s) یا تغییر ولوم صدا
+    // توقف اذان فقط از طریق دکمه توقف صفحه آلارم یا دکمه توقف نوتیفیکیشن انجام می‌شود
     private void registerHardwareStopReceiver(final boolean isLongSurah) {
         unregisterHardwareStopReceiver();
-        if (isLongSurah) return;
-        hardwareStopReceiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                if (intent == null) return;
-                String action = intent.getAction();
-                long elapsed = SystemClock.elapsedRealtime() - alarmStartElapsedMs;
-                if (Intent.ACTION_SCREEN_OFF.equals(action) && elapsed >= 1200L) {
-                    stopAlarmAndCloseUi();
-                } else if ("android.media.VOLUME_CHANGED_ACTION".equals(action) && elapsed >= 700L) {
-                    stopAlarmAndCloseUi();
-                }
-            }
-        };
-        try {
-            IntentFilter filter = new IntentFilter();
-            filter.addAction(Intent.ACTION_SCREEN_OFF);
-            filter.addAction("android.media.VOLUME_CHANGED_ACTION");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(hardwareStopReceiver, filter, Context.RECEIVER_EXPORTED);
-            } else {
-                registerReceiver(hardwareStopReceiver, filter);
-            }
-        } catch (Exception ignored) {}
     }
 
     private void unregisterHardwareStopReceiver() {
@@ -419,7 +394,7 @@ public class AdhanForegroundService extends Service {
                 mp.setLooping(false);
                 mp.setOnCompletionListener(player -> stopAlarmAndCloseUi());
 
-                final float safeRate = playbackRate;
+                final float safeRate = isPreOrPostChantOrSurah ? playbackRate : 1.0f;
                 final float safeVol = vol;
                 final int targetDurationSec = durationSeconds;
                 final Runnable applyRateAndStart = () -> {
@@ -438,7 +413,7 @@ public class AdhanForegroundService extends Service {
                             }
                             if (!isPreOrPostChantOrSurah && targetDurationSec > 0) {
                                 final long totalMs = targetDurationSec * 1000L;
-                                final long fadeMs = (activeFadeOutEnabled && totalMs >= 6000L) ? 2500L : 0L;
+                                final long fadeMs = (activeFadeOutEnabled && totalMs >= 6000L) ? 2000L : 0L;
                                 if (fadeMs > 0L) {
                                     final int steps = 10;
                                     final long stepDelay = fadeMs / steps;

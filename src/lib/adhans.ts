@@ -631,6 +631,8 @@ let singletonAudio: HTMLAudioElement | null = null;
 let activeBlobUrl: string | null = null;
 let activePlayingAdhanId: string | null = null;
 let stopTimerId: ReturnType<typeof setTimeout> | null = null;
+let fadeStartTimerId: ReturnType<typeof setTimeout> | null = null;
+let fadeStepIntervalId: ReturnType<typeof setInterval> | null = null;
 let currentSessionToken = 0;
 
 export function getCurrentlyPlayingAdhanId(): string | null {
@@ -668,6 +670,14 @@ export async function stopAdhanPreview(): Promise<void> {
   if (stopTimerId) {
     clearTimeout(stopTimerId);
     stopTimerId = null;
+  }
+  if (fadeStartTimerId) {
+    clearTimeout(fadeStartTimerId);
+    fadeStartTimerId = null;
+  }
+  if (fadeStepIntervalId) {
+    clearInterval(fadeStepIntervalId);
+    fadeStepIntervalId = null;
   }
   if (singletonAudio) {
     try {
@@ -823,6 +833,7 @@ export async function playAdhanPreview(
 
     audio.onplaying = () => {
       if (myToken !== currentSessionToken) return;
+      armExactDurationCutoff();
       // اگر از اینترنت پخش شد و هنوز آفلاین ذخیره نشده، بی‌صدا در پس‌زمینه روی گوشی ذخیره‌اش کن
       if (!targetAdhan.bundledOffline && !offlineUrl && /^https?:\/\//i.test(srcUrl)) {
         void downloadAndCacheAdhan(targetAdhan);
@@ -849,20 +860,24 @@ export async function playAdhanPreview(
     }
   };
 
-  tryPlayUrlIndex(0);
-
-  if (maxDurationSec > 0) {
+  let durationTimerArmed = false;
+  const armExactDurationCutoff = () => {
+    if (durationTimerArmed || maxDurationSec <= 0 || myToken !== currentSessionToken) return;
+    durationTimerArmed = true;
     const totalMs = maxDurationSec * 1000;
     const fadeStartMs = getAdhanFadeOutEnabled() && totalMs >= 5000 ? totalMs - 2000 : 0;
     if (fadeStartMs > 0) {
-      setTimeout(() => {
+      fadeStartTimerId = setTimeout(() => {
         if (myToken !== currentSessionToken || !singletonAudio) return;
         const baseVol = singletonAudio.volume;
         let step = 0;
-        const fadeIv = setInterval(() => {
+        fadeStepIntervalId = setInterval(() => {
           step++;
           if (myToken !== currentSessionToken || !singletonAudio || step >= 10) {
-            clearInterval(fadeIv);
+            if (fadeStepIntervalId) {
+              clearInterval(fadeStepIntervalId);
+              fadeStepIntervalId = null;
+            }
             return;
           }
           try {
@@ -877,5 +892,7 @@ export async function playAdhanPreview(
         if (finalCallback) finalCallback();
       }
     }, totalMs);
-  }
+  };
+
+  tryPlayUrlIndex(0);
 }

@@ -64,8 +64,8 @@ describe('Critical Android 15 Alarm, Volume/Power Stop, Dhikr Count & Edge-Back 
     expect(service).toContain('PendingIntent.getBroadcast');
 
     // Hardware volume & power/lock button stops playback
-    expect(service).toContain('Intent.ACTION_SCREEN_OFF');
-    expect(service).toContain('android.media.VOLUME_CHANGED_ACTION');
+    expect(service).not.toContain('Intent.ACTION_SCREEN_OFF');
+    expect(service).not.toContain('android.media.VOLUME_CHANGED_ACTION');
     expect(activity).toContain('dispatchKeyEvent');
     expect(activity).toContain('KEYCODE_VOLUME_UP');
     expect(activity).toContain('KEYCODE_VOLUME_DOWN');

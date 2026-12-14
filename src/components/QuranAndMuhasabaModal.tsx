@@ -154,18 +154,7 @@ export const CURATED_SURAHS: SelectedSurahInfo[] = [
     hadithSourceFa: 'امام صادق (ع): هر کس در روز جمعه سوره صافات را بخواند، در دنیا به او روزی فراوان عطا می‌شود.',
     parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/037.mp3',
   },
-  {
-    number: 62,
-    nameFa: 'سوره مبارکه جمعه',
-    shortLabel: 'جمعه',
-    revelationPlace: 'مدنی',
-    revelationIcon: '🕌',
-    ayahCount: 11,
-    bestTimeFa: 'شب و روز جمعه و نماز صبح و عشاء',
-    virtueFa: 'کفاره گناهان بین دو جمعه و ثبت پاداش به شمار نمازگزاران جمعه.',
-    hadithSourceFa: 'امام باقر (ع): قرائت سوره جمعه در شب و روز جمعه از اعمال مؤکد است.',
-    parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/062.mp3',
-  },
+
   {
     number: 59,
     nameFa: 'سوره مبارکه حشر',
@@ -225,18 +214,6 @@ export const CURATED_SURAHS: SelectedSurahInfo[] = [
     virtueFa: 'آرامش روح والدین، ایمنی از هراس و برآورده شدن حاجات.',
     hadithSourceFa: 'امام رضا (ع): هر کس بر مزار مؤمنی ۷ بار سوره قدر بخواند، خداوند او و صاحب قبر را می‌آمرزد.',
     parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/097.mp3',
-  },
-  {
-    number: 112,
-    nameFa: 'سوره مبارکه توحید',
-    shortLabel: 'توحید (اخلاص)',
-    revelationPlace: 'مکی',
-    revelationIcon: '🕋',
-    ayahCount: 4,
-    bestTimeFa: 'بعد از هر نماز و هنگام خروج از منزل (۶ بار)',
-    virtueFa: 'معادل ثلث قرآن کریم و حصار امن الهی از صبح تا شب.',
-    hadithSourceFa: 'پیامبر اکرم (ص): قرائت سوره توحید معادل یک‌سوم قرآن است.',
-    parhizgarSurahUrl: 'https://server8.mp3quran.net/afs/112.mp3',
   },
 ];
 
@@ -329,10 +306,10 @@ function buildAyahCandidateUrls(surahNumber: number, ayahNum: number): string[] 
   const aPad = String(ayahNum).padStart(3, '0');
   const globalNum = getGlobalAyahNumber(surahNumber, ayahNum);
   return [
-    'https://everyayah.com/data/Parhizgar_48kbps/' + sPad + aPad + '.mp3',
     'https://everyayah.com/data/Alafasy_64kbps/' + sPad + aPad + '.mp3',
+    'https://verses.quran.com/Alafasy/mp3/' + sPad + aPad + '.mp3',
+    'https://everyayah.com/data/Parhizgar_48kbps/' + sPad + aPad + '.mp3',
     'https://cdn.islamic.network/quran/audio/128/ar.alafasy/' + globalNum + '.mp3',
-    'https://cdn.islamic.network/quran/audio/64/ar.abdulbasitmurattal/' + globalNum + '.mp3',
   ];
 }
 
@@ -434,6 +411,7 @@ export function QuranAndMuhasabaModal({
   const playSessionTokenRef = useRef<number>(0);
   const playbackRateRef = useRef<number>(playbackRate);
   const longPressTimerRef = useRef<number | null>(null);
+  const ayahStallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [surahAlarms, setSurahAlarms] = useState<Record<number, SurahAlarmRecord>>(() =>
     loadSurahAlarms()
@@ -460,6 +438,7 @@ export function QuranAndMuhasabaModal({
 
   const stopSurahAudio = useCallback(() => {
     playSessionTokenRef.current += 1;
+    if (ayahStallTimerRef.current) { clearTimeout(ayahStallTimerRef.current); ayahStallTimerRef.current = null; }
     isPlayingRef.current = false;
     if (audioRef.current) {
       audioRef.current.onended = null;
@@ -696,19 +675,41 @@ export function QuranAndMuhasabaModal({
         };
         player.onplaying = () => {
           if (playSessionTokenRef.current === myToken) {
+            if (ayahStallTimerRef.current) {
+              clearTimeout(ayahStallTimerRef.current);
+              ayahStallTimerRef.current = null;
+            }
             applyAudioPlaybackRate(player, playbackRateRef.current);
           }
         };
         player.onended = () => {
           if (playSessionTokenRef.current !== myToken || !isPlayingRef.current) return;
+          if (ayahStallTimerRef.current) {
+            clearTimeout(ayahStallTimerRef.current);
+            ayahStallTimerRef.current = null;
+          }
           playAyahStep(ayahNum + 1, 0);
         };
         player.onerror = () => {
           if (playSessionTokenRef.current !== myToken || !isPlayingRef.current) return;
+          if (ayahStallTimerRef.current) {
+            clearTimeout(ayahStallTimerRef.current);
+            ayahStallTimerRef.current = null;
+          }
           playAyahStep(ayahNum, urlIndex + 1);
         };
 
-        try { player.load(); } catch {}
+        if (ayahStallTimerRef.current) {
+          clearTimeout(ayahStallTimerRef.current);
+          ayahStallTimerRef.current = null;
+        }
+        ayahStallTimerRef.current = setTimeout(() => {
+          if (playSessionTokenRef.current !== myToken || !isPlayingRef.current) return;
+          if (player.readyState < 2 || player.paused) {
+            playAyahStep(ayahNum, urlIndex + 1);
+          }
+        }, 6500);
+
         player
           .play()
           .then(() => {
@@ -1594,7 +1595,6 @@ export function QuranAndMuhasabaModal({
                   setIsPlayingDuaAudio(false);
                 });
                 setIsPlayingDuaAudio(true);
-                try { audio.load(); } catch {}
                 void audio.play().then(
                   () => applyAudioPlaybackRate(audio, duaPlaybackRateRef.current),
                   () => {
