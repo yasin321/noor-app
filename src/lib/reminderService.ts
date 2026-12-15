@@ -17,6 +17,7 @@ import { calculatePrayerTimes, getNightPrayerConfig, calculateNightPrayerWindow 
 import { getCityById, getGuestCityId, getCustomGpsCoords } from './cities';
 import { addMinutesToTimeStr, PRE_ADHAN_CHANT_OPTIONS, POST_ADHAN_OPTIONS } from './deenIntelligenceStore';
 import { buildFaslNoorScheduledOccurrences, FASL_ALARM_ID_MAX, FASL_ALARM_ID_START, loadFaslNoorConfig } from './faslNoorStore';
+import { resolvePostTrackKeyNativeMedia } from './tawashihMediaPolicy';
 
 export { loadReminders, type LocalReminder };
 
@@ -130,9 +131,11 @@ function resolvePrayerAlarmParams(
     else if (lowerTitle.includes('نادعلی') || lowerId.includes('nadali')) trackKey = 'nadali_alifani';
     else if (lowerTitle.includes('ربنا') || lowerId.includes('rabbana')) trackKey = 'rabbana';
 
+    const resolvedPost = resolvePostTrackKeyNativeMedia(trackKey);
     return {
       soundType: 'surah_chant',
-      adhanId: trackKey,
+      adhanId: resolvedPost.adhanId,
+      audioUrl: resolvedPost.audioUrl,
       durationSeconds: 0,
       volumePercent: 100,
       playbackRate: userSpeed,
