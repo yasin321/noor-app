@@ -537,6 +537,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   const [showCalendar, setShowCalendar] = useState(false);
   const [showMosqueFinder, setShowMosqueFinder] = useState(false);
   const [showQuranAndMuhasaba, setShowQuranAndMuhasaba] = useState(false);
+  const [initialQuranMode, setInitialQuranMode] = useState<'quran' | 'playlist' | 'duas' | 'muhasaba' | undefined>(undefined);
   const [initialQuranSurah, setInitialQuranSurah] = useState<number | undefined>(undefined);
   const [liveTasbihSession, setLiveTasbihSession] = useState(() => getSession());
   const [showStudioAndTravel, setShowStudioAndTravel] = useState(false);
@@ -953,10 +954,32 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
 
         <FaslNoorHomeStrip
           now={now}
+          times={times}
           onOpenCalendar={() => setShowCalendar(true)}
           onOpenFaslSettings={() => {
             try { sessionStorage.setItem('noor_open_settings_section', 'fasl_noor'); } catch {}
             onNavigate('settings');
+          }}
+          onOpenQuranPlaylist={() => {
+            setInitialQuranMode('playlist');
+            setInitialQuranSurah(undefined);
+            setShowQuranAndMuhasaba(true);
+          }}
+          onOpenQuranSurah={(surahNum) => {
+            setInitialQuranMode('quran');
+            setInitialQuranSurah(surahNum);
+            setShowQuranAndMuhasaba(true);
+          }}
+          onOpenAdhanAlarms={() => {
+            setShowStudioAndTravel(true);
+          }}
+          onStartDhikr={(dhikrId, targetCount) => {
+            const found = dhikrLibrary.find((d) => d.id === dhikrId) ?? dhikrLibrary[0];
+            if (found) {
+              startSession(found.id, targetCount || found.count || 100);
+              window.dispatchEvent(new Event('noor-tasbih-session-changed'));
+            }
+            onNavigate('tasbih');
           }}
         />
 
@@ -1361,10 +1384,12 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
 
       {showQuranAndMuhasaba && (
         <Suspense fallback={null}><QuranAndMuhasabaModal
+          initialMode={initialQuranMode}
           initialSurahNumber={initialQuranSurah}
           onClose={() => {
             setShowQuranAndMuhasaba(false);
             setInitialQuranSurah(undefined);
+            setInitialQuranMode(undefined);
           }}
         /></Suspense>
       )}
