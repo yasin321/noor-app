@@ -106,7 +106,7 @@ const SHARED_BEFORE_PRAYER: PrayerAdhkarItem[] = [
 
 const SHARED_TASBIHAT_ZAHRA: PrayerAdhkarItem = {
   id: 'post_shared_tasbihat',
-  dhikrId: 'tasbihat_zahra',
+  dhikrId: 'tasbih_zahra',
   phase: 'after',
   titleFa: 'تسبیحات حضرت فاطمه زهرا (س)',
   arabic: 'اللَّهُ أَكْبَرُ (۳۴) · الْحَمْدُ لِلَّهِ (۳۳) · سُبْحَانَ اللَّهِ (۳۳)',

@@ -125,3 +125,37 @@ create table if not exists public.admin_playbook (
   commands_or_steps text not null,
   updated_at timestamptz not null default timezone('utc', now())
 );
+
+-- ============================================================================
+-- ROW LEVEL SECURITY & ACCESS POLICIES (Synced with PR #12 Migration)
+-- ============================================================================
+alter table public.profiles enable row level security;
+alter table public.tasbih_logs enable row level security;
+alter table public.media_catalog enable row level security;
+alter table public.app_releases enable row level security;
+alter table public.global_sync_meta enable row level security;
+alter table public.remote_wallpapers enable row level security;
+alter table public.remote_themes enable row level security;
+alter table public.admin_playbook enable row level security;
+
+revoke all on table public.admin_playbook from anon, authenticated;
+
+drop policy if exists "tasbih_logs_select_own" on public.tasbih_logs;
+create policy "tasbih_logs_select_own" on public.tasbih_logs for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "tasbih_logs_insert_own" on public.tasbih_logs;
+create policy "tasbih_logs_insert_own" on public.tasbih_logs for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists "tasbih_logs_update_own" on public.tasbih_logs;
+create policy "tasbih_logs_update_own" on public.tasbih_logs for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "tasbih_logs_delete_own" on public.tasbih_logs;
+create policy "tasbih_logs_delete_own" on public.tasbih_logs for delete to authenticated using (auth.uid() = user_id);
+
+drop policy if exists "media_catalog_public_read" on public.media_catalog;
+create policy "media_catalog_public_read" on public.media_catalog for select to anon, authenticated using (is_active = true);
+drop policy if exists "app_releases_public_read" on public.app_releases;
+create policy "app_releases_public_read" on public.app_releases for select to anon, authenticated using (is_active = true);
+drop policy if exists "global_sync_meta_public_read" on public.global_sync_meta;
+create policy "global_sync_meta_public_read" on public.global_sync_meta for select to anon, authenticated using (id = 1);
+drop policy if exists "remote_wallpapers_public_read" on public.remote_wallpapers;
+create policy "remote_wallpapers_public_read" on public.remote_wallpapers for select to anon, authenticated using (is_active = true);
+drop policy if exists "remote_themes_public_read" on public.remote_themes;
+create policy "remote_themes_public_read" on public.remote_themes for select to anon, authenticated using (is_active = true);
