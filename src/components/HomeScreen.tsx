@@ -48,6 +48,10 @@ import {
 } from '@/lib/persistentHeaderNotification';
 
 export interface HomeModulesVisibility {
+  showRamadanHorizon?: boolean;
+  showQuickDock?: boolean;
+  showActiveKhatm?: boolean;
+  showMoodStrip?: boolean;
   showDeenWidgets: boolean;
   showContextualTip: boolean;
   showDailySummary: boolean;
@@ -61,6 +65,10 @@ export interface HomeModulesVisibility {
 
 const HOME_MODULES_KEY = 'noor_home_modules_visibility_v1';
 const DEFAULT_HOME_MODULES: HomeModulesVisibility = {
+  showRamadanHorizon: true,
+  showQuickDock: true,
+  showActiveKhatm: true,
+  showMoodStrip: true,
   showDeenWidgets: false,
   showContextualTip: false,
   showDailySummary: false,
@@ -952,39 +960,42 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
           />
         </div>
 
-        <FaslNoorHomeStrip
-          now={now}
-          times={times}
-          onOpenCalendar={() => setShowCalendar(true)}
-          onOpenFaslSettings={() => {
-            try { sessionStorage.setItem('noor_open_settings_section', 'fasl_noor'); } catch {}
-            onNavigate('settings');
-          }}
-          onOpenQuranPlaylist={() => {
-            setInitialQuranMode('playlist');
-            setInitialQuranSurah(undefined);
-            setShowQuranAndMuhasaba(true);
-          }}
-          onOpenQuranSurah={(surahNum) => {
-            setInitialQuranMode('quran');
-            setInitialQuranSurah(surahNum);
-            setShowQuranAndMuhasaba(true);
-          }}
-          onOpenAdhanAlarms={() => {
-            setShowStudioAndTravel(true);
-          }}
-          onStartDhikr={(dhikrId, targetCount) => {
-            const found = dhikrLibrary.find((d) => d.id === dhikrId) ?? dhikrLibrary[0];
-            if (found) {
-              startSession(found.id, targetCount || found.count || 100);
-              window.dispatchEvent(new Event('noor-tasbih-session-changed'));
-            }
-            onNavigate('tasbih');
-          }}
-        />
+        {modulesVis.showRamadanHorizon !== false && (
+          <FaslNoorHomeStrip
+            now={now}
+            times={times}
+            onOpenCalendar={() => setShowCalendar(true)}
+            onOpenFaslSettings={() => {
+              try { sessionStorage.setItem('noor_open_settings_section', 'fasl_noor'); } catch {}
+              onNavigate('settings');
+            }}
+            onOpenQuranPlaylist={() => {
+              setInitialQuranMode('playlist');
+              setInitialQuranSurah(undefined);
+              setShowQuranAndMuhasaba(true);
+            }}
+            onOpenQuranSurah={(surahNum) => {
+              setInitialQuranMode('quran');
+              setInitialQuranSurah(surahNum);
+              setShowQuranAndMuhasaba(true);
+            }}
+            onOpenAdhanAlarms={() => {
+              setShowStudioAndTravel(true);
+            }}
+            onStartDhikr={(dhikrId, targetCount) => {
+              const found = dhikrLibrary.find((d) => d.id === dhikrId) ?? dhikrLibrary[0];
+              if (found) {
+                startSession(found.id, targetCount || found.count || 100);
+                window.dispatchEvent(new Event('noor-tasbih-session-changed'));
+              }
+              onNavigate('tasbih');
+            }}
+          />
+        )}
 
         {/* ۳. داک ۴ آیکونی شیشه‌ای ۲۰۲۶ */}
-        <div className="grid grid-cols-4 gap-2.5">
+        {modulesVis.showQuickDock !== false && (
+<div className="grid grid-cols-4 gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -1048,12 +1059,13 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
             <span className="text-[11px] font-black" style={{ color: theme.accent }}>{t('home.dockQibla')}</span>
           </button>
         </div>
+)}
 
         {/* ۳.۵ نوار هوشمند حلقه ختم فعال (فقط در صورت عضویت و فعال بودن در تنظیمات) */}
-        <HomeActiveKhatmStrip onOpenAuth={onOpenAuth} />
+        {modulesVis.showActiveKhatm !== false && <HomeActiveKhatmStrip onOpenAuth={onOpenAuth} />}
 
         {/* ۳.۶ همراه حال الان تو (آیه، دعا، تنفس آرام‌بخش و کارت استوری) */}
-        <HomeMoodStrip onSelectMood={(id) => setActiveMoodId(id)} />
+        {modulesVis.showMoodStrip !== false && <HomeMoodStrip onSelectMood={(id) => setActiveMoodId(id)} />}
 
         {/* ۴. جدول ستونی اوقات شرعی امروز */}
         <div

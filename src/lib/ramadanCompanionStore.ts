@@ -492,3 +492,28 @@ export function isPreIftarGoldenWindow(
   const totalRemMin = status.remainingHours * 60 + status.remainingMinutes;
   return totalRemMin > 0 && totalRemMin <= 30;
 }
+
+export const RAMADAN_PREVIEW_UNLOCKED_KEY = 'noor_ramadan_preview_unlocked_v1';
+
+export function isRamadanPreviewUnlocked(): boolean {
+  try {
+    return localStorage.getItem(RAMADAN_PREVIEW_UNLOCKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setRamadanPreviewUnlocked(unlocked: boolean): boolean {
+  try {
+    if (unlocked) {
+      localStorage.setItem(RAMADAN_PREVIEW_UNLOCKED_KEY, '1');
+    } else {
+      localStorage.removeItem(RAMADAN_PREVIEW_UNLOCKED_KEY);
+      sessionStorage.removeItem(RAMADAN_PREVIEW_STORAGE_KEY);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(RAMADAN_PREVIEW_CHANGED_EVENT, { detail: unlocked ? 'unlocked' : 'locked' }));
+    }
+  } catch {}
+  return unlocked;
+}

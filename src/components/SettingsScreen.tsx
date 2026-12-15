@@ -58,6 +58,7 @@ import { getSpiritualDashboardStats, type PeriodRange } from '@/lib/tasbihStorag
 import { getDhikr } from '@/lib/dhikrLibrary';
 import { getQuranDisplayMode, setQuranDisplayMode, type QuranDisplayMode } from '@/lib/quranCatalog';
 import { getHomeModulesVisibility, setHomeModulesVisibility, type HomeModulesVisibility } from '@/components/HomeScreen';
+import { isRamadanPreviewUnlocked, setRamadanPreviewUnlocked } from '@/lib/ramadanCompanionStore';
 import { getNeshanApiKey, setNeshanApiKey } from '@/lib/neshanMosqueService';
 import { runFullUserCloudSync } from '@/lib/cloudSyncService';
 import { getCachedGlobalSyncSnapshot } from '@/lib/globalSyncService';
@@ -480,6 +481,8 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   });
   const [quranViewMode, setQuranViewModeState] = useState<QuranDisplayMode>(() => getQuranDisplayMode());
   const [homeModules, setHomeModules] = useState<HomeModulesVisibility>(() => getHomeModulesVisibility());
+  const [aboutTapCount, setAboutTapCount] = useState(0);
+  const [ramadanPreviewUnlocked, setRamadanPreviewUnlockedState] = useState(() => isRamadanPreviewUnlocked());
   const [neshanKey, setNeshanKey] = useState<string>('');
   const [nightPrayerCfg, setNightPrayerCfg] = useState<NightPrayerConfig>(() => getNightPrayerConfig());
 
@@ -984,10 +987,38 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     );
   }
 
-  // ۲. زیرصفحه شخصی‌سازی امکانات و ستون‌های اوقات صفحه اول
+  // ۲. زیرصفحه شخصی‌سازی امکانات و ستون‌های اوقات صفحه اول (چیدمان ماژولار کامل)
   if (section === 'customize') {
     const toggleMod = (key: keyof HomeModulesVisibility) => {
-      const next = { ...homeModules, [key]: !homeModules[key] };
+      const cur = homeModules[key] !== false;
+      const next: HomeModulesVisibility = { ...homeModules, [key]: !cur };
+      setHomeModules(next);
+      setHomeModulesVisibility(next);
+    };
+
+    const applyLayoutPreset = (preset: 'minimal' | 'full') => {
+      const next: HomeModulesVisibility =
+        preset === 'minimal'
+          ? {
+              ...homeModules,
+              showRamadanHorizon: true,
+              showQuickDock: true,
+              showActiveKhatm: true,
+              showMoodStrip: false,
+              showDeenWidgets: false,
+              showContextualTip: false,
+              showDailySummary: false,
+            }
+          : {
+              ...homeModules,
+              showRamadanHorizon: true,
+              showQuickDock: true,
+              showActiveKhatm: true,
+              showMoodStrip: true,
+              showDeenWidgets: true,
+              showContextualTip: true,
+              showDailySummary: true,
+            };
       setHomeModules(next);
       setHomeModulesVisibility(next);
     };
@@ -998,20 +1029,21 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         <div key={item.key} className="card-flat p-4 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-app">{item.title}</p>
-            <p className="text-[11px] text-muted mt-0.5 leading-relaxed">{item.desc}</p>
+            <p className="text-xs text-muted mt-0.5 leading-relaxed">{item.desc}</p>
           </div>
           <button
             type="button"
+            data-home-module-toggle={item.key}
             onClick={() => toggleMod(item.key)}
             aria-pressed={on}
-            className="w-11 h-6 rounded-full transition-all relative shrink-0"
+            className="w-12 h-7 rounded-full transition-all relative shrink-0"
             style={{
               background: on ? theme.primary : `color-mix(in srgb, ${theme.textMuted} 25%, transparent)`,
             }}
           >
             <div
-              className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all"
-              style={isRtl ? { right: on ? '2px' : '22px' } : { left: on ? '22px' : '2px' }}
+              className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all shadow"
+              style={isRtl ? { right: on ? '4px' : '24px' } : { left: on ? '24px' : '4px' }}
             />
           </button>
         </div>
@@ -1021,6 +1053,36 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     return (
       <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
         <SubHeader title={t('settings.rowCustomize')} />
+
+        {/* پیش‌تنظیم یک‌لمسی چیدمان صفحه خانه */}
+        <div className="grid grid-cols-2 gap-2.5 mb-5" data-home-layout-presets="true">
+          <button
+            type="button"
+            data-home-preset-btn="minimal"
+            onClick={() => applyLayoutPreset('minimal')}
+            className="min-h-[44px] py-2.5 px-3 rounded-2xl border text-xs font-black transition-all active:scale-95"
+            style={{
+              background: 'rgba(16, 185, 129, 0.14)',
+              borderColor: 'rgba(52, 211, 153, 0.42)',
+              color: '#A7F3D0',
+            }}
+          >
+            ✨ حالت خلوت (مینیمال)
+          </button>
+          <button
+            type="button"
+            data-home-preset-btn="full"
+            onClick={() => applyLayoutPreset('full')}
+            className="min-h-[44px] py-2.5 px-3 rounded-2xl border text-xs font-black transition-all active:scale-95"
+            style={{
+              background: 'rgba(251, 191, 36, 0.14)',
+              borderColor: 'rgba(251, 191, 36, 0.42)',
+              color: '#FEF08A',
+            }}
+          >
+            🌙 نمایش همه بخش‌ها
+          </button>
+        </div>
 
         <p className="text-xs font-black text-primary mb-2 px-1">{t('custom.prayerGroupTitle')}</p>
         <div className="space-y-2.5 mb-5">
@@ -1034,6 +1096,26 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         <p className="text-xs font-black text-muted mb-2 px-1">{t('custom.cardsGroupTitle')}</p>
         <div className="space-y-2.5">
           {[
+            {
+              key: 'showRamadanHorizon' as const,
+              title: dir === 'rtl' ? '🌙 کارت افق و ضیافت رمضان' : '🌙 Ramadan Sanctuary Card',
+              desc: dir === 'rtl' ? 'شمارش معکوس، دعای روزانه، ۱ آیه امروز و باغ ۳۰ فانوس در صفحه خانه' : 'Daily Dua, 1-Ayah micro-habit, and 30-lantern garden on Home',
+            },
+            {
+              key: 'showQuickDock' as const,
+              title: dir === 'rtl' ? '🧭 داک ۴ آیکونی دسترسی سریع' : '🧭 Quick Access 4-Icon Dock',
+              desc: dir === 'rtl' ? 'میان‌برهای سریع قرآن، تقویم، قبله‌نما و مساجد اطراف' : 'Fast shortcuts for Quran, Calendar, Qibla, and Mosques',
+            },
+            {
+              key: 'showActiveKhatm' as const,
+              title: dir === 'rtl' ? '🤝 نوار ختم خانوادگی فعال' : '🤝 Active Family Khatm Strip',
+              desc: dir === 'rtl' ? 'نمایش پیشرفت حلقه‌های ختم مشترک در صفحه اول' : 'Shows active shared Khatm circles on Home',
+            },
+            {
+              key: 'showMoodStrip' as const,
+              title: dir === 'rtl' ? '💚 نوار حال‌وهوای دل' : '💚 Soul Mood Strip',
+              desc: dir === 'rtl' ? 'انتخاب حال دل و دریافت آیه، دعا و ذکر متناسب' : 'Mood-based Quranic guidance & story cards',
+            },
             { key: 'showDeenWidgets' as const, title: t('custom.deenWidgetsTitle'), desc: t('custom.deenWidgetsDesc') },
             { key: 'showContextualTip' as const, title: t('custom.tipTitle'), desc: t('custom.tipDesc') },
             { key: 'showDailySummary' as const, title: t('custom.summaryTitle'), desc: t('custom.summaryDesc') },
@@ -2594,17 +2676,29 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                 {dir === 'rtl' ? 'ساخته‌شده با عشق در استودیو یاسین' : 'Crafted with care by Yasin Studio'}
               </p>
             </div>
-            <span
-              className="px-2.5 py-1 rounded-full text-[10px] font-black border shrink-0"
+            <button
+              type="button"
+              data-about-preview-unlock="true"
+              onClick={() => {
+                const nextCount = aboutTapCount + 1;
+                if (nextCount >= 5) {
+                  const nextUnlocked = setRamadanPreviewUnlocked(!ramadanPreviewUnlocked);
+                  setRamadanPreviewUnlockedState(nextUnlocked);
+                  setAboutTapCount(0);
+                } else {
+                  setAboutTapCount(nextCount);
+                }
+              }}
+              className="px-3 py-1 rounded-full text-[11px] font-black border shrink-0 active:scale-95"
               style={{
-                background: 'rgba(251, 191, 36, 0.14)',
-                borderColor: 'rgba(251, 191, 36, 0.38)',
-                color: '#FEF08A',
+                background: ramadanPreviewUnlocked ? 'rgba(16, 185, 129, 0.24)' : 'rgba(251, 191, 36, 0.14)',
+                borderColor: ramadanPreviewUnlocked ? '#34D399' : 'rgba(251, 191, 36, 0.38)',
+                color: ramadanPreviewUnlocked ? '#A7F3D0' : '#FEF08A',
               }}
               dir="ltr"
             >
-              Yasin Studio
-            </span>
+              {ramadanPreviewUnlocked ? 'Preview ON' : 'Yasin Studio'}
+            </button>
           </div>
 
           <blockquote

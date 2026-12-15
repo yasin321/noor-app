@@ -18,7 +18,6 @@ import {
   Share2,
   Gift,
 } from 'lucide-react';
-import { shareRamadanStoryCard, shareNoorGiftInvite } from '@/lib/ramadanStoryCard';
 import { useTheme } from '@/hooks/useTheme';
 import { HIJRI_OFFSET_CHANGED_EVENT } from '@/lib/hijriCalendar';
 import { toFaDigits } from '@/lib/jalali';
@@ -30,6 +29,7 @@ import {
 } from '@/data/shiaIranCalendarData';
 import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
 import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
+import { shareRamadanStoryCard, shareNoorGiftInvite } from '@/lib/ramadanStoryCard';
 import {
   getDailyHorizonAyah,
   loadFastingLog,
@@ -47,6 +47,7 @@ import {
   getRamadanPreviewPreset,
   setRamadanPreviewPreset,
   resolveRamadanPreviewDate,
+  isRamadanPreviewUnlocked,
   RAMADAN_HABITS_CHANGED_EVENT,
   RAMADAN_PREVIEW_CHANGED_EVENT,
   type RamadanPreviewPreset,
@@ -71,6 +72,8 @@ const PREVIEW_OPTIONS: Array<{ id: RamadanPreviewPreset; labelFa: string }> = [
   { id: 'qadr_night21', labelFa: 'شب ۲۱ قدر' },
 ];
 
+type SanctuaryTab = 'today' | 'lanterns' | 'prep';
+
 export function FaslNoorHomeStrip({
   now,
   times,
@@ -86,7 +89,9 @@ export function FaslNoorHomeStrip({
   const [fastingLog, setFastingLog] = useState(() => loadFastingLog());
   const [habitStore, setHabitStore] = useState(() => loadRamadanHabitStore());
   const [previewPreset, setPreviewPreset] = useState<RamadanPreviewPreset>(() => getRamadanPreviewPreset());
+  const [previewUnlocked, setPreviewUnlocked] = useState(() => isRamadanPreviewUnlocked());
   const [showPreviewBar, setShowPreviewBar] = useState(false);
+  const [modalTab, setModalTab] = useState<SanctuaryTab>('today');
   const [, setTick] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -99,6 +104,7 @@ export function FaslNoorHomeStrip({
       setFastingLog(loadFastingLog());
       setHabitStore(loadRamadanHabitStore());
       setPreviewPreset(getRamadanPreviewPreset());
+      setPreviewUnlocked(isRamadanPreviewUnlocked());
       setTick((v) => v + 1);
     };
     window.addEventListener(FASL_NOOR_CHANGED_EVENT, sync);
@@ -174,10 +180,10 @@ export function FaslNoorHomeStrip({
   };
 
   const categoryColor = (cat: string) => {
-    if (cat === 'martyrdom') return { border: 'rgba(248, 113, 113, 0.5)', bg: 'rgba(127, 29, 29, 0.22)', text: '#FECACA' };
-    if (cat === 'holiday') return { border: 'rgba(239, 68, 68, 0.5)', bg: 'rgba(239, 68, 68, 0.14)', text: '#FCA5A5' };
-    if (cat === 'birth') return { border: 'rgba(52, 211, 153, 0.5)', bg: 'rgba(16, 185, 129, 0.15)', text: '#A7F3D0' };
-    return { border: 'rgba(251, 191, 36, 0.45)', bg: 'rgba(251, 191, 36, 0.12)', text: '#FEF08A' };
+    if (cat === 'martyrdom') return { border: 'rgba(248, 113, 113, 0.45)', bg: 'rgba(127, 29, 29, 0.2)', text: '#FECACA' };
+    if (cat === 'holiday') return { border: 'rgba(239, 68, 68, 0.45)', bg: 'rgba(239, 68, 68, 0.14)', text: '#FCA5A5' };
+    if (cat === 'birth') return { border: 'rgba(52, 211, 153, 0.45)', bg: 'rgba(16, 185, 129, 0.14)', text: '#A7F3D0' };
+    return { border: 'rgba(251, 191, 36, 0.4)', bg: 'rgba(251, 191, 36, 0.12)', text: '#FEF08A' };
   };
 
   const isInRamadan = phaseCtx.phase === 'ramadan' || phaseCtx.phase === 'qadr';
@@ -185,25 +191,25 @@ export function FaslNoorHomeStrip({
 
   const cardBackground =
     phaseCtx.phase === 'qadr'
-      ? 'radial-gradient(circle at 14% 16%, rgba(251, 191, 36, 0.28), transparent 52%), radial-gradient(circle at 86% 84%, rgba(99, 102, 241, 0.26), transparent 55%), linear-gradient(145deg, rgba(16, 20, 48, 0.96) 0%, rgba(7, 11, 26, 0.98) 100%)'
+      ? 'radial-gradient(circle at 14% 16%, rgba(251, 191, 36, 0.24), transparent 52%), radial-gradient(circle at 86% 84%, rgba(99, 102, 241, 0.24), transparent 55%), linear-gradient(145deg, rgba(16, 20, 48, 0.96) 0%, rgba(7, 11, 26, 0.98) 100%)'
       : journey.isMourning
-      ? 'radial-gradient(circle at 12% 18%, rgba(185, 28, 28, 0.24), transparent 55%), linear-gradient(145deg, rgba(36, 12, 16, 0.94) 0%, rgba(14, 7, 10, 0.97) 100%)'
+      ? 'radial-gradient(circle at 12% 18%, rgba(185, 28, 28, 0.22), transparent 55%), linear-gradient(145deg, rgba(36, 12, 16, 0.94) 0%, rgba(14, 7, 10, 0.97) 100%)'
       : isGoldenIftar
-      ? 'radial-gradient(circle at 15% 15%, rgba(251, 146, 60, 0.34), transparent 55%), radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.22), transparent 56%), linear-gradient(145deg, rgba(45, 24, 34, 0.96) 0%, rgba(16, 14, 24, 0.98) 100%)'
+      ? 'radial-gradient(circle at 15% 15%, rgba(251, 146, 60, 0.3), transparent 55%), radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.2), transparent 56%), linear-gradient(145deg, rgba(45, 24, 34, 0.96) 0%, rgba(16, 14, 24, 0.98) 100%)'
       : isInRamadan
-      ? 'radial-gradient(circle at 12% 14%, rgba(251, 191, 36, 0.26), transparent 52%), radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.26), transparent 56%), linear-gradient(145deg, rgba(9, 46, 38, 0.96) 0%, rgba(4, 20, 17, 0.98) 100%)'
+      ? 'radial-gradient(circle at 12% 14%, rgba(251, 191, 36, 0.22), transparent 52%), radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.22), transparent 56%), linear-gradient(145deg, rgba(9, 44, 36, 0.96) 0%, rgba(4, 19, 16, 0.98) 100%)'
       : isThreshold
-      ? 'radial-gradient(circle at 14% 18%, rgba(245, 158, 11, 0.28), transparent 52%), radial-gradient(circle at 86% 80%, rgba(16, 185, 129, 0.24), transparent 54%), linear-gradient(145deg, rgba(22, 46, 36, 0.95) 0%, rgba(7, 22, 18, 0.98) 100%)'
-      : 'radial-gradient(circle at 10% 18%, rgba(251, 191, 36, 0.18), transparent 52%), radial-gradient(circle at 88% 82%, rgba(16, 185, 129, 0.2), transparent 55%), linear-gradient(145deg, rgba(8, 42, 34, 0.92) 0%, rgba(4, 18, 15, 0.97) 100%)';
+      ? 'radial-gradient(circle at 14% 18%, rgba(245, 158, 11, 0.24), transparent 52%), radial-gradient(circle at 86% 80%, rgba(16, 185, 129, 0.22), transparent 54%), linear-gradient(145deg, rgba(20, 44, 34, 0.95) 0%, rgba(7, 21, 17, 0.98) 100%)'
+      : 'radial-gradient(circle at 10% 18%, rgba(251, 191, 36, 0.16), transparent 52%), radial-gradient(circle at 88% 82%, rgba(16, 185, 129, 0.18), transparent 55%), linear-gradient(145deg, rgba(8, 40, 32, 0.94) 0%, rgba(4, 18, 15, 0.98) 100%)';
 
   const cardBorderColor =
     phaseCtx.phase === 'qadr'
-      ? 'rgba(251, 191, 36, 0.55)'
-      : journey.isMourning
-      ? 'rgba(248, 113, 113, 0.36)'
-      : isInRamadan || isThreshold
       ? 'rgba(251, 191, 36, 0.48)'
-      : 'rgba(251, 191, 36, 0.34)';
+      : journey.isMourning
+      ? 'rgba(248, 113, 113, 0.34)'
+      : isInRamadan || isThreshold
+      ? 'rgba(251, 191, 36, 0.4)'
+      : 'rgba(251, 191, 36, 0.26)';
 
   const phaseEyebrow =
     phaseCtx.phase === 'qadr'
@@ -231,39 +237,35 @@ export function FaslNoorHomeStrip({
       : phaseCtx.phase === 'ramadan'
       ? `دعای اختصاصی روز ${toFaDigits(phaseCtx.ramadanDay)} · فقط ۱ آیه از جزء امروز`
       : isThreshold
-      ? 'کوک سحر و افطار، ذخیره آفلاین ۱۱ سوره و پلی‌لیست قرآن را آماده کن'
+      ? 'کوک سحر و افطار، ذخیره آفلاین سوره‌ها و پلی‌لیست قرآن'
       : `ایستگاه امروز: ${journey.hijriFormattedFa} · تمرین روزانه با ۱ آیه نور`;
+
+  const openSanctuary = (tab: SanctuaryTab = 'today') => {
+    setModalTab(tab);
+    setShowModal(true);
+  };
 
   const handleOpenPlaylist = () => {
     setHabitStore(markRamadanHabit('listenedPlaylist', true, effectiveDate, phaseCtx.ramadanDay || undefined));
     setShowModal(false);
     stopAudio();
-    if (onOpenQuranPlaylist) {
-      onOpenQuranPlaylist();
-    } else {
-      onOpenFaslSettings();
-    }
+    if (onOpenQuranPlaylist) onOpenQuranPlaylist();
+    else onOpenFaslSettings();
   };
 
   const handleOpenSurah = (surahNum: number) => {
     setHabitStore(markRamadanHabit('readOneAyah', true, effectiveDate, phaseCtx.ramadanDay || undefined));
     setShowModal(false);
     stopAudio();
-    if (onOpenQuranSurah) {
-      onOpenQuranSurah(surahNum);
-    } else {
-      onOpenCalendar();
-    }
+    if (onOpenQuranSurah) onOpenQuranSurah(surahNum);
+    else onOpenCalendar();
   };
 
   const handleOpenAlarms = () => {
     setShowModal(false);
     stopAudio();
-    if (onOpenAdhanAlarms) {
-      onOpenAdhanAlarms();
-    } else {
-      onOpenFaslSettings();
-    }
+    if (onOpenAdhanAlarms) onOpenAdhanAlarms();
+    else onOpenFaslSettings();
   };
 
   const handleLaunchQadrOrDailyDhikr = () => {
@@ -274,23 +276,25 @@ export function FaslNoorHomeStrip({
     }
   };
 
+  const showPreviewControls = previewUnlocked || previewPreset !== 'live';
+
   return (
     <>
-      {/* کارت ۴فازه و اتمسفریک رمضان (استاندارد WCAG بدون دکمه تو در تو) */}
+      {/* کارت فلگشیپ ۲۰۲۶ رمضان: ۳ لایه آرام، گوشه‌های هم‌مرکز ۲۴/۱۶/۱۲، کف فونت ۱۱px */}
       <section
         data-ramadan-horizon-card="true"
         data-ramadan-phase={phaseCtx.phase}
         aria-label="افق استقبال از ماه مبارک رمضان"
-        className="w-full rounded-3xl border p-3.5 text-right relative overflow-hidden shadow-lg space-y-2.5"
+        className="w-full rounded-3xl border p-4 text-right relative overflow-hidden shadow-lg space-y-3"
         style={{
           background: cardBackground,
           borderColor: cardBorderColor,
         }}
       >
-        {/* فانوس و هلال لطیف در پس‌زمینه */}
+        {/* هلال و فانوس مینیمال در پس‌زمینه */}
         <svg
           aria-hidden="true"
-          className="pointer-events-none absolute -left-2 -top-2 w-24 h-24 opacity-25"
+          className="pointer-events-none absolute -left-2 -top-2 w-24 h-24 opacity-20"
           viewBox="0 0 96 96"
           fill="none"
         >
@@ -300,79 +304,71 @@ export function FaslNoorHomeStrip({
           />
           <circle cx="72" cy="28" r="2.2" fill="#FEF08A" />
           <circle cx="64" cy="40" r="1.4" fill="#A7F3D0" />
-          {(isInRamadan || isThreshold) && (
-            <path d="M18 10V24M14 24H22L24 34L18 40L12 34L14 24Z" stroke="#FDE68A" strokeWidth="1.5" />
-          )}
         </svg>
 
         {previewPreset !== 'live' && (
-          <div className="relative z-10 flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-amber-400/15 border border-amber-300/35 text-[10px]">
-            <span className="font-black text-amber-200 flex items-center gap-1">
-              <Eye size={11} />
-              <span>حالت پیش‌نمایش: {PREVIEW_OPTIONS.find((o) => o.id === previewPreset)?.labelFa}</span>
+          <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-300/35 text-[11px]">
+            <span className="font-black text-amber-200 flex items-center gap-1 min-w-0 truncate">
+              <Eye size={12} className="shrink-0" />
+              <span className="truncate">پیش‌نمایش: {PREVIEW_OPTIONS.find((o) => o.id === previewPreset)?.labelFa}</span>
             </span>
             <button
               type="button"
               onClick={() => setPreviewPreset(setRamadanPreviewPreset('live'))}
-              className="font-black text-emerald-200 underline"
+              className="font-black text-emerald-200 underline shrink-0"
             >
-              بازگشت به امروز
+              امروز
             </button>
           </div>
         )}
 
-        {/* بخش بالایی قابل لمس برای باز کردن پناهگاه رمضان */}
+        {/* لایه ۱ و ۲: هدر + باکس مصحفی تمیز (بدون دکمه تو در تو) */}
         <button
           type="button"
           data-fasl-noor-strip="true"
-          onClick={() => setShowModal(true)}
+          onClick={() => openSanctuary('today')}
           className="relative z-10 w-full text-right space-y-2.5 transition-opacity active:opacity-90"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm leading-none" aria-hidden="true">{journey.moonEmoji}</span>
-                <span className="text-[10px] font-black tracking-wide truncate" style={{ color: '#FDE68A' }}>
+                <span className="text-[11px] font-black tracking-wide truncate" style={{ color: '#FDE68A' }}>
                   {phaseEyebrow}
                 </span>
               </div>
-              <h3 className="text-xs sm:text-[13px] font-black text-white mt-0.5 leading-snug">
+              <h3 className="text-[13.5px] font-black text-white mt-0.5 leading-snug">
                 {horizonHeadline}
               </h3>
-              <p className="text-[10px] mt-0.5 truncate" style={{ color: 'rgba(167, 243, 208, 0.85)' }}>
+              <p className="text-[11px] mt-0.5 truncate" style={{ color: 'rgba(167, 243, 208, 0.85)' }}>
                 {horizonSubline}
               </p>
             </div>
             <span
-              className="px-2.5 py-1 rounded-full text-[10px] font-black shrink-0 flex items-center gap-0.5 border"
+              className="px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 flex items-center gap-0.5"
               style={{
                 background: 'rgba(255, 255, 255, 0.08)',
-                borderColor: 'rgba(251, 191, 36, 0.35)',
                 color: '#FEF08A',
               }}
             >
               <span>{journey.badgeFa}</span>
-              <ChevronLeft size={12} />
+              <ChevronLeft size={13} />
             </span>
           </div>
 
-          {/* نوار زنده تا افطار / سحری در ماه رمضان و آستانه هلال */}
           {(isInRamadan || isThreshold) && iftarCountdown && (
             <div
               data-ramadan-iftar-bar="true"
-              className="rounded-2xl px-3 py-2 border space-y-1.5"
-              style={{
-                background: 'rgba(251, 191, 36, 0.08)',
-                borderColor: 'rgba(251, 191, 36, 0.25)',
-              }}
+              className="rounded-2xl px-3 py-2 space-y-1.5"
+              style={{ background: 'rgba(251, 191, 36, 0.1)' }}
             >
-              <div className="flex items-center justify-between gap-2 text-[10px]">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-black text-amber-200 flex items-center gap-1">
-                  <Moon size={11} />
+                  <Moon size={12} />
                   <span>{iftarCountdown.labelFa}</span>
                 </span>
                 <span className="font-black text-white tabular-nums">
-                  {toFaDigits(iftarCountdown.remainingHours)} ساعت و {toFaDigits(iftarCountdown.remainingMinutes)} دقیقه ({toFaDigits(iftarCountdown.targetClock)})
+                  {toFaDigits(iftarCountdown.remainingHours)}:{toFaDigits(String(iftarCountdown.remainingMinutes).padStart(2, '0'))} ({toFaDigits(iftarCountdown.targetClock)})
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full overflow-hidden bg-white/10">
@@ -387,46 +383,42 @@ export function FaslNoorHomeStrip({
             </div>
           )}
 
-          {/* باکس اصلی محتوا: در رمضان دعای دقیق روز X + آیه نور جزء X؛ پیش از رمضان آیه نور امروز */}
           <div
             data-daily-horizon-ayah="true"
-            className="relative z-10 rounded-2xl px-3 py-2 border space-y-1"
-            style={{
-              background: 'rgba(255, 255, 255, 0.048)',
-              borderColor: 'rgba(255, 255, 255, 0.1)',
-            }}
+            className="relative z-10 rounded-2xl px-3.5 py-2.5 space-y-1"
+            style={{ background: 'rgba(255, 255, 255, 0.055)' }}
           >
             {isInRamadan && ramadanExactDua ? (
               <>
-                <div className="flex items-center justify-between gap-2 text-[9.5px]">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-black flex items-center gap-1" style={{ color: '#FDE68A' }}>
-                    <Sparkles size={11} /> دعای روز {toFaDigits(phaseCtx.ramadanDay)} رمضان
+                    <Sparkles size={12} /> دعای روز {toFaDigits(phaseCtx.ramadanDay)} رمضان
                   </span>
                   <span className="text-emerald-200/80 font-bold">
                     آیه نور امروز · جزء {toFaDigits(juzMicroAyah.juz)}
                   </span>
                 </div>
-                <p className="quran-mushaf-text text-xs sm:text-[13px] font-bold text-white leading-relaxed line-clamp-2">
+                <p className="quran-mushaf-text text-[13.5px] font-bold text-white leading-relaxed line-clamp-2">
                   {ramadanExactDua.arabic}
                 </p>
-                <p className="text-[10px] text-emerald-100/80 leading-relaxed line-clamp-1">
+                <p className="text-[11px] text-emerald-100/85 leading-relaxed line-clamp-1">
                   {ramadanExactDua.persian}
                 </p>
               </>
             ) : (
               <>
-                <div className="flex items-center justify-between gap-2 text-[9.5px]">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-black flex items-center gap-1" style={{ color: '#6EE7B7' }}>
-                    <BookOpen size={11} /> آیه نور امروز
+                    <BookOpen size={12} /> آیه نور امروز
                   </span>
-                  <span className="text-emerald-200/75 font-bold">
+                  <span className="text-emerald-200/80 font-bold">
                     سوره {dailyAyah.surahFa} · آیه {toFaDigits(dailyAyah.ayahNum)}
                   </span>
                 </div>
-                <p className="quran-mushaf-text text-xs sm:text-[13px] font-bold text-white leading-relaxed truncate">
+                <p className="quran-mushaf-text text-[13.5px] font-bold text-white leading-relaxed truncate">
                   {dailyAyah.arabic}
                 </p>
-                <p className="text-[10px] text-emerald-100/80 leading-relaxed line-clamp-1">
+                <p className="text-[11px] text-emerald-100/85 leading-relaxed line-clamp-1">
                   {dailyAyah.translationFa}
                 </p>
               </>
@@ -434,35 +426,30 @@ export function FaslNoorHomeStrip({
           </div>
         </button>
 
-        {/* ردیف عادت‌سازی میکرو ۱لمسی (بدون دکمه تو در تو و بدون سرریز در ۳۶۰px) */}
-        <div className="relative z-10 grid grid-cols-3 gap-1.5 pt-0.5">
+        {/* لایه ۳: نوار اقدام یک‌خطی آرام + ثبت روزه (هم‌تراز در ۳۶۰px و فونت بزرگ سامسونگ) */}
+        <div className="relative z-10 grid grid-cols-3 gap-2">
           <button
             type="button"
             data-ramadan-one-ayah-btn="true"
-            onClick={() => setShowModal(true)}
-            className="px-2 py-1.5 rounded-xl border text-[10px] font-black flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0"
+            onClick={() => openSanctuary('today')}
+            className="min-h-[38px] px-2 py-1.5 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0"
             style={{
-              background: isOneAyahDone ? 'rgba(16, 185, 129, 0.24)' : 'rgba(255, 255, 255, 0.06)',
-              borderColor: isOneAyahDone ? 'rgba(52, 211, 153, 0.55)' : 'rgba(255, 255, 255, 0.14)',
-              color: isOneAyahDone ? '#A7F3D0' : '#FEF3C7',
+              background: isOneAyahDone ? 'rgba(16, 185, 129, 0.24)' : 'rgba(251, 191, 36, 0.16)',
+              color: isOneAyahDone ? '#A7F3D0' : '#FEF08A',
             }}
           >
-            <BookOpen size={11} className="shrink-0" />
-            <span className="truncate">{isOneAyahDone ? '۱ آیه خواندم ✓' : '۱ آیه امروز'}</span>
+            <BookOpen size={12} className="shrink-0" />
+            <span className="truncate">{isOneAyahDone ? '۱ آیه ✓' : '۱ آیه امروز'}</span>
           </button>
 
           <button
             type="button"
             data-ramadan-playlist-btn="true"
             onClick={handleOpenPlaylist}
-            className="px-2 py-1.5 rounded-xl border text-[10px] font-black flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0"
-            style={{
-              background: 'rgba(255, 255, 255, 0.06)',
-              borderColor: 'rgba(255, 255, 255, 0.14)',
-              color: '#D1FAE5',
-            }}
+            className="min-h-[38px] px-2 py-1.5 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0"
+            style={{ background: 'rgba(255, 255, 255, 0.06)', color: '#D1FAE5' }}
           >
-            <ListMusic size={11} className="shrink-0 text-amber-300" />
+            <ListMusic size={12} className="shrink-0 text-amber-300" />
             <span className="truncate">پلی‌لیست</span>
           </button>
 
@@ -470,57 +457,50 @@ export function FaslNoorHomeStrip({
             type="button"
             data-ramadan-alarm-btn="true"
             onClick={handleOpenAlarms}
-            className="px-2 py-1.5 rounded-xl border text-[10px] font-black flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0"
-            style={{
-              background: 'rgba(255, 255, 255, 0.06)',
-              borderColor: 'rgba(255, 255, 255, 0.14)',
-              color: '#D1FAE5',
-            }}
+            className="min-h-[38px] px-2 py-1.5 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-all active:scale-95 min-w-0"
+            style={{ background: 'rgba(255, 255, 255, 0.06)', color: '#D1FAE5' }}
           >
-            <BellRing size={11} className="shrink-0 text-emerald-300" />
+            <BellRing size={12} className="shrink-0 text-emerald-300" />
             <span className="truncate">کوک اذان</span>
           </button>
         </div>
 
-        {/* ردیف پایین هم‌تراز: ثبت سریع روزه‌داری + شمارنده نرم */}
         <div className="relative z-10 flex items-center justify-between gap-2 pt-0.5">
           <button
             type="button"
             data-fasting-today-toggle="true"
             aria-pressed={isTodayFasted}
             onClick={() => setFastingLog(toggleTodayFastingStatus('fasted', effectiveDate))}
-            className="px-2.5 py-1 rounded-full border text-[10px] font-black flex items-center gap-1 transition-all active:scale-95"
+            className="px-3 py-1 rounded-full border text-[11px] font-black flex items-center gap-1.5 transition-all active:scale-95"
             style={{
               background: isTodayFasted ? 'rgba(16, 185, 129, 0.28)' : 'rgba(255, 255, 255, 0.06)',
-              borderColor: isTodayFasted ? '#34D399' : 'rgba(255, 255, 255, 0.16)',
+              borderColor: isTodayFasted ? '#34D399' : 'rgba(255, 255, 255, 0.14)',
               color: isTodayFasted ? '#ECFDF5' : '#D1FAE5',
             }}
           >
-            <CheckCircle2 size={12} color={isTodayFasted ? '#34D399' : '#A7F3D0'} />
+            <CheckCircle2 size={13} color={isTodayFasted ? '#34D399' : '#A7F3D0'} />
             <span>{isTodayFasted ? 'روزه امروز ثبت شد ✨' : 'ثبت روزه امروز'}</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setShowModal(true)}
-            className="text-[10px] font-bold text-amber-200/90"
+            onClick={() => openSanctuary('lanterns')}
+            className="text-[11px] font-bold text-amber-200/90 truncate"
             data-fasting-count-badge="true"
           >
             {fastSummary.fastedCount > 0
               ? `🌟 ${toFaDigits(fastSummary.fastedCount)} روز روزه ثبت‌شده`
-              : isInRamadan
-              ? `🏮 ${toFaDigits(litLanternDays.size)} از ۳۰ فانوس روشن`
-              : 'لمس برای اعمال و دعای امروز ←'}
+              : `🏮 ${toFaDigits(litLanternDays.size)} از ۳۰ فانوس`}
           </button>
         </div>
       </section>
 
-      {/* مودال وسط‌چین پناهگاه رمضان (۴فازه: ۱ آیه جزء امروز، دعای روز ۱..۳۰، باغ ۳۰ فانوس، چک‌لیست آمادگی و پیش‌نمایش) */}
+      {/* مودال ۳تبه فلگشیپ ۲۰۲۶ پناهگاه رمضان (بدون اسکرول فرساینده) */}
       {showModal &&
         createPortal(
           <div
             className="fixed inset-0 z-[999] flex items-center justify-center p-4 animate-fade-in"
-            style={{ background: 'rgba(0, 0, 0, 0.84)', backdropFilter: 'blur(8px)' }}
+            style={{ background: 'rgba(0, 0, 0, 0.84)', backdropFilter: 'blur(10px)' }}
             dir="rtl"
             onClick={() => {
               stopAudio();
@@ -535,7 +515,7 @@ export function FaslNoorHomeStrip({
               className="w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-3xl border p-4 space-y-3.5 shadow-2xl"
               style={{ background: theme.surface, borderColor: theme.border }}
             >
-              {/* هدر مودال */}
+              {/* هدر مودال (دکمه اول همیشه دکمه بستن است) */}
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b" style={{ borderColor: theme.border }}>
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-lg">{journey.moonEmoji}</span>
@@ -545,348 +525,411 @@ export function FaslNoorHomeStrip({
                         ? `ضیافت رمضان · روز ${toFaDigits(phaseCtx.ramadanDay)} از ۳۰`
                         : isThreshold
                         ? 'آستانه حلول ماه مبارک رمضان'
-                        : 'افق رمضان و عادت معنوی روزانه'}
+                        : 'پناهگاه رمضان و عادت معنوی'}
                     </h2>
-                    <p className="text-[10.5px] text-muted truncate">{journey.hijriFormattedFa} · {phaseCtx.decadeLabelFa}</p>
+                    <p className="text-[11px] text-muted truncate">{journey.hijriFormattedFa} · {phaseCtx.decadeLabelFa}</p>
                   </div>
                 </div>
                 <button
                   type="button"
+                  aria-label="بستن"
                   onClick={() => {
                     stopAudio();
                     setShowModal(false);
                   }}
-                  className="p-1.5 rounded-xl text-muted"
+                  className="p-2 rounded-xl text-muted active:scale-95"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              {/* چک‌لیست ۳مرحله‌ای آمادگی در آستانه هلال (۱ تا ۳ روز مانده) */}
-              {isThreshold && (
-                <div
-                  data-ramadan-threshold-checklist="true"
-                  className="p-3.5 rounded-2xl border space-y-2"
-                  style={{
-                    background: 'linear-gradient(145deg, rgba(245, 158, 11, 0.14) 0%, rgba(16, 185, 129, 0.1) 100%)',
-                    borderColor: 'rgba(251, 191, 36, 0.42)',
-                  }}
-                >
-                  <p className="text-xs font-black text-amber-200">
-                    ✨ فقط {toFaDigits(phaseCtx.daysUntilRamadan)} روز مانده — ۳ کار ساده برای شروع بی‌دغدغه:
-                  </p>
-                  <div className="space-y-1.5 text-[11px]">
+              {/* کنترل تب‌بندی شیشه‌ای ۳بخشی (استاندارد ۲۰۲۶) */}
+              <div
+                className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl"
+                style={{ background: 'rgba(255, 255, 255, 0.05)' }}
+                data-ramadan-sanctuary-tabs="true"
+              >
+                {[
+                  { id: 'today' as const, label: 'امروز و دعا' },
+                  { id: 'lanterns' as const, label: 'باغ ۳۰ فانوس' },
+                  { id: 'prep' as const, label: 'آمادگی و هدیه' },
+                ].map((tb) => {
+                  const active = modalTab === tb.id;
+                  return (
                     <button
+                      key={tb.id}
                       type="button"
-                      onClick={() => {
-                        stopAudio();
-                        setShowModal(false);
-                        onOpenFaslSettings();
+                      data-ramadan-tab={tb.id}
+                      onClick={() => setModalTab(tb.id)}
+                      className="min-h-[36px] px-2 py-1.5 rounded-xl text-[11px] font-black transition-all truncate"
+                      style={{
+                        background: active ? theme.primary : 'transparent',
+                        color: active ? '#041512' : theme.textMuted,
                       }}
-                      className="w-full text-right p-2 rounded-xl bg-black/20 border border-white/10 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
                     >
-                      <span>۱. فعال‌سازی ربّنای پیش از افطار و دعای روزانه</span>
-                      <ChevronLeft size={14} className="text-amber-300 shrink-0" />
+                      {tb.label}
                     </button>
+                  );
+                })}
+              </div>
+
+              {/* === تب ۱: امروز (چک‌لیست آستانه + ۱ آیه جزء امروز + دعای روز ۱..۳۰) === */}
+              {modalTab === 'today' && (
+                <div className="space-y-3">
+                  {isThreshold && (
+                    <div
+                      data-ramadan-threshold-checklist="true"
+                      className="p-3.5 rounded-2xl border space-y-2"
+                      style={{
+                        background: 'linear-gradient(145deg, rgba(245, 158, 11, 0.14) 0%, rgba(16, 185, 129, 0.1) 100%)',
+                        borderColor: 'rgba(251, 191, 36, 0.4)',
+                      }}
+                    >
+                      <p className="text-xs font-black text-amber-200">
+                        ✨ فقط {toFaDigits(phaseCtx.daysUntilRamadan)} روز مانده — ۳ کار ساده برای شروع بی‌دغدغه:
+                      </p>
+                      <div className="space-y-1.5 text-[11.5px]">
+                        <button
+                          type="button"
+                          onClick={() => { stopAudio(); setShowModal(false); onOpenFaslSettings(); }}
+                          className="w-full text-right p-2.5 rounded-xl bg-black/20 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                        >
+                          <span>۱. فعال‌سازی ربّنای پیش از افطار و دعای روزانه</span>
+                          <ChevronLeft size={14} className="text-amber-300 shrink-0" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenAlarms}
+                          className="w-full text-right p-2.5 rounded-xl bg-black/20 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                        >
+                          <span>۲. کوک سوره پس از اذان (واقعه، یس یا ملک کامل)</span>
+                          <ChevronLeft size={14} className="text-amber-300 shrink-0" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenPlaylist}
+                          className="w-full text-right p-2.5 rounded-xl bg-black/20 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                        >
+                          <span>۳. ذخیره آفلاین ۱۱ سوره و پلی‌لیست شبانه</span>
+                          <ChevronLeft size={14} className="text-amber-300 shrink-0" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* کارت «فقط ۱ آیه از جزء امروز بخوان» */}
+                  <div
+                    data-ramadan-micro-ayah-card="true"
+                    className="p-4 rounded-2xl border space-y-2.5"
+                    style={{
+                      background: 'linear-gradient(155deg, rgba(16, 185, 129, 0.14) 0%, rgba(6, 26, 22, 0.88) 100%)',
+                      borderColor: isOneAyahDone ? 'rgba(52, 211, 153, 0.52)' : 'rgba(52, 211, 153, 0.25)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-black text-emerald-300 flex items-center gap-1">
+                        <BookOpen size={13} />
+                        <span>فقط ۱ آیه از جزء {toFaDigits(juzMicroAyah.juz)} امروز</span>
+                      </span>
+                      <span className="font-bold text-amber-200/90">
+                        سوره {juzMicroAyah.surahFa} · آیه {toFaDigits(juzMicroAyah.ayahNum)}
+                      </span>
+                    </div>
+
+                    <p className="quran-mushaf-text text-[15px] font-bold text-white leading-loose text-right">
+                      {juzMicroAyah.arabic}
+                    </p>
+                    <p className="text-xs text-emerald-100/90 leading-relaxed">
+                      {juzMicroAyah.translationFa}
+                    </p>
+                    <p className="text-[11px] text-amber-100/85 leading-relaxed pt-2 border-t border-white/10">
+                      💡 {juzMicroAyah.reflectionFa}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        data-mark-one-ayah-read="true"
+                        aria-pressed={isOneAyahDone}
+                        onClick={() =>
+                          setHabitStore(
+                            markRamadanHabit('readOneAyah', !isOneAyahDone, effectiveDate, phaseCtx.ramadanDay || undefined)
+                          )
+                        }
+                        className="flex-1 min-h-[40px] py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95"
+                        style={{
+                          background: isOneAyahDone ? '#10B981' : '#FBBF24',
+                          color: '#041512',
+                        }}
+                      >
+                        <CheckCircle2 size={14} />
+                        <span>{isOneAyahDone ? 'فانوس امروز روشن شد ✨' : 'خواندم · روشن کردن فانوس'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSurah(juzMicroAyah.curatedSurahLink)}
+                        className="min-h-[40px] py-2 px-3 rounded-xl text-[11px] font-black text-emerald-100 bg-white/10 active:scale-95"
+                      >
+                        قرآن
+                      </button>
+                      <button
+                        type="button"
+                        data-ramadan-story-share-btn="true"
+                        onClick={async () => {
+                          const res = await shareRamadanStoryCard({
+                            eyebrowFa: isInRamadan ? `روز ${toFaDigits(phaseCtx.ramadanDay)} رمضان · جزء ${toFaDigits(juzMicroAyah.juz)}` : 'آیه نور امروز · وقت سحر',
+                            badgeFa: `سوره ${juzMicroAyah.surahFa} · آیه ${toFaDigits(juzMicroAyah.ayahNum)}`,
+                            arabic: juzMicroAyah.arabic,
+                            translationFa: juzMicroAyah.translationFa,
+                            reflectionFa: juzMicroAyah.reflectionFa,
+                          });
+                          setShareFeedback(res === 'downloaded' ? '✨ تصویر استوری ذخیره شد' : '✨ کارت استوری آماده ارسال شد');
+                          window.setTimeout(() => setShareFeedback(null), 3000);
+                        }}
+                        className="min-h-[40px] py-2 px-3 rounded-xl text-[11px] font-black text-amber-200 bg-amber-400/15 flex items-center gap-1 active:scale-95"
+                      >
+                        <Share2 size={13} />
+                        <span>استوری</span>
+                      </button>
+                    </div>
+                    {shareFeedback && (
+                      <p className="text-[11px] font-black text-amber-200 text-center pt-0.5">{shareFeedback}</p>
+                    )}
+                  </div>
+
+                  {/* کارت دعای اختصاصی امروز */}
+                  <div
+                    data-ramadan-daily-dua-card="true"
+                    className="p-4 rounded-2xl border space-y-2.5"
+                    style={{
+                      background: 'linear-gradient(155deg, rgba(10, 48, 39, 0.72) 0%, rgba(5, 22, 18, 0.92) 100%)',
+                      borderColor: 'rgba(251, 191, 36, 0.36)',
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-black text-amber-300 block">
+                          {isInRamadan ? `🌙 دعای روز ${toFaDigits(phaseCtx.ramadanDay)} ماه مبارک رمضان` : dailyDua.badgeFa}
+                        </span>
+                        <h3 className="text-xs font-black text-white mt-0.5">
+                          {isInRamadan ? `دعای روز ${toFaDigits(phaseCtx.ramadanDay)} رمضان` : dailyDua.titleFa}
+                        </h3>
+                      </div>
+                      {dailyDua.audioUrl && (
+                        <button
+                          type="button"
+                          onClick={toggleDuaAudio}
+                          className="px-3 py-1.5 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95"
+                          style={{
+                            background: isPlayingAudio ? 'rgba(239, 68, 68, 0.25)' : 'rgba(251, 191, 36, 0.2)',
+                            color: isPlayingAudio ? '#FECACA' : '#FEF08A',
+                          }}
+                        >
+                          {isPlayingAudio ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+                          <span>{isPlayingAudio ? 'توقف' : 'پخش'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-[14.5px] font-bold text-white leading-loose text-right" style={{ fontFamily: 'Vazirmatn, serif' }}>
+                      {ramadanExactDua ? ramadanExactDua.arabic : dailyDua.arabic}
+                    </p>
+                    <p className="text-xs leading-relaxed pt-2 border-t text-emerald-100/85" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
+                      {ramadanExactDua ? ramadanExactDua.persian : dailyDua.persian}
+                    </p>
+
+                    {onStartDhikr && (
+                      <button
+                        type="button"
+                        data-ramadan-tasbih-cta="true"
+                        onClick={handleLaunchQadrOrDailyDhikr}
+                        className="w-full min-h-[40px] py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 text-amber-200 bg-amber-400/12 active:scale-95"
+                      >
+                        <Flame size={13} />
+                        <span>
+                          {phaseCtx.phase === 'qadr'
+                            ? 'شروع ۱۰۰ مرتبه استغفار شب قدر در ذکرشمار'
+                            : 'شروع ذکر نورانی امروز در ذکرشمار'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* === تب ۲: باغ ۳۰ فانوس ۳دهه‌ای + ردیاب روزه‌داری === */}
+              {modalTab === 'lanterns' && (
+                <div className="space-y-3">
+                  <div
+                    data-ramadan-30-lanterns="true"
+                    className="p-4 rounded-2xl border space-y-3"
+                    style={{ background: theme.surfaceAlt, borderColor: theme.border }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-black text-app">🏮 باغ ۳۰ فانوس رمضان</p>
+                      <span className="text-[11px] font-black text-amber-300">
+                        {toFaDigits(litLanternDays.size)} از ۳۰ روشن
+                      </span>
+                    </div>
+                    {[
+                      { label: 'دهه اول · رحمت (۱ تا ۱۰)', start: 1 },
+                      { label: 'دهه دوم · مغفرت (۱۱ تا ۲۰)', start: 11 },
+                      { label: 'دهه سوم · رهایی و شب‌های قدر (۲۱ تا ۳۰)', start: 21 },
+                    ].map((dec) => (
+                      <div key={dec.start} className="space-y-1.5">
+                        <div className="text-[11px] font-bold text-muted">{dec.label}</div>
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {Array.from({ length: 10 }, (_, idx) => {
+                            const dayNum = dec.start + idx;
+                            const isLit = litLanternDays.has(dayNum);
+                            const isTodayDay = phaseCtx.ramadanDay === dayNum;
+                            const isQadr = dayNum === 19 || dayNum === 21 || dayNum === 23;
+                            return (
+                              <div
+                                key={dayNum}
+                                title={`روز ${toFaDigits(dayNum)} رمضان`}
+                                className="h-8 rounded-xl flex items-center justify-center gap-0.5 text-[11px] font-black border"
+                                style={{
+                                  background: isLit
+                                    ? 'radial-gradient(circle, rgba(251,191,36,0.4) 0%, rgba(245,158,11,0.18) 100%)'
+                                    : isTodayDay
+                                    ? 'rgba(16, 185, 129, 0.24)'
+                                    : 'rgba(255, 255, 255, 0.04)',
+                                  borderColor: isLit
+                                    ? '#FBBF24'
+                                    : isQadr
+                                    ? 'rgba(167, 139, 250, 0.6)'
+                                    : isTodayDay
+                                    ? '#34D399'
+                                    : 'rgba(255, 255, 255, 0.1)',
+                                  color: isLit ? '#FEF08A' : isQadr ? '#DDD6FE' : 'rgba(255,255,255,0.72)',
+                                  boxShadow: isLit ? '0 0 10px rgba(251, 191, 36, 0.3)' : undefined,
+                                }}
+                              >
+                                {isLit && <span className="text-[10px]" aria-hidden="true">✨</span>}
+                                <span>{toFaDigits(dayNum)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-[11px] text-muted leading-relaxed">
+                      با انجام حتی یک کار (روزه، ۱ آیه، دعای روز یا پلی‌لیست) فانوس آن روز بدون استرس روشن می‌شود.
+                    </p>
+                  </div>
+
+                  <div
+                    className="p-3.5 rounded-2xl border flex items-center justify-between gap-2"
+                    style={{ background: theme.surfaceAlt, borderColor: theme.border }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-app">🌙 ردیاب روزه‌داری</p>
+                      <p className="text-[11px] text-muted mt-0.5">
+                        ثبت‌شده: {toFaDigits(fastSummary.fastedCount)} روز · قضا: {toFaDigits(fastSummary.missedCount)} روز
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={handleOpenAlarms}
-                      className="w-full text-right p-2 rounded-xl bg-black/20 border border-white/10 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                      onClick={() => setFastingLog(toggleTodayFastingStatus('fasted', effectiveDate))}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-black shrink-0 active:scale-95"
+                      style={{ background: isTodayFasted ? '#10B981' : theme.primary, color: '#041512' }}
                     >
-                      <span>۲. کوک سوره پس از اذان (واقعه، یس یا ملک کامل)</span>
-                      <ChevronLeft size={14} className="text-amber-300 shrink-0" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleOpenPlaylist}
-                      className="w-full text-right p-2 rounded-xl bg-black/20 border border-white/10 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
-                    >
-                      <span>۳. ذخیره آفلاین ۱۱ سوره و پلی‌لیست شبانه</span>
-                      <ChevronLeft size={14} className="text-amber-300 shrink-0" />
+                      {isTodayFasted ? '✓ روزه‌دارم' : '+ ثبت امروز'}
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* کارت «فقط ۱ آیه از جزء امروز بخوان» (عادت میکرو بدون فشار) */}
-              <div
-                data-ramadan-micro-ayah-card="true"
-                className="p-3.5 rounded-2xl border space-y-2.5"
-                style={{
-                  background: 'linear-gradient(155deg, rgba(16, 185, 129, 0.14) 0%, rgba(6, 26, 22, 0.88) 100%)',
-                  borderColor: isOneAyahDone ? 'rgba(52, 211, 153, 0.55)' : 'rgba(52, 211, 153, 0.3)',
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-black text-emerald-300 flex items-center gap-1">
-                    <BookOpen size={12} />
-                    <span>فقط ۱ آیه از جزء {toFaDigits(juzMicroAyah.juz)} امروز</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-amber-200/90">
-                    سوره {juzMicroAyah.surahFa} · آیه {toFaDigits(juzMicroAyah.ayahNum)}
-                  </span>
-                </div>
-
-                <p className="quran-mushaf-text text-sm font-bold text-white leading-loose text-right">
-                  {juzMicroAyah.arabic}
-                </p>
-                <p className="text-[11px] text-emerald-100/90 leading-relaxed">
-                  {juzMicroAyah.translationFa}
-                </p>
-                <p className="text-[10px] text-amber-100/80 leading-relaxed pt-1.5 border-t border-white/10">
-                  💡 {juzMicroAyah.reflectionFa}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    data-mark-one-ayah-read="true"
-                    aria-pressed={isOneAyahDone}
-                    onClick={() =>
-                      setHabitStore(
-                        markRamadanHabit('readOneAyah', !isOneAyahDone, effectiveDate, phaseCtx.ramadanDay || undefined)
-                      )
-                    }
-                    className="flex-1 py-2 px-3 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
-                    style={{
-                      background: isOneAyahDone ? '#10B981' : '#FBBF24',
-                      color: '#041512',
-                    }}
+              {/* === تب ۳: آمادگی، هدیه به عزیزان و مناسبت‌ها === */}
+              {modalTab === 'prep' && (
+                <div className="space-y-3">
+                  <div
+                    className="p-4 rounded-2xl border space-y-2"
+                    style={{ background: theme.surfaceAlt, borderColor: theme.border }}
                   >
-                    <CheckCircle2 size={13} />
-                    <span>{isOneAyahDone ? 'فانوس امروز روشن شد ✨' : 'خواندم · روشن کردن فانوس'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSurah(juzMicroAyah.curatedSurahLink)}
-                    className="py-2 px-3 rounded-xl border text-[10.5px] font-black text-emerald-100 border-white/15 bg-white/5 active:scale-95"
-                  >
-                    ادامه در قرآن
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleOpenPlaylist}
-                    className="py-2 px-3 rounded-xl border text-[10.5px] font-black text-amber-200 border-amber-300/25 bg-amber-400/10 active:scale-95"
-                  >
-                    گوش دادن
-                  </button>
-                  <button
-                    type="button"
-                    data-ramadan-story-share-btn="true"
-                    onClick={async () => {
-                      const res = await shareRamadanStoryCard({
-                        eyebrowFa: isInRamadan ? `روز ${toFaDigits(phaseCtx.ramadanDay)} رمضان · جزء ${toFaDigits(juzMicroAyah.juz)}` : 'آیه نور امروز · وقت سحر',
-                        badgeFa: `سوره ${juzMicroAyah.surahFa} · آیه ${toFaDigits(juzMicroAyah.ayahNum)}`,
-                        arabic: juzMicroAyah.arabic,
-                        translationFa: juzMicroAyah.translationFa,
-                        reflectionFa: juzMicroAyah.reflectionFa,
-                      });
-                      setShareFeedback(res === 'downloaded' ? '✨ تصویر استوری ذخیره شد' : '✨ کارت استوری آماده ارسال شد');
-                      window.setTimeout(() => setShareFeedback(null), 3000);
-                    }}
-                    className="py-2 px-3 rounded-xl border text-[10.5px] font-black text-emerald-100 border-emerald-300/30 bg-emerald-500/15 flex items-center gap-1 active:scale-95"
-                  >
-                    <Share2 size={12} />
-                    <span>استوری</span>
-                  </button>
-                </div>
-                {shareFeedback && (
-                  <p className="text-[10.5px] font-black text-amber-200 text-center pt-0.5">{shareFeedback}</p>
-                )}
-              </div>
-
-              {/* کارت دعای اختصاصی امروز (در رمضان دقیقاً دعای روز ۱..۳۰) */}
-              <div
-                data-ramadan-daily-dua-card="true"
-                className="p-3.5 rounded-2xl border space-y-2.5"
-                style={{
-                  background: 'linear-gradient(155deg, rgba(10, 48, 39, 0.72) 0%, rgba(5, 22, 18, 0.92) 100%)',
-                  borderColor: 'rgba(251, 191, 36, 0.4)',
-                }}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-black text-amber-300 block">
-                      {isInRamadan ? `🌙 دعای روز ${toFaDigits(phaseCtx.ramadanDay)} ماه مبارک رمضان` : dailyDua.badgeFa}
-                    </span>
-                    <h3 className="text-xs font-black text-white mt-0.5">
-                      {isInRamadan ? `دعای روز ${toFaDigits(phaseCtx.ramadanDay)} رمضان` : dailyDua.titleFa}
-                    </h3>
-                    <p className="text-[10px] text-emerald-200/80 mt-0.5">{dailyDua.subtitleFa}</p>
+                    <p className="text-xs font-black text-amber-200">✨ ۳ گام طلایی برای یک رمضان آرام</p>
+                    <div className="space-y-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => { stopAudio(); setShowModal(false); onOpenFaslSettings(); }}
+                        className="w-full text-right p-2.5 rounded-xl bg-black/20 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                      >
+                        <span>۱. فعال‌سازی ربّنای افطار و دعای روزانه</span>
+                        <ChevronLeft size={15} className="text-amber-300 shrink-0" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenAlarms}
+                        className="w-full text-right p-2.5 rounded-xl bg-black/20 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                      >
+                        <span>۲. کوک سوره کامل پس از اذان (واقعه، یس، ملک)</span>
+                        <ChevronLeft size={15} className="text-amber-300 shrink-0" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenPlaylist}
+                        className="w-full text-right p-2.5 rounded-xl bg-black/20 flex items-center justify-between gap-2 text-white font-bold active:scale-[0.99]"
+                      >
+                        <span>۳. ذخیره آفلاین ۱۱ سوره در پلی‌لیست قرآن</span>
+                        <ChevronLeft size={15} className="text-amber-300 shrink-0" />
+                      </button>
+                    </div>
                   </div>
-                  {dailyDua.audioUrl && (
-                    <button
-                      type="button"
-                      onClick={toggleDuaAudio}
-                      className="px-3 py-1.5 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0 active:scale-95"
-                      style={{
-                        background: isPlayingAudio ? 'rgba(239, 68, 68, 0.25)' : 'rgba(251, 191, 36, 0.2)',
-                        color: isPlayingAudio ? '#FECACA' : '#FEF08A',
-                      }}
-                    >
-                      {isPlayingAudio ? <Square size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
-                      <span>{isPlayingAudio ? 'توقف' : 'پخش'}</span>
-                    </button>
-                  )}
-                </div>
 
-                <p className="text-sm font-bold text-white leading-loose text-right" style={{ fontFamily: 'Vazirmatn, serif' }}>
-                  {ramadanExactDua ? ramadanExactDua.arabic : dailyDua.arabic}
-                </p>
-                <p className="text-[11px] leading-relaxed pt-2 border-t text-emerald-100/85" style={{ borderColor: 'rgba(255,255,255,0.12)' }}>
-                  {ramadanExactDua ? ramadanExactDua.persian : dailyDua.persian}
-                </p>
-
-                {onStartDhikr && (
                   <button
                     type="button"
-                    data-ramadan-tasbih-cta="true"
-                    onClick={handleLaunchQadrOrDailyDhikr}
-                    className="w-full py-2 px-3 rounded-xl border text-[11px] font-black flex items-center justify-center gap-1.5 text-amber-200 border-amber-300/30 bg-amber-400/10 active:scale-95"
+                    data-ramadan-gift-invite-btn="true"
+                    onClick={async () => {
+                      const res = await shareNoorGiftInvite();
+                      setShareFeedback(res === 'shared' ? '🎁 دعوت‌نامه با موفقیت ارسال شد' : '🎁 متن دعوت‌نامه کپی شد؛ برای عزیزانت بفرست');
+                      window.setTimeout(() => setShareFeedback(null), 3200);
+                    }}
+                    className="w-full p-4 rounded-2xl border flex items-center justify-between gap-2 text-right active:scale-[0.99]"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.14) 0%, rgba(16, 185, 129, 0.14) 100%)',
+                      borderColor: 'rgba(251, 191, 36, 0.34)',
+                    }}
                   >
-                    <Flame size={12} />
-                    <span>
-                      {phaseCtx.phase === 'qadr'
-                        ? 'شروع ۱۰۰ مرتبه استغفار شب قدر در ذکرشمار'
-                        : 'شروع ذکر نورانی امروز در ذکرشمار'}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+                        <Gift size={14} className="shrink-0" />
+                        <span className="truncate">هدیه «وقت سحر» به خانواده و دوستان</span>
+                      </p>
+                      <p className="text-[11px] text-emerald-100/85 mt-1 leading-relaxed">
+                        کاملاً رایگان و بدون تبلیغ · یک هدیه نورانی و ماندگار برای ماه رمضان
+                      </p>
+                    </div>
+                    <ChevronLeft size={16} className="text-amber-300 shrink-0" />
                   </button>
-                )}
-              </div>
+                  {shareFeedback && (
+                    <p className="text-[11px] font-black text-amber-200 text-center">{shareFeedback}</p>
+                  )}
 
-              {/* باغ ۳۰ فانوس رمضان به تفکیک ۳ دهه (رحمت، مغفرت، رهایی) */}
-              <div
-                data-ramadan-30-lanterns="true"
-                className="p-3 rounded-2xl border space-y-2.5"
-                style={{ background: theme.surfaceAlt, borderColor: theme.border }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-black text-app">🏮 باغ ۳۰ فانوس رمضان</p>
-                  <span className="text-[10px] font-bold text-amber-300">
-                    {toFaDigits(litLanternDays.size)} از ۳۰ روشن
-                  </span>
-                </div>
-                {[
-                  { label: 'دهه رحمت (۱ تا ۱۰)', start: 1 },
-                  { label: 'دهه مغفرت (۱۱ تا ۲۰)', start: 11 },
-                  { label: 'دهه رهایی و قدر (۲۱ تا ۳۰)', start: 21 },
-                ].map((dec) => (
-                  <div key={dec.start} className="space-y-1">
-                    <div className="text-[9.5px] font-bold text-muted">{dec.label}</div>
-                    <div className="grid grid-cols-10 gap-1">
-                      {Array.from({ length: 10 }, (_, idx) => {
-                        const dayNum = dec.start + idx;
-                        const isLit = litLanternDays.has(dayNum);
-                        const isTodayDay = phaseCtx.ramadanDay === dayNum;
-                        const isQadr = dayNum === 19 || dayNum === 21 || dayNum === 23;
+                  {occasions.length > 0 && (
+                    <div className="space-y-1.5">
+                      {occasions.map((occ, idx) => {
+                        const st = categoryColor(occ.category);
                         return (
                           <div
-                            key={dayNum}
-                            title={`روز ${toFaDigits(dayNum)} رمضان`}
-                            className="h-6 rounded-lg flex items-center justify-center text-[9.5px] font-black border"
-                            style={{
-                              background: isLit
-                                ? 'radial-gradient(circle, rgba(251,191,36,0.42) 0%, rgba(245,158,11,0.2) 100%)'
-                                : isTodayDay
-                                ? 'rgba(16, 185, 129, 0.25)'
-                                : 'rgba(255, 255, 255, 0.04)',
-                              borderColor: isLit
-                                ? '#FBBF24'
-                                : isQadr
-                                ? 'rgba(167, 139, 250, 0.6)'
-                                : isTodayDay
-                                ? '#34D399'
-                                : 'rgba(255, 255, 255, 0.1)',
-                              color: isLit ? '#FEF08A' : isQadr ? '#DDD6FE' : 'rgba(255,255,255,0.65)',
-                              boxShadow: isLit ? '0 0 8px rgba(251, 191, 36, 0.35)' : undefined,
-                            }}
+                            key={idx}
+                            className="p-3 rounded-2xl border space-y-0.5"
+                            style={{ background: st.bg, borderColor: st.border }}
                           >
-                            {toFaDigits(dayNum)}
+                            <span className="text-[11px] font-black block" style={{ color: st.text }}>
+                              {occ.badge}
+                            </span>
+                            <p className="text-xs font-bold text-app leading-relaxed">{occ.title}</p>
                           </div>
                         );
                       })}
                     </div>
-                  </div>
-                ))}
-                <p className="text-[9.5px] text-muted">
-                  با انجام حتی یک کار (روزه، ۱ آیه، دعای روز یا پلی‌لیست) فانوس آن روز بدون استرس روشن می‌شود.
-                </p>
-              </div>
-
-              {/* کارت هدیه وقت سحر به خانواده و دوستان (فرهنگ معرفی رایگان) */}
-              <button
-                type="button"
-                data-ramadan-gift-invite-btn="true"
-                onClick={async () => {
-                  const res = await shareNoorGiftInvite();
-                  setShareFeedback(res === 'shared' ? '🎁 دعوت‌نامه با موفقیت ارسال شد' : '🎁 متن دعوت‌نامه کپی شد؛ برای عزیزانت بفرست');
-                  window.setTimeout(() => setShareFeedback(null), 3200);
-                }}
-                className="w-full p-3 rounded-2xl border flex items-center justify-between gap-2 text-right active:scale-[0.99]"
-                style={{
-                  background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.12) 0%, rgba(16, 185, 129, 0.12) 100%)',
-                  borderColor: 'rgba(251, 191, 36, 0.32)',
-                }}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-black text-amber-200 flex items-center gap-1.5">
-                    <Gift size={13} className="shrink-0" />
-                    <span className="truncate">هدیه «وقت سحر» به خانواده و دوستان</span>
-                  </p>
-                  <p className="text-[10px] text-emerald-100/80 mt-0.5">
-                    کاملاً رایگان و بدون تبلیغ · یک هدیه نورانی برای ماه رمضان
-                  </p>
-                </div>
-                <ChevronLeft size={15} className="text-amber-300 shrink-0" />
-              </button>
-
-              {/* کارت پیگیری نرم روزه‌داری */}
-              <div
-                className="p-3 rounded-2xl border flex items-center justify-between gap-2"
-                style={{ background: theme.surfaceAlt, borderColor: theme.border }}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-black text-app">🌙 ردیاب روزه‌داری (رجب، شعبان و رمضان)</p>
-                  <p className="text-[10.5px] text-muted mt-0.5">
-                    ثبت‌شده: {toFaDigits(fastSummary.fastedCount)} روز · قضا/یادآوری: {toFaDigits(fastSummary.missedCount)} روز
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setFastingLog(toggleTodayFastingStatus('fasted', effectiveDate))}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 active:scale-95"
-                  style={{
-                    background: isTodayFasted ? '#10B981' : theme.primary,
-                    color: '#041512',
-                  }}
-                >
-                  {isTodayFasted ? '✓ روزه‌دارم' : '+ ثبت امروز'}
-                </button>
-              </div>
-
-              {/* مناسبت‌های امروز */}
-              {occasions.length > 0 && (
-                <div className="space-y-1.5">
-                  {occasions.map((occ, idx) => {
-                    const st = categoryColor(occ.category);
-                    return (
-                      <div
-                        key={idx}
-                        className="p-2.5 rounded-2xl border space-y-0.5"
-                        style={{ background: st.bg, borderColor: st.border }}
-                      >
-                        <span className="text-[10px] font-black block" style={{ color: st.text }}>
-                          {occ.badge}
-                        </span>
-                        <p className="text-xs font-bold text-app leading-relaxed">{occ.title}</p>
-                      </div>
-                    );
-                  })}
+                  )}
                 </div>
               )}
 
-              {/* میان‌برهای تنظیم پخش خودکار و تقویم */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              {/* میان‌برهای ثابت پایین مودال */}
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t" style={{ borderColor: theme.border }}>
                 <button
                   type="button"
                   data-open-fasl-settings="true"
@@ -895,7 +938,7 @@ export function FaslNoorHomeStrip({
                     setShowModal(false);
                     onOpenFaslSettings();
                   }}
-                  className="py-2.5 px-3 rounded-2xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95"
+                  className="min-h-[42px] py-2.5 px-3 rounded-2xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95"
                   style={{ background: theme.primary, color: theme.bg }}
                 >
                   <Sliders size={14} />
@@ -908,7 +951,7 @@ export function FaslNoorHomeStrip({
                     setShowModal(false);
                     onOpenCalendar();
                   }}
-                  className="py-2.5 px-3 rounded-2xl border text-xs font-black flex items-center justify-center gap-1.5 text-app active:scale-95"
+                  className="min-h-[42px] py-2.5 px-3 rounded-2xl border text-xs font-black flex items-center justify-center gap-1.5 text-app active:scale-95"
                   style={{ borderColor: theme.border, background: theme.surfaceAlt }}
                 >
                   <Calendar size={14} color={theme.accent} />
@@ -916,41 +959,43 @@ export function FaslNoorHomeStrip({
                 </button>
               </div>
 
-              {/* نوار پیش‌نمایش تست فازهای رمضان (جمع‌شونده و تمیز برای تست قبل از انتشار) */}
-              <div className="pt-2 border-t" style={{ borderColor: theme.border }}>
-                <button
-                  type="button"
-                  data-ramadan-preview-toggle="true"
-                  onClick={() => setShowPreviewBar((p) => !p)}
-                  className="w-full text-[10px] font-bold text-muted flex items-center justify-center gap-1 py-1"
-                >
-                  <Eye size={11} />
-                  <span>{showPreviewBar ? 'بستن پیش‌نمایش فازهای رمضان' : 'پیش‌نمایش حالت‌های رمضان (۲ روز مانده، روز ۱، شب قدر)'}</span>
-                </button>
-                {showPreviewBar && (
-                  <div className="flex flex-wrap gap-1.5 justify-center pt-2" data-ramadan-preview-bar="true">
-                    {PREVIEW_OPTIONS.map((opt) => {
-                      const active = previewPreset === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          data-ramadan-preview-btn={opt.id}
-                          onClick={() => setPreviewPreset(setRamadanPreviewPreset(opt.id))}
-                          className="px-2.5 py-1 rounded-full text-[10px] font-black border active:scale-95"
-                          style={{
-                            background: active ? '#FBBF24' : 'rgba(255,255,255,0.06)',
-                            borderColor: active ? '#FBBF24' : 'rgba(255,255,255,0.16)',
-                            color: active ? '#041512' : '#E2E8F0',
-                          }}
-                        >
-                          {opt.labelFa}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              {/* نوار پیش‌نمایش تست (فقط پس از ۵ لمس روی Yasin Studio در تنظیمات نمایان می‌شود) */}
+              {showPreviewControls && (
+                <div className="pt-2 border-t" style={{ borderColor: theme.border }}>
+                  <button
+                    type="button"
+                    data-ramadan-preview-toggle="true"
+                    onClick={() => setShowPreviewBar((p) => !p)}
+                    className="w-full text-[11px] font-bold text-amber-200/90 flex items-center justify-center gap-1 py-1"
+                  >
+                    <Eye size={12} />
+                    <span>{showPreviewBar ? 'بستن پیش‌نمایش فازهای رمضان' : 'پیش‌نمایش فازهای رمضان (ابزار تست)'}</span>
+                  </button>
+                  {showPreviewBar && (
+                    <div className="flex flex-wrap gap-1.5 justify-center pt-2" data-ramadan-preview-bar="true">
+                      {PREVIEW_OPTIONS.map((opt) => {
+                        const active = previewPreset === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-ramadan-preview-btn={opt.id}
+                            onClick={() => setPreviewPreset(setRamadanPreviewPreset(opt.id))}
+                            className="px-3 py-1.5 rounded-full text-[11px] font-black border active:scale-95"
+                            style={{
+                              background: active ? '#FBBF24' : 'rgba(255,255,255,0.06)',
+                              borderColor: active ? '#FBBF24' : 'rgba(255,255,255,0.16)',
+                              color: active ? '#041512' : '#E2E8F0',
+                            }}
+                          >
+                            {opt.labelFa}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>,
           document.body
