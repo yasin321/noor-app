@@ -15,8 +15,8 @@ async function assertNoOverflow(page: Page) {
   expect(diff).toBeLessThanOrEqual(2);
 }
 
-test.describe('PR #13 4-Phase Ramadan Sanctuary E2E (Desktop & Mobile 360px)', () => {
-  test('1. Previews Threshold (2d), Ramadan Day 1/2 Duas & Qadr Night 21, lights 1-Ayah lantern & opens Playlist with zero overflow', async ({ page }) => {
+test.describe('PR #13 & #15 4-Phase Ramadan Sanctuary & Modular Home E2E (Desktop & Mobile 360px)', () => {
+  test('1. Previews Threshold (2d), Ramadan Day 1/2 Duas & Qadr Night 21, switches 3 Sanctuary tabs & opens Playlist with zero overflow', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -26,6 +26,7 @@ test.describe('PR #13 4-Phase Ramadan Sanctuary E2E (Desktop & Mobile 360px)', (
         localStorage.setItem('noor_tutorial_seen_v1', '1');
         localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
+        localStorage.setItem('noor_ramadan_preview_unlocked_v1', '1');
       }
     });
     await blockExternal(page);
@@ -44,6 +45,13 @@ test.describe('PR #13 4-Phase Ramadan Sanctuary E2E (Desktop & Mobile 360px)', (
     await expect(modal).toBeVisible();
     await modal.locator('[data-mark-one-ayah-read="true"]').click();
     await expect(modal.locator('[data-mark-one-ayah-read="true"]')).toHaveAttribute('aria-pressed', 'true');
+
+    // Switch across all 3 glass tabs cleanly
+    await modal.locator('[data-ramadan-tab="lanterns"]').click();
+    await expect(modal.locator('[data-ramadan-30-lanterns="true"]')).toBeVisible();
+    await modal.locator('[data-ramadan-tab="prep"]').click();
+    await expect(modal.locator('[data-ramadan-gift-invite-btn="true"]')).toBeVisible();
+    await modal.locator('[data-ramadan-tab="today"]').click();
 
     // Expand Preview Bar -> switch through Threshold (2d), Day 1, Day 2 & Qadr Night 21
     await modal.locator('[data-ramadan-preview-toggle="true"]').click();
@@ -69,6 +77,46 @@ test.describe('PR #13 4-Phase Ramadan Sanctuary E2E (Desktop & Mobile 360px)', (
 
     await card.locator('[data-ramadan-playlist-btn="true"]').click();
     await expect(page.getByText(/پلی‌لیست|لیست پخش/).first()).toBeVisible({ timeout: 7000 });
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('2. Modular Home sections toggle cleanly in Settings (hide/restore Ramadan card & apply presets)', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('pr15_t2')) {
+        sessionStorage.setItem('pr15_t2', '1');
+        localStorage.setItem('noor_tutorial_seen_v1', '1');
+        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+        localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
+      }
+    });
+    await blockExternal(page);
+
+    await page.goto('/');
+    await expect(page.locator('[data-ramadan-horizon-card="true"]')).toBeVisible();
+
+    // Go to Settings -> Customize Home -> toggle Ramadan card OFF
+    await page.locator('nav button').filter({ hasText: /تنظیمات/ }).first().click();
+    await page.getByRole('button', { name: /شخصی‌سازی بخش‌های صفحه اول/ }).click();
+    const ramToggle = page.locator('[data-home-module-toggle="showRamadanHorizon"]');
+    await expect(ramToggle).toHaveAttribute('aria-pressed', 'true');
+    await ramToggle.click();
+    await expect(ramToggle).toHaveAttribute('aria-pressed', 'false');
+
+    // Return Home -> verify Ramadan card is hidden
+    await page.locator('nav button').filter({ hasText: /خانه/ }).first().click();
+    await expect(page.locator('[data-ramadan-horizon-card="true"]')).toHaveCount(0);
+    await assertNoOverflow(page);
+
+    // Return to Settings -> Customize -> click Full preset -> verify Ramadan card is back
+    await page.locator('nav button').filter({ hasText: /تنظیمات/ }).first().click();
+    await page.getByRole('button', { name: /شخصی‌سازی بخش‌های صفحه اول/ }).click();
+    await page.locator('[data-home-preset-btn="full"]').click();
+    await page.locator('nav button').filter({ hasText: /خانه/ }).first().click();
+    await expect(page.locator('[data-ramadan-horizon-card="true"]')).toBeVisible();
+    await assertNoOverflow(page);
     expect(pageErrors).toEqual([]);
   });
 });

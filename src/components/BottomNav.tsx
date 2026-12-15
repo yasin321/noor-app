@@ -24,13 +24,17 @@ export function BottomNav({ active, onChange }: Props) {
   return (
     <>
       <div
-        className="noor-bottom-nav-backdrop fixed bottom-0 inset-x-0 h-20 pointer-events-none z-30"
-        style={{ background: 'linear-gradient(180deg, transparent 0%, var(--bg) 52%, var(--bg) 100%)' }}
+        className="noor-bottom-nav-backdrop fixed bottom-0 inset-x-0 pointer-events-none z-30"
+        style={{
+          height: 'calc(5rem + var(--safe-bottom))',
+          background: 'linear-gradient(180deg, transparent 0%, var(--bg) 52%, var(--bg) 100%)',
+        }}
         aria-hidden="true"
       />
       <nav
         aria-label={t('nav.ariaMain')}
-        className="fixed bottom-0 inset-x-0 z-50 px-2 pb-2 pt-1 pointer-events-none"
+        className="fixed bottom-0 inset-x-0 z-50 px-2 pt-1 pointer-events-none"
+        style={{ paddingBottom: 'calc(0.5rem + var(--safe-bottom))' }}
         dir={dir}
       >
         <div
@@ -57,7 +61,7 @@ export function BottomNav({ active, onChange }: Props) {
                     className="relative -mt-5 flex flex-col items-center justify-center transition-all duration-300 active:scale-95"
                   >
                     <div
-                      className="w-13 h-13 p-3 rounded-2xl flex items-center justify-center border-2 shadow-xl transition-all duration-300"
+                      className="w-[52px] h-[52px] p-3 rounded-2xl flex items-center justify-center border-2 shadow-xl transition-all duration-300"
                       style={{
                         background: isActive
                           ? `linear-gradient(135deg, ${theme.primary} 0%, ${theme.accent} 100%)`
@@ -71,7 +75,7 @@ export function BottomNav({ active, onChange }: Props) {
                       <Icon size={22} strokeWidth={isActive ? 2.6 : 2} />
                     </div>
                     <span
-                      className="text-[11px] mt-1 font-black tracking-tight"
+                      className="text-[11px] leading-none mt-1 font-black tracking-tight whitespace-nowrap truncate max-w-full"
                       style={{ color: isActive ? theme.accent : theme.text }}
                     >
                       {label}
@@ -92,7 +96,7 @@ export function BottomNav({ active, onChange }: Props) {
                   type="button"
                   onClick={() => onChange(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className="relative py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-200 active:scale-95"
+                  className="relative min-h-[44px] min-w-0 py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-200 active:scale-95"
                   style={{
                     background: isActive
                       ? `color-mix(in srgb, ${theme.primary} 18%, transparent)`
@@ -109,7 +113,7 @@ export function BottomNav({ active, onChange }: Props) {
                     }}
                   />
                   <span
-                    className={`text-[10px] ${isActive ? 'font-black' : 'font-semibold'}`}
+                    className={`text-[11px] leading-none whitespace-nowrap truncate max-w-full ${isActive ? 'font-black' : 'font-semibold'}`}
                     style={{ color: isActive ? theme.text : theme.textMuted }}
                   >
                     {label}
