@@ -4,6 +4,15 @@ import { Bell, Volume2, Square, Clock, Check, Copy, Sparkles, X, ChevronDown } f
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhans, getAllAdhans, playAdhanPreview, stopAdhanPreview } from '@/lib/adhans';
+import { Download as VaultDownloadIcon, CheckCircle2 as VaultSavedIcon } from 'lucide-react';
+import { SURAH_VAULT_UPDATED_EVENT, syncSurahOfflineVault } from '@/lib/surahOfflineVault';
+import {
+  isTrackOnDemandMedia,
+  isTrackSavedOffline,
+  resolveTawashihNativeAlarmMedia,
+  resolveTawashihPreviewUrls,
+  saveTrackToPermanentVault,
+} from '@/lib/tawashihMediaPolicy';
 import {
   AUTO_ROTATE_ID,
   loadAudioRotationSettings,
@@ -93,15 +102,41 @@ export function TawashihAndAdhanReminderSection({
     void stopAdhanPreview();
   }, []);
 
+  const [vaultTick, setVaultTick] = useState(0);
+  const [savingTrackId, setSavingTrackId] = useState<string | null>(null);
+
   useEffect(() => {
     const onExternalSync = () => setConfig(loadTawashihConfig());
+    const onVaultSync = () => setVaultTick((v) => v + 1);
     window.addEventListener(SYNC_EVENT_NAME, onExternalSync);
+    window.addEventListener(SURAH_VAULT_UPDATED_EVENT, onVaultSync);
+    void syncSurahOfflineVault().then(() => setVaultTick((v) => v + 1));
     return () => {
       window.removeEventListener(SYNC_EVENT_NAME, onExternalSync);
+      window.removeEventListener(SURAH_VAULT_UPDATED_EVENT, onVaultSync);
       stopLocalAudio();
       if (badgeTimerRef.current) window.clearTimeout(badgeTimerRef.current);
     };
   }, [stopLocalAudio]);
+
+  const handleSaveTrackToVault = useCallback(
+    async (track: TrackOption, silent = false) => {
+      if (!isTrackOnDemandMedia(track) || isTrackSavedOffline(track)) return;
+      setSavingTrackId(track.id);
+      const res = await saveTrackToPermanentVault(track);
+      setSavingTrackId((curr) => (curr === track.id ? null : curr));
+      setVaultTick((v) => v + 1);
+      if (res.ok) {
+        if (!silent) {
+          flashSavedBadge(`⚡ «${track.titleFa}» برای همیشه روی گوشی ذخیره شد`);
+          if (onToast) onToast(`✅ «${track.titleFa}» کامل و دائمی روی گوشی ذخیره شد.`);
+        }
+      } else if (!silent) {
+        flashSavedBadge('⚠️ برای ذخیره اولیه اتصال اینترنت را بررسی کنید');
+      }
+    },
+    [flashSavedBadge, onToast]
+  );
 
   const togglePlayTrack = (track: TrackOption, speedToUse = 1.0) => {
     if (playingTrackId === track.id) {
@@ -109,20 +144,39 @@ export function TawashihAndAdhanReminderSection({
       return;
     }
     stopLocalAudio();
-    const audio = new Audio(track.audioFile);
+    const candidates = resolveTawashihPreviewUrls(track);
+    if (candidates.length === 0) return;
+
     const validSpeed = Number.isFinite(speedToUse) && speedToUse >= 0.5 && speedToUse <= 3.0 ? speedToUse : 1.0;
-    audio.playbackRate = validSpeed;
-    audio.defaultPlaybackRate = validSpeed;
-    (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+    const audio = new Audio();
     audio.volume = 1.0;
     audioRef.current = audio;
     setPlayingTrackId(track.id);
 
-    audio.onloadedmetadata = () => { audio.playbackRate = validSpeed; };
-    audio.onplay = () => { audio.playbackRate = validSpeed; };
-    audio.onended = () => { setPlayingTrackId(null); };
-    audio.onerror = () => { setPlayingTrackId(null); };
-    audio.play().catch(() => { setPlayingTrackId(null); });
+    const tryCandidate = (idx: number) => {
+      if (audioRef.current !== audio) return;
+      if (idx >= candidates.length) {
+        setPlayingTrackId(null);
+        return;
+      }
+      audio.src = candidates[idx];
+      audio.playbackRate = validSpeed;
+      audio.defaultPlaybackRate = validSpeed;
+      (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+      audio.onloadedmetadata = () => { audio.playbackRate = validSpeed; };
+      audio.onplay = () => { audio.playbackRate = validSpeed; };
+      audio.onplaying = () => {
+        audio.playbackRate = validSpeed;
+        if (isTrackOnDemandMedia(track) && !isTrackSavedOffline(track)) {
+          void handleSaveTrackToVault(track, true);
+        }
+      };
+      audio.onended = () => { setPlayingTrackId(null); };
+      audio.onerror = () => { tryCandidate(idx + 1); };
+      audio.play().catch(() => { tryCandidate(idx + 1); });
+    };
+
+    tryCandidate(0);
   };
 
   const togglePlayMainAdhan = () => {
@@ -233,8 +287,7 @@ export function TawashihAndAdhanReminderSection({
         title: `🕌 تست آلارم وقت سحر — ${track.titleFa}`,
         body: `پخش با سرعت ${toFaDigits(testSpeed)}x (تست قفل صفحه)`,
         soundType: 'surah_chant',
-        adhanId: track.audioAdhanId,
-        audioUrl: track.audioFile,
+        ...resolveTawashihNativeAlarmMedia(track),
         durationSeconds: 0,
         volumePercent: 100,
         playbackRate: testSpeed,
@@ -840,27 +893,37 @@ export function TawashihAndAdhanReminderSection({
                   })()}
 
                   {editorTracks.map((tr) => {
+                    void vaultTick;
                     const isSelected = editingSlotCfg.trackId === tr.id;
                     const isPlaying = playingTrackId === tr.id;
+                    const isOnDemand = isTrackOnDemandMedia(tr);
+                    const isSavedOffline = !isOnDemand || isTrackSavedOffline(tr);
+                    const isSavingNow = savingTrackId === tr.id;
                     return (
                       <div
                         key={tr.id}
+                        data-tawashih-track-id={tr.id}
                         onClick={() => {
                           patchSlotInstantly(
                             editingSlot,
                             { enabled: true, mode: 'audio', trackId: tr.id },
-                            `✓ «${tr.titleFa}» جایگزین و برای ${toFaDigits(editingClock)} کوک شد`
+                            isOnDemand && !isSavedOffline
+                              ? `✓ «${tr.titleFa}» کوک شد · در حال ذخیره دائمی روی گوشی...`
+                              : `✓ «${tr.titleFa}» جایگزین و برای ${toFaDigits(editingClock)} کوک شد`
                           );
+                          if (isOnDemand && !isSavedOffline) {
+                            void handleSaveTrackToVault(tr, false);
+                          }
                         }}
                         role="button"
                         tabIndex={0}
-                        className="rounded-2xl p-3 border flex items-center justify-between gap-3 cursor-pointer transition-all active:scale-[0.99]"
+                        className="rounded-2xl p-3 border flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99]"
                         style={{
                           background: isSelected ? 'rgba(42, 39, 18, 0.55)' : 'rgba(13, 36, 31, 0.65)',
                           borderColor: isSelected ? '#FBBF24' : 'rgba(255, 255, 255, 0.08)',
                         }}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -883,14 +946,46 @@ export function TawashihAndAdhanReminderSection({
                           </div>
                         </div>
 
-                        <div
-                          className="w-5 h-5 rounded-full border flex items-center justify-center shrink-0"
-                          style={{
-                            background: isSelected ? '#FBBF24' : 'transparent',
-                            borderColor: isSelected ? '#FBBF24' : 'rgba(255,255,255,0.25)',
-                          }}
-                        >
-                          {isSelected && <Check size={12} strokeWidth={3} className="text-black" />}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isOnDemand && isSavedOffline && (
+                            <span
+                              data-tawashih-track-saved="true"
+                              className="px-2 py-0.5 rounded-lg text-[9.5px] font-black flex items-center gap-1 border"
+                              style={{
+                                background: 'rgba(16, 185, 129, 0.16)',
+                                borderColor: 'rgba(52, 211, 153, 0.38)',
+                                color: '#6EE7B7',
+                              }}
+                            >
+                              <VaultSavedIcon size={11} />
+                              <span>آفلاین</span>
+                            </span>
+                          )}
+                          {isOnDemand && !isSavedOffline && (
+                            <button
+                              type="button"
+                              data-tawashih-track-save="true"
+                              disabled={isSavingNow}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleSaveTrackToVault(tr, false);
+                              }}
+                              className="px-2 py-1 rounded-lg text-[9.5px] font-black flex items-center gap-1 disabled:opacity-60 active:scale-95"
+                              style={{ background: '#FBBF24', color: '#041512' }}
+                            >
+                              <VaultDownloadIcon size={11} />
+                              <span>{isSavingNow ? 'ذخیره...' : 'ذخیره'}</span>
+                            </button>
+                          )}
+                          <div
+                            className="w-5 h-5 rounded-full border flex items-center justify-center shrink-0"
+                            style={{
+                              background: isSelected ? '#FBBF24' : 'transparent',
+                              borderColor: isSelected ? '#FBBF24' : 'rgba(255,255,255,0.25)',
+                            }}
+                          >
+                            {isSelected && <Check size={12} strokeWidth={3} className="text-black" />}
+                          </div>
                         </div>
                       </div>
                     );

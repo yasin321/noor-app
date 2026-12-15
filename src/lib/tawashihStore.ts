@@ -1,3 +1,4 @@
+import { resolveTawashihNativeAlarmMedia } from './tawashihMediaPolicy';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhans } from '@/lib/adhans';
@@ -535,8 +536,7 @@ export async function syncAllTawashihNativeAlarms(
                   ? `یادآور پیش از ${pMeta.adhanTitleFa}`
                   : `پخش ${track.titleFa} — ${track.subtitleFa}`,
                 soundType: pCfg.before.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
-                adhanId: track.audioAdhanId,
-                audioUrl: track.audioFile,
+                ...resolveTawashihNativeAlarmMedia(track),
                 durationSeconds: 0,
                 volumePercent: pCfg.before.mode === 'notification_only' ? 0 : 100,
                 playbackRate: pCfg.before.speed || 1.0,
@@ -572,8 +572,7 @@ export async function syncAllTawashihNativeAlarms(
                   ? `یادآور تعقیبات ${pMeta.adhanTitleFa}`
                   : `${track.subtitleFa} · سرعت ${toFaDigits(pCfg.after.speed || 1)}x`,
                 soundType: pCfg.after.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
-                adhanId: track.audioAdhanId,
-                audioUrl: track.audioFile,
+                ...resolveTawashihNativeAlarmMedia(track),
                 durationSeconds: 0,
                 volumePercent: pCfg.after.mode === 'notification_only' ? 0 : 100,
                 playbackRate: pCfg.after.speed || 1.0,

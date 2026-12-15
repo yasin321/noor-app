@@ -240,13 +240,30 @@ public class AdhanForegroundService extends Service {
                 .replace(".ogg", "")
                 .trim();
 
+        String bundledShortFallbackAsset = null;
+        String defaultFullRemoteUrl = null;
         if (adhanId.equals("salawat_zarrab_esfahani") || adhanId.equals("zarrab_esfahani") || adhanId.equals("zarrab")) adhanId = "post_zarrab_esfahani";
-        else if (adhanId.equals("post_surah_waqiah") || adhanId.equals("surah_waqiah") || adhanId.equals("waqiah")) adhanId = "post_waqiah";
-        else if (adhanId.equals("post_surah_yasin") || adhanId.equals("surah_yasin") || adhanId.equals("yasin")) adhanId = "post_yasin";
-        else if (adhanId.equals("post_surah_mulk") || adhanId.equals("surah_mulk") || adhanId.equals("mulk")) adhanId = "post_mulk";
-        else if (adhanId.equals("post_surah_dhariyat") || adhanId.equals("surah_dhariyat") || adhanId.equals("dhariyat")) adhanId = "post_dhariyat";
-        else if (adhanId.equals("post_surah_rahman") || adhanId.equals("surah_rahman") || adhanId.equals("rahman")) adhanId = "post_rahman";
-        else if (adhanId.equals("post_surah_saffat") || adhanId.equals("surah_saffat") || adhanId.equals("saffat")) adhanId = "post_saffat";
+        else if (adhanId.equals("post_surah_waqiah") || adhanId.equals("surah_waqiah") || adhanId.equals("waqiah") || adhanId.equals("post_waqiah") || adhanId.equals("full_surah_056")) {
+            adhanId = "full_surah_056";
+            bundledShortFallbackAsset = "public/adhans/post_waqiah.mp3";
+            defaultFullRemoteUrl = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/56.mp3";
+        } else if (adhanId.equals("post_surah_yasin") || adhanId.equals("surah_yasin") || adhanId.equals("yasin") || adhanId.equals("post_yasin") || adhanId.equals("full_surah_036")) {
+            adhanId = "full_surah_036";
+            bundledShortFallbackAsset = "public/adhans/post_yasin.mp3";
+            defaultFullRemoteUrl = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/36.mp3";
+        } else if (adhanId.equals("post_surah_mulk") || adhanId.equals("surah_mulk") || adhanId.equals("mulk") || adhanId.equals("post_mulk") || adhanId.equals("full_surah_067")) {
+            adhanId = "full_surah_067";
+            bundledShortFallbackAsset = "public/adhans/post_mulk.mp3";
+            defaultFullRemoteUrl = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/67.mp3";
+        } else if (adhanId.equals("post_surah_dhariyat") || adhanId.equals("surah_dhariyat") || adhanId.equals("dhariyat") || adhanId.equals("post_dhariyat") || adhanId.equals("full_surah_051")) {
+            adhanId = "full_surah_051";
+            bundledShortFallbackAsset = "public/adhans/post_dhariyat.mp3";
+            defaultFullRemoteUrl = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/51.mp3";
+        } else if (adhanId.equals("post_surah_rahman") || adhanId.equals("surah_rahman") || adhanId.equals("rahman") || adhanId.equals("post_rahman") || adhanId.equals("full_surah_055")) {
+            adhanId = "full_surah_055";
+            bundledShortFallbackAsset = "public/adhans/post_rahman.mp3";
+            defaultFullRemoteUrl = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/55.mp3";
+        } else if (adhanId.equals("post_surah_saffat") || adhanId.equals("surah_saffat") || adhanId.equals("saffat")) adhanId = "post_saffat";
         else if (adhanId.equals("post_ayat_kursi") || adhanId.equals("ayatul_kursi") || adhanId.equals("kursi")) adhanId = "post_kursi";
         else if (adhanId.equals("post_dhuhr_bahjat_rizq") || adhanId.equals("dua_after_adhan") || adhanId.equals("furqan")) adhanId = "post_furqan";
         else if (adhanId.equals("post_all_tasbihat_zahra") || adhanId.equals("tasbihat_pre") || adhanId.equals("tasbihat")) adhanId = "chant_tasbihat";
@@ -255,6 +272,11 @@ public class AdhanForegroundService extends Service {
         else if (adhanId.equals("munajat_sahar") || adhanId.equals("aqim")) adhanId = "chant_aqim";
         else if (adhanId.equals("rabbana_shajarian") || adhanId.equals("rabbana") || adhanId.equals("chant_fatiha") || adhanId.equals("rabbanaghfir")) adhanId = "rabbana";
         else if (adhanId.equals("nadali_alifani") || adhanId.equals("nadali") || adhanId.equals("nad_ali")) adhanId = "nadali_alifani";
+
+        if ((audioUrl == null || !audioUrl.trim().startsWith("http")) && defaultFullRemoteUrl != null) {
+            audioUrl = defaultFullRemoteUrl;
+        }
+        final String finalBundledShortFallback = bundledShortFallbackAsset;
 
         boolean isPreOrPostChantOrSurah =
                 adhanId.startsWith("full_surah_") ||
@@ -356,9 +378,11 @@ public class AdhanForegroundService extends Service {
                 boolean usingRemoteStream = false;
                 if (!loaded && audioUrl != null && (audioUrl.startsWith("http://") || audioUrl.startsWith("https://"))) {
                     try {
-                        mp.setDataSource(audioUrl.trim());
+                        String remoteUrl = audioUrl.trim();
+                        mp.setDataSource(remoteUrl);
                         loaded = true;
                         usingRemoteStream = true;
+                        cacheRemoteAudioInBackground(adhanId, remoteUrl);
                     } catch (Exception ignored) {}
                 }
 
@@ -444,9 +468,11 @@ public class AdhanForegroundService extends Service {
                     }
                 };
 
-                final String offlineEmergencyAsset = isPreOrPostChantOrSurah
-                        ? "public/adhans/rabbana.mp3"
-                        : "public/adhans/ahlolbait_01.mp3";
+                final String offlineEmergencyAsset = finalBundledShortFallback != null
+                        ? finalBundledShortFallback
+                        : (isPreOrPostChantOrSurah
+                                ? "public/adhans/rabbana.mp3"
+                                : "public/adhans/ahlolbait_01.mp3");
 
                 if (usingRemoteStream) {
                     final boolean[] streamHandled = new boolean[]{false};
@@ -500,6 +526,71 @@ public class AdhanForegroundService extends Service {
                 stopAlarmAndCloseUi();
             }
         }
+    }
+
+    private void cacheRemoteAudioInBackground(final String assetId, final String remoteUrl) {
+        if (assetId == null || remoteUrl == null) return;
+        final String safeId = assetId.replaceAll("[^a-zA-Z0-9_-]", "");
+        if (safeId.isEmpty() || !remoteUrl.startsWith("http")) return;
+        final File downloadedDir = new File(getFilesDir(), "adhans");
+        final File targetFile = new File(downloadedDir, safeId + ".mp3");
+        if (targetFile.exists() && targetFile.length() > 16384L) return;
+
+        Thread t = new Thread(() -> {
+            java.net.HttpURLConnection conn = null;
+            File tmpFile = null;
+            try {
+                if (!downloadedDir.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    downloadedDir.mkdirs();
+                }
+                tmpFile = new File(downloadedDir, safeId + ".mp3.dl");
+                conn = (java.net.HttpURLConnection) new java.net.URL(remoteUrl).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(45000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+                int code = conn.getResponseCode();
+                if (code >= 200 && code < 300) {
+                    long total = 0L;
+                    try (java.io.InputStream in = conn.getInputStream();
+                         java.io.FileOutputStream out = new java.io.FileOutputStream(tmpFile)) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                            total += n;
+                        }
+                        out.flush();
+                    }
+                    if (total > 16384L) {
+                        if (targetFile.exists()) {
+                            //noinspection ResultOfMethodCallIgnored
+                            targetFile.delete();
+                        }
+                        //noinspection ResultOfMethodCallIgnored
+                        tmpFile.renameTo(targetFile);
+                    } else if (tmpFile.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        tmpFile.delete();
+                    }
+                } else if (tmpFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                }
+            } catch (Exception ignored) {
+                if (tmpFile != null && tmpFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmpFile.delete();
+                }
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Exception ignored) {}
+                }
+            }
+        }, "NoorAudioAutoCache-" + safeId);
+        t.setDaemon(true);
+        t.start();
     }
 
     private void triggerShortVibration() {
