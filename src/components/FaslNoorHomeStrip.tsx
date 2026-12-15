@@ -15,7 +15,10 @@ import {
   Eye,
   Flame,
   Moon,
+  Share2,
+  Gift,
 } from 'lucide-react';
+import { shareRamadanStoryCard, shareNoorGiftInvite } from '@/lib/ramadanStoryCard';
 import { useTheme } from '@/hooks/useTheme';
 import { HIJRI_OFFSET_CHANGED_EVENT } from '@/lib/hijriCalendar';
 import { toFaDigits } from '@/lib/jalali';
@@ -40,6 +43,7 @@ import {
   markRamadanHabit,
   getLitRamadanLanternDays,
   computeRamadanIftarSuhoorStatus,
+  isPreIftarGoldenWindow,
   getRamadanPreviewPreset,
   setRamadanPreviewPreset,
   resolveRamadanPreviewDate,
@@ -86,6 +90,7 @@ export function FaslNoorHomeStrip({
   const [, setTick] = useState(0);
   const [showModal, setShowModal] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -127,7 +132,12 @@ export function FaslNoorHomeStrip({
   if (!cfg.showHomeStrip) return null;
 
   const effectiveDate = resolveRamadanPreviewDate(now, previewPreset);
-  const phaseCtx = resolveRamadanPhaseContext(effectiveDate);
+  const phaseCtx = resolveRamadanPhaseContext(
+    effectiveDate,
+    undefined,
+    previewPreset === 'live' ? times?.maghrib : undefined
+  );
+  const isGoldenIftar = (phaseCtx.phase === 'ramadan' || phaseCtx.phase === 'qadr') && isPreIftarGoldenWindow(now, times);
   const journey = getFaslNoorJourneyStatus(effectiveDate);
   const occasions = getDayOccasions(effectiveDate);
   const dailyDua = getDailyRecommendedDua(effectiveDate);
@@ -178,6 +188,8 @@ export function FaslNoorHomeStrip({
       ? 'radial-gradient(circle at 14% 16%, rgba(251, 191, 36, 0.28), transparent 52%), radial-gradient(circle at 86% 84%, rgba(99, 102, 241, 0.26), transparent 55%), linear-gradient(145deg, rgba(16, 20, 48, 0.96) 0%, rgba(7, 11, 26, 0.98) 100%)'
       : journey.isMourning
       ? 'radial-gradient(circle at 12% 18%, rgba(185, 28, 28, 0.24), transparent 55%), linear-gradient(145deg, rgba(36, 12, 16, 0.94) 0%, rgba(14, 7, 10, 0.97) 100%)'
+      : isGoldenIftar
+      ? 'radial-gradient(circle at 15% 15%, rgba(251, 146, 60, 0.34), transparent 55%), radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.22), transparent 56%), linear-gradient(145deg, rgba(45, 24, 34, 0.96) 0%, rgba(16, 14, 24, 0.98) 100%)'
       : isInRamadan
       ? 'radial-gradient(circle at 12% 14%, rgba(251, 191, 36, 0.26), transparent 52%), radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.26), transparent 56%), linear-gradient(145deg, rgba(9, 46, 38, 0.96) 0%, rgba(4, 20, 17, 0.98) 100%)'
       : isThreshold
@@ -658,7 +670,29 @@ export function FaslNoorHomeStrip({
                   >
                     گوش دادن
                   </button>
+                  <button
+                    type="button"
+                    data-ramadan-story-share-btn="true"
+                    onClick={async () => {
+                      const res = await shareRamadanStoryCard({
+                        eyebrowFa: isInRamadan ? `روز ${toFaDigits(phaseCtx.ramadanDay)} رمضان · جزء ${toFaDigits(juzMicroAyah.juz)}` : 'آیه نور امروز · وقت سحر',
+                        badgeFa: `سوره ${juzMicroAyah.surahFa} · آیه ${toFaDigits(juzMicroAyah.ayahNum)}`,
+                        arabic: juzMicroAyah.arabic,
+                        translationFa: juzMicroAyah.translationFa,
+                        reflectionFa: juzMicroAyah.reflectionFa,
+                      });
+                      setShareFeedback(res === 'downloaded' ? '✨ تصویر استوری ذخیره شد' : '✨ کارت استوری آماده ارسال شد');
+                      window.setTimeout(() => setShareFeedback(null), 3000);
+                    }}
+                    className="py-2 px-3 rounded-xl border text-[10.5px] font-black text-emerald-100 border-emerald-300/30 bg-emerald-500/15 flex items-center gap-1 active:scale-95"
+                  >
+                    <Share2 size={12} />
+                    <span>استوری</span>
+                  </button>
                 </div>
+                {shareFeedback && (
+                  <p className="text-[10.5px] font-black text-amber-200 text-center pt-0.5">{shareFeedback}</p>
+                )}
               </div>
 
               {/* کارت دعای اختصاصی امروز (در رمضان دقیقاً دعای روز ۱..۳۰) */}
@@ -720,54 +754,91 @@ export function FaslNoorHomeStrip({
                 )}
               </div>
 
-              {/* باغ ۳۰ فانوس رمضان (بدون جریمه و استرس) */}
+              {/* باغ ۳۰ فانوس رمضان به تفکیک ۳ دهه (رحمت، مغفرت، رهایی) */}
               <div
                 data-ramadan-30-lanterns="true"
-                className="p-3 rounded-2xl border space-y-2"
+                className="p-3 rounded-2xl border space-y-2.5"
                 style={{ background: theme.surfaceAlt, borderColor: theme.border }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-black text-app">🏮 باغ ۳۰ فانوس رمضان (بدون استرس)</p>
-                  <span className="text-[10px] font-bold text-muted">
+                  <p className="text-xs font-black text-app">🏮 باغ ۳۰ فانوس رمضان</p>
+                  <span className="text-[10px] font-bold text-amber-300">
                     {toFaDigits(litLanternDays.size)} از ۳۰ روشن
                   </span>
                 </div>
-                <div className="grid grid-cols-10 gap-1">
-                  {Array.from({ length: 30 }, (_, idx) => {
-                    const dayNum = idx + 1;
-                    const isLit = litLanternDays.has(dayNum);
-                    const isTodayDay = phaseCtx.ramadanDay === dayNum;
-                    const isQadr = dayNum === 19 || dayNum === 21 || dayNum === 23;
-                    return (
-                      <div
-                        key={dayNum}
-                        title={`روز ${toFaDigits(dayNum)} رمضان`}
-                        className="h-6 rounded-lg flex items-center justify-center text-[9.5px] font-black border"
-                        style={{
-                          background: isLit
-                            ? 'rgba(251, 191, 36, 0.28)'
-                            : isTodayDay
-                            ? 'rgba(16, 185, 129, 0.25)'
-                            : 'rgba(255, 255, 255, 0.04)',
-                          borderColor: isLit
-                            ? '#FBBF24'
-                            : isQadr
-                            ? 'rgba(167, 139, 250, 0.55)'
-                            : isTodayDay
-                            ? '#34D399'
-                            : 'rgba(255, 255, 255, 0.1)',
-                          color: isLit ? '#FEF08A' : isQadr ? '#DDD6FE' : 'rgba(255,255,255,0.65)',
-                        }}
-                      >
-                        {toFaDigits(dayNum)}
-                      </div>
-                    );
-                  })}
-                </div>
+                {[
+                  { label: 'دهه رحمت (۱ تا ۱۰)', start: 1 },
+                  { label: 'دهه مغفرت (۱۱ تا ۲۰)', start: 11 },
+                  { label: 'دهه رهایی و قدر (۲۱ تا ۳۰)', start: 21 },
+                ].map((dec) => (
+                  <div key={dec.start} className="space-y-1">
+                    <div className="text-[9.5px] font-bold text-muted">{dec.label}</div>
+                    <div className="grid grid-cols-10 gap-1">
+                      {Array.from({ length: 10 }, (_, idx) => {
+                        const dayNum = dec.start + idx;
+                        const isLit = litLanternDays.has(dayNum);
+                        const isTodayDay = phaseCtx.ramadanDay === dayNum;
+                        const isQadr = dayNum === 19 || dayNum === 21 || dayNum === 23;
+                        return (
+                          <div
+                            key={dayNum}
+                            title={`روز ${toFaDigits(dayNum)} رمضان`}
+                            className="h-6 rounded-lg flex items-center justify-center text-[9.5px] font-black border"
+                            style={{
+                              background: isLit
+                                ? 'radial-gradient(circle, rgba(251,191,36,0.42) 0%, rgba(245,158,11,0.2) 100%)'
+                                : isTodayDay
+                                ? 'rgba(16, 185, 129, 0.25)'
+                                : 'rgba(255, 255, 255, 0.04)',
+                              borderColor: isLit
+                                ? '#FBBF24'
+                                : isQadr
+                                ? 'rgba(167, 139, 250, 0.6)'
+                                : isTodayDay
+                                ? '#34D399'
+                                : 'rgba(255, 255, 255, 0.1)',
+                              color: isLit ? '#FEF08A' : isQadr ? '#DDD6FE' : 'rgba(255,255,255,0.65)',
+                              boxShadow: isLit ? '0 0 8px rgba(251, 191, 36, 0.35)' : undefined,
+                            }}
+                          >
+                            {toFaDigits(dayNum)}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
                 <p className="text-[9.5px] text-muted">
-                  با انجام حتی یک کار (روزه، ۱ آیه، دعای روز یا پلی‌لیست) فانوس آن روز روشن می‌شود.
+                  با انجام حتی یک کار (روزه، ۱ آیه، دعای روز یا پلی‌لیست) فانوس آن روز بدون استرس روشن می‌شود.
                 </p>
               </div>
+
+              {/* کارت هدیه وقت سحر به خانواده و دوستان (فرهنگ معرفی رایگان) */}
+              <button
+                type="button"
+                data-ramadan-gift-invite-btn="true"
+                onClick={async () => {
+                  const res = await shareNoorGiftInvite();
+                  setShareFeedback(res === 'shared' ? '🎁 دعوت‌نامه با موفقیت ارسال شد' : '🎁 متن دعوت‌نامه کپی شد؛ برای عزیزانت بفرست');
+                  window.setTimeout(() => setShareFeedback(null), 3200);
+                }}
+                className="w-full p-3 rounded-2xl border flex items-center justify-between gap-2 text-right active:scale-[0.99]"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.12) 0%, rgba(16, 185, 129, 0.12) 100%)',
+                  borderColor: 'rgba(251, 191, 36, 0.32)',
+                }}
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+                    <Gift size={13} className="shrink-0" />
+                    <span className="truncate">هدیه «وقت سحر» به خانواده و دوستان</span>
+                  </p>
+                  <p className="text-[10px] text-emerald-100/80 mt-0.5">
+                    کاملاً رایگان و بدون تبلیغ · یک هدیه نورانی برای ماه رمضان
+                  </p>
+                </div>
+                <ChevronLeft size={15} className="text-amber-300 shrink-0" />
+              </button>
 
               {/* کارت پیگیری نرم روزه‌داری */}
               <div

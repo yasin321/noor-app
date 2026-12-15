@@ -227,9 +227,16 @@ export interface RamadanPhaseContext {
 
 export function resolveRamadanPhaseContext(
   date: Date = new Date(),
-  offsetDays: number = getHijriOffsetDays()
+  offsetDays: number = getHijriOffsetDays(),
+  maghribClock?: string
 ): RamadanPhaseContext {
-  const hp = getHijriParts(date, offsetDays);
+  const maghribMin = parseClockMinutes(maghribClock);
+  const isAfterMaghrib =
+    maghribMin !== null && date.getHours() * 60 + date.getMinutes() >= maghribMin;
+  const effectiveDate = isAfterMaghrib
+    ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, date.getHours(), date.getMinutes(), date.getSeconds())
+    : date;
+  const hp = getHijriParts(effectiveDate, offsetDays);
   if (hp.hm === 9) {
     const rDay = Math.min(30, Math.max(1, hp.hd));
     const isQadr = rDay === 19 || rDay === 21 || rDay === 23;
@@ -474,4 +481,14 @@ export function computeRamadanIftarSuhoorStatus(
     remainingMinutes: remToFajr % 60,
     progressPercent: pct,
   };
+}
+
+export function isPreIftarGoldenWindow(
+  now: Date,
+  times?: { fajr?: string; maghrib?: string }
+): boolean {
+  const status = computeRamadanIftarSuhoorStatus(now, times);
+  if (!status || status.targetType !== 'iftar') return false;
+  const totalRemMin = status.remainingHours * 60 + status.remainingMinutes;
+  return totalRemMin > 0 && totalRemMin <= 30;
 }
