@@ -103,7 +103,7 @@ export function TawashihAndAdhanReminderSection({
   }, []);
 
   const [vaultTick, setVaultTick] = useState(0);
-  const [savingTrackId, setSavingTrackId] = useState<string | null>(null);
+  const [savingTrackIds, setSavingTrackIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     const onExternalSync = () => setConfig(loadTawashihConfig());
@@ -122,9 +122,9 @@ export function TawashihAndAdhanReminderSection({
   const handleSaveTrackToVault = useCallback(
     async (track: TrackOption, silent = false) => {
       if (!isTrackOnDemandMedia(track) || isTrackSavedOffline(track)) return;
-      setSavingTrackId(track.id);
+      setSavingTrackIds((prev) => { const next = new Set(prev); next.add(track.id); return next; });
       const res = await saveTrackToPermanentVault(track);
-      setSavingTrackId((curr) => (curr === track.id ? null : curr));
+      setSavingTrackIds((prev) => { const next = new Set(prev); next.delete(track.id); return next; });
       setVaultTick((v) => v + 1);
       if (res.ok) {
         if (!silent) {
@@ -898,7 +898,7 @@ export function TawashihAndAdhanReminderSection({
                     const isPlaying = playingTrackId === tr.id;
                     const isOnDemand = isTrackOnDemandMedia(tr);
                     const isSavedOffline = !isOnDemand || isTrackSavedOffline(tr);
-                    const isSavingNow = savingTrackId === tr.id;
+                    const isSavingNow = savingTrackIds.has(tr.id);
                     return (
                       <div
                         key={tr.id}

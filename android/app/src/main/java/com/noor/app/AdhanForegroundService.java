@@ -12,6 +12,8 @@ import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
 import android.media.RingtoneManager;
@@ -40,6 +42,14 @@ public class AdhanForegroundService extends Service {
     private PowerManager.WakeLock wakeLock;
     private BroadcastReceiver hardwareStopReceiver = null;
     private long alarmStartElapsedMs = 0L;
+    private AudioManager audioManager = null;
+    private AudioFocusRequest audioFocusRequest = null;
+    private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focusChange -> {
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
+                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            stopAlarmAndCloseUi();
+        }
+    };
 
     public static void killActivePlayer(Context ctx) {
         synchronized (PLAYER_LOCK) {
@@ -513,10 +523,12 @@ public class AdhanForegroundService extends Service {
                         fallbackToOfflineAsset.run();
                         return true;
                     });
+                    requestAlarmAudioFocus();
                     // نگهبان ۱۰ ثانیه‌ای: اگر اینترنت ضعیف یا قطع بود، آلارم بی‌صدا نماند
                     stopHandler.postDelayed(fallbackToOfflineAsset, 10000L);
                     mp.prepareAsync();
                 } else {
+                    requestAlarmAudioFocus();
                     mp.prepare();
                     applyRateAndStart.run();
                 }
@@ -606,8 +618,52 @@ public class AdhanForegroundService extends Service {
         } catch (Exception ignored) {}
     }
 
+    private void requestAlarmAudioFocus() {
+        try {
+            if (audioManager == null) {
+                audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            }
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build();
+                audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(attrs)
+                        .setAcceptsDelayedFocusGain(false)
+                        .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                        .build();
+                audioManager.requestAudioFocus(audioFocusRequest);
+            } else {
+                //noinspection deprecation
+                audioManager.requestAudioFocus(
+                        audioFocusChangeListener,
+                        AudioManager.STREAM_ALARM,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                );
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void abandonAlarmAudioFocus() {
+        try {
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest != null) {
+                    audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                    audioFocusRequest = null;
+                }
+            } else {
+                //noinspection deprecation
+                audioManager.abandonAudioFocus(audioFocusChangeListener);
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void stopAlarmAndCloseUi() {
         unregisterHardwareStopReceiver();
+        abandonAlarmAudioFocus();
         killActivePlayer(this);
         releaseWakeLocks();
         try {
@@ -660,6 +716,7 @@ public class AdhanForegroundService extends Service {
     @Override
     public void onDestroy() {
         unregisterHardwareStopReceiver();
+        abandonAlarmAudioFocus();
         killActivePlayer(this);
         releaseWakeLocks();
         super.onDestroy();
