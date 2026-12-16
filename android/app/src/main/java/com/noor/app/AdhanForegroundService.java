@@ -523,12 +523,14 @@ public class AdhanForegroundService extends Service {
                         fallbackToOfflineAsset.run();
                         return true;
                     });
-                    requestAlarmAudioFocus();
+                    NoorMediaSessionService.pauseIfPlaying(this);
+        requestAlarmAudioFocus();
                     // نگهبان ۱۰ ثانیه‌ای: اگر اینترنت ضعیف یا قطع بود، آلارم بی‌صدا نماند
                     stopHandler.postDelayed(fallbackToOfflineAsset, 10000L);
                     mp.prepareAsync();
                 } else {
-                    requestAlarmAudioFocus();
+                    NoorMediaSessionService.pauseIfPlaying(this);
+        requestAlarmAudioFocus();
                     mp.prepare();
                     applyRateAndStart.run();
                 }

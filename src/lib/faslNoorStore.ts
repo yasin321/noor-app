@@ -204,6 +204,10 @@ export function buildFaslNoorScheduledOccurrences(
       if (nextId > FASL_ALARM_ID_MAX) break;
 
       const prayerLabel = FASL_PRAYER_OPTIONS.find((x) => x.key === pk)?.labelFa || pk;
+      const fullNotificationBody =
+        monthKey === 'ramadan'
+          ? `${toFaDigits(mCfg.delayMinutes)} دقیقه پس از اذان ${prayerLabel}\n\n${dua.arabic}\n\n${dua.persian}`
+          : `${toFaDigits(mCfg.delayMinutes)} دقیقه پس از اذان ${prayerLabel} — ${dua.persian.slice(0, 120)}`;
       results.push({
         alarmId: nextId++,
         triggerAtMillis: triggerDate.getTime(),
@@ -211,7 +215,7 @@ export function buildFaslNoorScheduledOccurrences(
         hijriDay: hp.hd,
         prayerKey: pk,
         title: `🌙 ${dua.titleFa}`,
-        body: `${toFaDigits(mCfg.delayMinutes)} دقیقه پس از اذان ${prayerLabel} — ${dua.persian.slice(0, 120)}`,
+        body: fullNotificationBody,
         soundType: mCfg.deliveryMode === 'silent_notif' || !dua.audioTrackId ? 'silent' : 'surah_chant',
         adhanId: dua.audioTrackId || 'silent',
         durationSeconds: 0,
@@ -244,4 +248,22 @@ export function buildFaslNoorScheduledOccurrences(
   }
 
   return results;
+}
+
+export function setQuietRamadanDailyDuaNotif(
+  enabled: boolean,
+  prayerKey: 'dhuhr' | 'fajr' = 'dhuhr',
+  delayMinutes: FaslDelayMinutes = 15
+): FaslNoorConfig {
+  const current = loadFaslNoorConfig();
+  return saveFaslNoorConfig({
+    masterEnabled: enabled ? true : current.masterEnabled,
+    ramadan: {
+      ...current.ramadan,
+      enabled,
+      prayers: [prayerKey],
+      delayMinutes,
+      deliveryMode: 'silent_notif',
+    },
+  });
 }

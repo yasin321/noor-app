@@ -42,9 +42,10 @@ describe('PR #8 Permanent On-Device Surah Offline Vault (Zero APK Bloat)', () =>
 
   it('wires both QuranPlaylistSection and QuranAndMuhasabaModal to the permanent on-device vault', () => {
     const plSrc = fs.readFileSync(path.resolve('src/components/QuranPlaylistSection.tsx'), 'utf8');
+    const engSrc = fs.readFileSync(path.resolve('src/lib/quranPlaylistEngine.ts'), 'utf8');
     const qmSrc = fs.readFileSync(path.resolve('src/components/QuranAndMuhasabaModal.tsx'), 'utf8');
 
-    expect(plSrc).toContain('resolveLocalFirstTrackUrls');
+    expect(engSrc).toContain('resolveLocalFirstTrackUrls');
     expect(plSrc).toContain('downloadAllCuratedSurahsToVault');
     expect(plSrc).toContain('data-surah-vault-bar="true"');
     expect(qmSrc).toContain('getSavedSurahPlayableUrl');

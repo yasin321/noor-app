@@ -58,9 +58,11 @@ describe('PR #7 Global Quality: Exact 30s Adhan, Fast Surah/Playlist Failover, C
     expect(urls[1]).toContain('quranicaudio.com');
 
     const plSrc = fs.readFileSync(path.resolve('src/components/QuranPlaylistSection.tsx'), 'utf8');
+    const engSrc = fs.readFileSync(path.resolve('src/lib/quranPlaylistEngine.ts'), 'utf8');
     const qmSrc = fs.readFileSync(path.resolve('src/components/QuranAndMuhasabaModal.tsx'), 'utf8');
-    expect(plSrc).toContain('stallTimerRef');
-    expect(plSrc).not.toContain('try { el.load(); } catch {}');
+    expect(plSrc).toContain('quranPlaylistEngine');
+    expect(engSrc).toContain('stallTimer');
+    expect(engSrc).not.toContain('try { el.load(); } catch {}');
     expect(qmSrc).toContain('ayahStallTimerRef');
     expect(qmSrc).not.toContain('try { player.load(); } catch {}');
     expect(qmSrc).toContain('https://everyayah.com/data/Alafasy_64kbps/');
