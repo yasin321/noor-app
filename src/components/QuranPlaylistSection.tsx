@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
   Play,
   Pause,
@@ -36,7 +36,16 @@ import { useTheme } from '@/hooks/useTheme';
 import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 import { toFaDigits } from '@/lib/jalali';
 import { NoorAlarm } from '@/lib/reminderService';
-import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
+import {
+  getPlaylistEngineSnapshot,
+  subscribePlaylistEngine,
+  playPlaylistTrack,
+  stopPlaylistEngine,
+  togglePlaylistPlayPause,
+  armPlaylistSleepTimer,
+  setPlaylistEngineRate,
+  setPlaylistEngineStatusMessage,
+} from '@/lib/quranPlaylistEngine';
 import {
   QURAN_PLAYLISTS_CHANGED_EVENT,
   CURATED_PLAYLIST_SURAH_NUMBERS,
@@ -95,16 +104,7 @@ function formatClock(sec: number): string {
   return `${toFaDigits(String(m).padStart(2, '0'))}:${toFaDigits(String(s).padStart(2, '0'))}`;
 }
 
-function applyNaturalRate(el: HTMLAudioElement, rate: number): void {
-  const safe = Number.isFinite(rate) && rate >= 0.5 && rate <= 2.5 ? rate : 1;
-  try {
-    el.defaultPlaybackRate = safe;
-    el.playbackRate = safe;
-    const ext = el as HTMLAudioElement & { preservesPitch?: boolean; webkitPreservesPitch?: boolean };
-    if ('preservesPitch' in ext) ext.preservesPitch = true;
-    if ('webkitPreservesPitch' in ext) ext.webkitPreservesPitch = true;
-  } catch {}
-}
+
 
 export function QuranPlaylistSection() {
   const { theme } = useTheme();
@@ -129,84 +129,41 @@ export function QuranPlaylistSection() {
     total: CURATED_PLAYLIST_SURAH_NUMBERS.length,
   });
 
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isBuffering, setIsBuffering] = useState(false);
-  const [currentTrackIdx, setCurrentTrackIdx] = useState(0);
-  const [currentRepeatIdx, setCurrentRepeatIdx] = useState(1);
-  const [currentTimeSec, setCurrentTimeSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(0);
-  const [gapCountdown, setGapCountdown] = useState(0);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [sleepRemainingSec, setSleepRemainingSec] = useState<number>(0);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const gapTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const sleepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const sessionTokenRef = useRef(0);
-  const activePlaylistRef = useRef<QuranPlaylist>(activePlaylist);
-  activePlaylistRef.current = activePlaylist;
-
-  const ensureAudioElement = useCallback((): HTMLAudioElement => {
-    if (!audioRef.current) {
-      const el = new Audio();
-      el.preload = 'auto';
-      audioRef.current = el;
-    }
-    return audioRef.current;
-  }, []);
-
-  const clearTimers = useCallback(() => {
-    if (gapTimerRef.current) {
-      clearInterval(gapTimerRef.current);
-      gapTimerRef.current = null;
-    }
-    if (stallTimerRef.current) {
-      clearTimeout(stallTimerRef.current);
-      stallTimerRef.current = null;
-    }
-    if (sleepTimerRef.current) {
-      clearInterval(sleepTimerRef.current);
-      sleepTimerRef.current = null;
-    }
-    setGapCountdown(0);
-    setSleepRemainingSec(0);
-  }, []);
-
-  const stopPlayback = useCallback(
-    (msg?: string) => {
-      sessionTokenRef.current += 1;
-      releaseGlobalAudioChannel('quran_playlist');
-      clearTimers();
-      if (audioRef.current) {
-        try {
-          audioRef.current.onended = null;
-          audioRef.current.onerror = null;
-          audioRef.current.ontimeupdate = null;
-          audioRef.current.onloadedmetadata = null;
-          audioRef.current.onplaying = null;
-          audioRef.current.pause();
-          audioRef.current.removeAttribute('src');
-          audioRef.current.load();
-        } catch {}
-      }
-      setIsPlaying(false);
-      setIsPaused(false);
-      setIsBuffering(false);
-      setCurrentTimeSec(0);
-      setDurationSec(0);
-      if (msg) setStatusMessage(msg);
-      try {
-        if ('mediaSession' in navigator) {
-          navigator.mediaSession.playbackState = 'none';
-        }
-      } catch {}
-    },
-    [clearTimers]
+  const engineSnap = useSyncExternalStore(
+    subscribePlaylistEngine,
+    getPlaylistEngineSnapshot,
+    getPlaylistEngineSnapshot
   );
 
-  useEffect(() => () => stopPlayback(), [stopPlayback]);
+  // همگام‌سازی خودکار با پلی‌لیستی که همین الان در پس‌زمینه در حال پخش است
+  useEffect(() => {
+    if (engineSnap.isPlaying && engineSnap.playlistId && playlists.some((p) => p.id === engineSnap.playlistId)) {
+      setActiveId(engineSnap.playlistId);
+    }
+  }, [engineSnap.isPlaying, engineSnap.playlistId]);
+
+  const isViewingActiveEngine = Boolean(activePlaylist && engineSnap.playlistId === activePlaylist.id);
+  const isPlaying = isViewingActiveEngine && engineSnap.isPlaying;
+  const isPaused = isViewingActiveEngine && engineSnap.isPaused;
+  const isBuffering = isViewingActiveEngine && engineSnap.isBuffering;
+  const currentTrackIdx = isViewingActiveEngine ? engineSnap.trackIndex : 0;
+  const currentRepeatIdx = isViewingActiveEngine ? engineSnap.repeatIndex : 1;
+  const currentTimeSec = isViewingActiveEngine ? engineSnap.currentTimeSec : 0;
+  const durationSec = isViewingActiveEngine ? engineSnap.durationSec : 0;
+  const gapCountdown = isViewingActiveEngine ? engineSnap.gapCountdown : 0;
+  const sleepRemainingSec = isViewingActiveEngine ? engineSnap.sleepRemainingSec : 0;
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const statusMessage = localNotice || (isViewingActiveEngine ? engineSnap.statusMessage : null);
+  const setStatusMessage = useCallback((msg: string | null) => {
+    setLocalNotice(msg);
+    setPlaylistEngineStatusMessage(msg);
+  }, []);
+  const setCurrentTrackIdx = useCallback((_idx: number) => {}, []);
+
+  const stopPlayback = useCallback((msg?: string) => {
+    stopPlaylistEngine(msg);
+    if (msg !== undefined) setLocalNotice(msg);
+  }, []);
 
   useEffect(() => {
     const onSync = () => setPlaylists(loadQuranPlaylists());
@@ -221,291 +178,37 @@ export function QuranPlaylistSection() {
   }, []);
 
   useEffect(() => {
-    if (audioRef.current && activePlaylist) {
-      applyNaturalRate(audioRef.current, activePlaylist.speed);
+    if (activePlaylist && engineSnap.isPlaying && engineSnap.playlistId === activePlaylist.id) {
+      setPlaylistEngineRate(activePlaylist.speed);
     }
-  }, [activePlaylist?.speed]);
+  }, [activePlaylist?.speed, activePlaylist?.id, engineSnap.isPlaying, engineSnap.playlistId]);
 
   const startTrackAt = useCallback(
-    (trackIdx: number, repeatIdx: number, urlAttempt = 0) => {
-      const pl = activePlaylistRef.current;
-      if (!pl || pl.surahNumbers.length === 0) {
-        stopPlayback('ابتدا حداقل یک سوره یا دعا به پلی‌لیست اضافه کنید.');
-        return;
-      }
-
-      const safeIdx = Math.max(0, Math.min(pl.surahNumbers.length - 1, trackIdx));
-      const trackId = pl.surahNumbers[safeIdx];
-      const trackInfo = getPlaylistTrackLabel(trackId);
-      const { urls } = resolveLocalFirstTrackUrls(pl.reciterId, trackId);
-      const targetUrl = urls[urlAttempt];
-
-      if (!targetUrl) {
-        const nextStep = computeNextPlaybackStep({ trackIndex: safeIdx, repeatIndex: repeatIdx }, pl);
-        if (nextStep.action === 'stop') {
-          stopPlayback('اتصال به سرور تلاوت برقرار نشد؛ می‌توانید از بسته ۱۰۰٪ آفلاین استفاده کنید.');
-        } else {
-          setStatusMessage(`عبور از ${trackInfo.titleFa} و رفتن به مورد بعدی...`);
-          startTrackAt(nextStep.trackIndex, nextStep.repeatIndex, 0);
-        }
-        return;
-      }
-
-      sessionTokenRef.current += 1;
-      const myToken = sessionTokenRef.current;
-
-      if (gapTimerRef.current) {
-        clearInterval(gapTimerRef.current);
-        gapTimerRef.current = null;
-      }
-      setGapCountdown(0);
-
-      claimGlobalAudioChannel('quran_playlist', () => stopPlayback());
-      const el = ensureAudioElement();
-      el.onended = null;
-      el.onerror = null;
-      el.ontimeupdate = null;
-      el.onloadedmetadata = null;
-      el.onplaying = null;
-      try { el.pause(); } catch {}
-
-      el.src = targetUrl;
-      applyNaturalRate(el, pl.speed);
-
-      setCurrentTrackIdx(safeIdx);
-      setCurrentRepeatIdx(repeatIdx);
-      setCurrentTimeSec(0);
-      setDurationSec(0);
-      setIsPlaying(true);
-      setIsPaused(false);
-      setIsBuffering(true);
-      setStatusMessage(null);
-
-      el.onloadedmetadata = () => {
-        if (myToken !== sessionTokenRef.current) return;
-        applyNaturalRate(el, activePlaylistRef.current.speed);
-        if (Number.isFinite(el.duration)) setDurationSec(el.duration);
-      };
-
-      el.onplaying = () => {
-        if (myToken !== sessionTokenRef.current) return;
-        if (stallTimerRef.current) {
-          clearTimeout(stallTimerRef.current);
-          stallTimerRef.current = null;
-        }
-        setIsBuffering(false);
-        applyNaturalRate(el, activePlaylistRef.current.speed);
-        if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId)) {
-          void downloadSurahToDeviceVault(trackId, activePlaylistRef.current.reciterId).then((r) => {
-            if (r.ok) setSavedSurahNums(getSavedCuratedSurahNumbers());
-          });
-        }
-      };
-
-      el.ontimeupdate = () => {
-        if (myToken !== sessionTokenRef.current) return;
-        setCurrentTimeSec(el.currentTime || 0);
-        if (Number.isFinite(el.duration) && el.duration > 0) setDurationSec(el.duration);
-      };
-
-      el.onerror = () => {
-        if (myToken !== sessionTokenRef.current) return;
-        setIsBuffering(false);
-        if (urlAttempt + 1 < urls.length) {
-          startTrackAt(safeIdx, repeatIdx, urlAttempt + 1);
-        } else {
-          const nextStep = computeNextPlaybackStep(
-            { trackIndex: safeIdx, repeatIndex: repeatIdx },
-            activePlaylistRef.current
-          );
-          if (nextStep.action === 'stop') {
-            stopPlayback('عدم دسترسی به اینترنت برای فایل آنلاین؛ برای پخش بدون اینترنت از «⚡ بسته ۱۰۰٪ آفلاین» استفاده کنید.');
-          } else {
-            startTrackAt(nextStep.trackIndex, nextStep.repeatIndex, 0);
-          }
-        }
-      };
-
-      el.onended = () => {
-        if (myToken !== sessionTokenRef.current) return;
-        const latest = activePlaylistRef.current;
-        const step = computeNextPlaybackStep({ trackIndex: safeIdx, repeatIndex: repeatIdx }, latest);
-        if (step.action === 'stop') {
-          stopPlayback('✨ پخش کل پلی‌لیست با موفقیت تمام شد و خودکار قطع گردید.');
-          return;
-        }
-        const gap = latest.gapSeconds;
-        if (gap > 0) {
-          let left = gap;
-          setGapCountdown(left);
-          gapTimerRef.current = setInterval(() => {
-            if (myToken !== sessionTokenRef.current) {
-              if (gapTimerRef.current) clearInterval(gapTimerRef.current);
-              return;
-            }
-            left -= 1;
-            if (left <= 0) {
-              if (gapTimerRef.current) {
-                clearInterval(gapTimerRef.current);
-                gapTimerRef.current = null;
-              }
-              setGapCountdown(0);
-              startTrackAt(step.trackIndex, step.repeatIndex, 0);
-            } else {
-              setGapCountdown(left);
-            }
-          }, 1000);
-        } else {
-          startTrackAt(step.trackIndex, step.repeatIndex, 0);
-        }
-      };
-
-      try {
-        if ('mediaSession' in navigator) {
-          const reciterName = trackInfo.isOffline
-            ? trackInfo.subtitleFa
-            : QURAN_RECITERS.find((r) => r.id === pl.reciterId)?.nameFa || 'تلاوت قرآن';
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: trackInfo.titleFa,
-            artist: `${reciterName} · ${toFaDigits(pl.speed)}x`,
-            album: pl.name,
-          });
-          navigator.mediaSession.playbackState = 'playing';
-          navigator.mediaSession.setActionHandler('play', () => {
-            if (audioRef.current) {
-              applyNaturalRate(audioRef.current, activePlaylistRef.current.speed);
-              void audioRef.current.play();
-              setIsPaused(false);
-            }
-          });
-          navigator.mediaSession.setActionHandler('pause', () => {
-            if (audioRef.current) {
-              audioRef.current.pause();
-              setIsPaused(true);
-            }
-          });
-          navigator.mediaSession.setActionHandler('stop', () => stopPlayback());
-          navigator.mediaSession.setActionHandler('nexttrack', () => {
-            const nxt = computeNextPlaybackStep(
-              { trackIndex: safeIdx, repeatIndex: activePlaylistRef.current.repeatEachSurah },
-              activePlaylistRef.current
-            );
-            if (nxt.action === 'play') startTrackAt(nxt.trackIndex, 1, 0);
-            else stopPlayback('✨ پخش پلی‌لیست به پایان رسید.');
-          });
-          navigator.mediaSession.setActionHandler('previoustrack', () => {
-            startTrackAt(Math.max(0, safeIdx - 1), 1, 0);
-          });
-        }
-      } catch {}
-
-      if (stallTimerRef.current) {
-        clearTimeout(stallTimerRef.current);
-        stallTimerRef.current = null;
-      }
-      stallTimerRef.current = setTimeout(() => {
-        if (myToken !== sessionTokenRef.current) return;
-        if (el.readyState < 2 || el.paused) {
-          if (urlAttempt + 1 < urls.length) {
-            setStatusMessage('تعویض خودکار به سرور سریع‌تر...');
-            startTrackAt(safeIdx, repeatIdx, urlAttempt + 1);
-          }
-        }
-      }, 7500);
-
-      void el.play().then(
-        () => {
-          if (myToken === sessionTokenRef.current) {
-            if (stallTimerRef.current) {
-              clearTimeout(stallTimerRef.current);
-              stallTimerRef.current = null;
-            }
-            setIsBuffering(false);
-            applyNaturalRate(el, activePlaylistRef.current.speed);
-          }
-        },
-        (err: unknown) => {
-          if (myToken !== sessionTokenRef.current) return;
-          if (stallTimerRef.current) {
-            clearTimeout(stallTimerRef.current);
-            stallTimerRef.current = null;
-          }
-          const errName = (err as { name?: string } | null)?.name || '';
-          if (errName === 'NotAllowedError') {
-            setIsBuffering(false);
-            setIsPaused(true);
-            setStatusMessage('برای شروع پخش یک‌بار دیگر روی دکمه پخش بزنید.');
-            return;
-          }
-          if (urlAttempt + 1 < urls.length) {
-            startTrackAt(safeIdx, repeatIdx, urlAttempt + 1);
-          } else {
-            const nextStep = computeNextPlaybackStep(
-              { trackIndex: safeIdx, repeatIndex: repeatIdx },
-              activePlaylistRef.current
-            );
-            if (nextStep.action === 'play') {
-              startTrackAt(nextStep.trackIndex, nextStep.repeatIndex, 0);
-            } else {
-              stopPlayback('اتصال به سرور تلاوت برقرار نشد؛ اینترنت را چک کنید یا از بسته ۱۰۰٪ آفلاین استفاده نمایید.');
-            }
-          }
-        }
-      );
+    (trackIdx: number, repeatIdx = 1, urlAttempt = 0) => {
+      if (!activePlaylist) return;
+      setLocalNotice(null);
+      playPlaylistTrack(activePlaylist, trackIdx, repeatIdx, urlAttempt);
     },
-    [ensureAudioElement, stopPlayback]
+    [activePlaylist]
   );
 
-  const armSleepTimerIfNeeded = useCallback(
-    (minutes: PlaylistSleepMinutes) => {
-      if (sleepTimerRef.current) {
-        clearInterval(sleepTimerRef.current);
-        sleepTimerRef.current = null;
-      }
-      if (!minutes || minutes <= 0) {
-        setSleepRemainingSec(0);
-        return;
-      }
-      let left = minutes * 60;
-      setSleepRemainingSec(left);
-      sleepTimerRef.current = setInterval(() => {
-        left -= 1;
-        if (left <= 0) {
-          stopPlayback('🌙 تایمر خواب به پایان رسید و پخش خودکار قطع شد.');
-        } else {
-          setSleepRemainingSec(left);
-        }
-      }, 1000);
-    },
-    [stopPlayback]
-  );
+  const armSleepTimerIfNeeded = useCallback((minutes: PlaylistSleepMinutes) => {
+    armPlaylistSleepTimer(minutes);
+  }, []);
 
   const handlePrimaryPlayPause = () => {
     if (!activePlaylist || activePlaylist.surahNumbers.length === 0) {
       setStatusMessage('ابتدا از بخش «افزودن سوره / دعا»، موارد دلخواه را اضافه کنید.');
       return;
     }
-    if (isPlaying && !isPaused && audioRef.current) {
-      audioRef.current.pause();
-      setIsPaused(true);
-      try {
-        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-      } catch {}
+    setLocalNotice(null);
+    if (isViewingActiveEngine && engineSnap.isPlaying) {
+      togglePlaylistPlayPause(activePlaylist);
       return;
     }
-    if (isPlaying && isPaused && audioRef.current) {
-      applyNaturalRate(audioRef.current, activePlaylist.speed);
-      void audioRef.current.play();
-      setIsPaused(false);
-      try {
-        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-      } catch {}
-      return;
-    }
-    armSleepTimerIfNeeded(activePlaylist.sleepTimerMinutes);
-    startTrackAt(0, 1, 0);
+    armPlaylistSleepTimer(activePlaylist.sleepTimerMinutes);
+    playPlaylistTrack(activePlaylist, 0, 1, 0);
   };
-
   const patchActive = (patch: Partial<QuranPlaylist>) => {
     if (!activePlaylist) return;
     const updated = updateQuranPlaylist(activePlaylist.id, patch);
@@ -712,10 +415,8 @@ export function QuranPlaylistSection() {
               data-playlist-pill={pl.id}
               onClick={() => {
                 if (pl.id !== activePlaylist?.id) {
-                  stopPlayback();
                   setActiveId(pl.id);
-                  setCurrentTrackIdx(0);
-                  setStatusMessage(null);
+                  setLocalNotice(null);
                 }
               }}
               className="px-2.5 py-1.5 rounded-full border text-[10.5px] font-black transition-all active:scale-95"

@@ -5,6 +5,7 @@ import { ThemeProvider } from '@/hooks/useTheme';
 import { LanguageProvider, useI18n } from '@/i18n';
 const AuthScreen = lazy(() => import('@/components/AuthScreen').then((m) => ({ default: m.AuthScreen })));
 import { BottomNav, type Tab } from '@/components/BottomNav';
+import { GlobalPlaylistMiniPlayer } from '@/components/GlobalPlaylistMiniPlayer';
 import { HomeScreen } from '@/components/HomeScreen';
 const TasbihCounter = lazy(() => import('@/components/TasbihCounter').then((m) => ({ default: m.TasbihCounter })));
 const LibraryScreen = lazy(() => import('@/components/LibraryScreen').then((m) => ({ default: m.LibraryScreen })));
@@ -374,6 +375,16 @@ function AppContent() {
           />
         </Suspense>
       )}
+      <GlobalPlaylistMiniPlayer
+        onOpenPlaylist={() => {
+          try { sessionStorage.setItem('noor_open_quran_mode_v1', 'playlist'); } catch {}
+          if (tab !== 'home') {
+            navigateTo('home');
+          } else {
+            window.dispatchEvent(new CustomEvent('noor-open-quran-playlist'));
+          }
+        }}
+      />
       <BottomNav active={tab} onChange={navigateTo} />
     </div>
   );

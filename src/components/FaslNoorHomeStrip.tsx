@@ -27,7 +27,8 @@ import {
   getDailyRecommendedDua,
   getRamadanDailyDua,
 } from '@/data/shiaIranCalendarData';
-import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
+import { loadFaslNoorConfig, setQuietRamadanDailyDuaNotif, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
+import { rescheduleAll } from '@/lib/reminderService';
 import { claimGlobalAudioChannel, releaseGlobalAudioChannel } from '@/lib/globalAudioBus';
 import { shareRamadanStoryCard, shareNoorGiftInvite } from '@/lib/ramadanStoryCard';
 import {
@@ -844,6 +845,77 @@ export function FaslNoorHomeStrip({
               {/* === تب ۳: آمادگی، هدیه به عزیزان و مناسبت‌ها === */}
               {modalTab === 'prep' && (
                 <div className="space-y-3">
+                  {/* کارت ۱لمسی اعلان متنی آرام دعای هر روز رمضان (متن کامل در نوتیفیکیشن) */}
+                  <div
+                    data-ramadan-daily-dua-notif-card="true"
+                    className="p-4 rounded-2xl border space-y-2.5"
+                    style={{
+                      background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.14) 0%, rgba(4, 21, 17, 0.9) 100%)',
+                      borderColor: cfg.masterEnabled && cfg.ramadan.enabled ? 'rgba(52, 211, 153, 0.5)' : 'rgba(255, 255, 255, 0.14)',
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
+                          <BellRing size={13} className="shrink-0 text-amber-300" />
+                          <span>اعلان آرام دعای هر روز رمضان</span>
+                        </p>
+                        <p className="text-[11px] text-emerald-100/80 mt-0.5 leading-relaxed">
+                          ارسال متن کامل عربی و فارسی دعای همان روز در نوتیفیکیشن گوشی (بدون صدای آژیر)
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        data-ramadan-dua-notif-toggle="true"
+                        aria-pressed={cfg.masterEnabled && cfg.ramadan.enabled}
+                        onClick={() => {
+                          const currentlyOn = cfg.masterEnabled && cfg.ramadan.enabled;
+                          const preferredPrayer = cfg.ramadan.prayers.includes('fajr') && !cfg.ramadan.prayers.includes('dhuhr') ? 'fajr' : 'dhuhr';
+                          const next = setQuietRamadanDailyDuaNotif(!currentlyOn, preferredPrayer, 15);
+                          setCfg(next);
+                          void rescheduleAll().catch(() => {});
+                        }}
+                        className="w-12 h-7 rounded-full transition-all relative shrink-0"
+                        style={{
+                          background: cfg.masterEnabled && cfg.ramadan.enabled ? '#10B981' : 'rgba(255,255,255,0.16)',
+                        }}
+                      >
+                        <div
+                          className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all shadow"
+                          style={{ right: cfg.masterEnabled && cfg.ramadan.enabled ? '4px' : '24px' }}
+                        />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { id: 'dhuhr' as const, label: '۱۵ دق بعد نماز ظهر (پیشنهادی)' },
+                        { id: 'fajr' as const, label: '۱۵ دق بعد نماز صبح' },
+                      ].map((slot) => {
+                        const active = cfg.masterEnabled && cfg.ramadan.enabled && cfg.ramadan.prayers.includes(slot.id);
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            data-ramadan-dua-notif-slot={slot.id}
+                            onClick={() => {
+                              const next = setQuietRamadanDailyDuaNotif(true, slot.id, 15);
+                              setCfg(next);
+                              void rescheduleAll().catch(() => {});
+                            }}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-xl border text-[11px] font-black active:scale-95"
+                            style={{
+                              background: active ? 'rgba(251, 191, 36, 0.2)' : 'rgba(255,255,255,0.05)',
+                              borderColor: active ? '#FBBF24' : 'rgba(255,255,255,0.14)',
+                              color: active ? '#FEF08A' : '#D1FAE5',
+                            }}
+                          >
+                            {slot.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div
                     className="p-4 rounded-2xl border space-y-2"
                     style={{ background: theme.surfaceAlt, borderColor: theme.border }}

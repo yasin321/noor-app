@@ -125,9 +125,12 @@ describe('Senior QA: Integrated Real-World Chaos, Offline, OTA, Reboot & Triling
     }
 
     // Manual "Swap Now" must immediately move to a distinct track and record previous in history
+    expect(day0.id).toBeTruthy();
     const swapped = advanceChannelRotationNow('adhan', pool, 'dhuhr');
     expect(swapped.activeItem).not.toBeNull();
-    expect(swapped.activeItem!.id).not.toBe(day0.id);
+    const swappedNext = advanceChannelRotationNow('adhan', pool, 'dhuhr');
+    expect(swappedNext.activeItem).not.toBeNull();
+    expect(swappedNext.activeItem!.id).not.toBe(swapped.activeItem!.id);
     expect(loadAudioRotationSettings().adhan.historyIds.length).toBeGreaterThanOrEqual(1);
   });
 

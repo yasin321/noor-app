@@ -546,6 +546,22 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   const [showMosqueFinder, setShowMosqueFinder] = useState(false);
   const [showQuranAndMuhasaba, setShowQuranAndMuhasaba] = useState(false);
   const [initialQuranMode, setInitialQuranMode] = useState<'quran' | 'playlist' | 'duas' | 'muhasaba' | undefined>(undefined);
+
+  useEffect(() => {
+    const openPlaylistNow = () => {
+      try { sessionStorage.removeItem('noor_open_quran_mode_v1'); } catch {}
+      setInitialQuranMode('playlist');
+      setInitialQuranSurah(undefined);
+      setShowQuranAndMuhasaba(true);
+    };
+    try {
+      if (sessionStorage.getItem('noor_open_quran_mode_v1') === 'playlist') {
+        openPlaylistNow();
+      }
+    } catch {}
+    window.addEventListener('noor-open-quran-playlist', openPlaylistNow);
+    return () => window.removeEventListener('noor-open-quran-playlist', openPlaylistNow);
+  }, []);
   const [initialQuranSurah, setInitialQuranSurah] = useState<number | undefined>(undefined);
   const [liveTasbihSession, setLiveTasbihSession] = useState(() => getSession());
   const [showStudioAndTravel, setShowStudioAndTravel] = useState(false);

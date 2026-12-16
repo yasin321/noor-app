@@ -1,10 +1,15 @@
 package com.noor.app;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.PowerManager;
+import androidx.core.app.NotificationCompat;
 
 public class AdhanAlarmReceiver extends BroadcastReceiver {
     public static final String ACTION_TRIGGER = "com.noor.app.ACTION_TRIGGER_ADHAN_ALARM";
@@ -62,10 +67,21 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                 NoorAlarmPlugin.removePersistedAlarm(context, alarmId);
             }
 
+            String soundType = intent.getStringExtra("soundType");
+            if ("silent".equals(soundType)) {
+                postQuietBigTextDuaNotification(
+                        context,
+                        alarmId > 0 ? alarmId : 88199,
+                        intent.getStringExtra("title"),
+                        intent.getStringExtra("body")
+                );
+                return;
+            }
+
             Intent serviceIntent = new Intent(context, AdhanForegroundService.class);
             serviceIntent.putExtra("title", intent.getStringExtra("title"));
             serviceIntent.putExtra("body", intent.getStringExtra("body"));
-            serviceIntent.putExtra("soundType", intent.getStringExtra("soundType"));
+            serviceIntent.putExtra("soundType", soundType);
             serviceIntent.putExtra("adhanId", intent.getStringExtra("adhanId"));
             serviceIntent.putExtra("audioUrl", intent.getStringExtra("audioUrl"));
             serviceIntent.putExtra("durationSeconds", intent.getIntExtra("durationSeconds", 0));
@@ -78,5 +94,47 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                 context.startService(serviceIntent);
             }
         }
+    }
+
+    private void postQuietBigTextDuaNotification(Context context, int notifId, String title, String body) {
+        try {
+            String channelId = "noor_daily_dua_v1";
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(
+                        channelId,
+                        "دعای روزانه ماه رمضان و اعمال روز",
+                        NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("اعلان متنی آرام دعای روزهای ماه مبارک رمضان با نمایش کامل متن");
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+
+            int smallIcon = context.getResources().getIdentifier("ic_stat_noor", "drawable", context.getPackageName());
+            if (smallIcon == 0) smallIcon = context.getApplicationInfo().icon;
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(context, notifId, openIntent, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0));
+
+            String safeTitle = (title != null && !title.isEmpty()) ? title : "🌙 دعای امروز ماه مبارک رمضان";
+            String safeBody = body != null ? body : "";
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(smallIcon)
+                    .setContentTitle(safeTitle)
+                    .setContentText(safeBody)
+                    .setStyle(new NotificationCompat.BigTextStyle()
+                            .setBigContentTitle(safeTitle)
+                            .bigText(safeBody))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+
+            nm.notify(notifId, builder.build());
+        } catch (Exception ignored) {}
     }
 }

@@ -19,7 +19,9 @@ import android.hardware.Sensor;
 import android.hardware.GeomagneticField;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -1947,9 +1949,122 @@ public class NoorAlarmPlugin extends Plugin {
         }
     }
 
+    private BroadcastReceiver playlistEventReceiver = null;
+
+    private void ensurePlaylistEventReceiver() {
+        if (playlistEventReceiver != null) return;
+        Context ctx = getContext();
+        if (ctx == null) return;
+        playlistEventReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null) return;
+                JSObject data = new JSObject();
+                data.put("event", intent.getStringExtra("event"));
+                data.put("currentTime", intent.getDoubleExtra("currentTime", 0.0));
+                data.put("duration", intent.getDoubleExtra("duration", 0.0));
+                notifyListeners("playlistMediaEvent", data);
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter(NoorMediaSessionService.ACTION_PLAYLIST_EVENT);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ctx.registerReceiver(playlistEventReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                ctx.registerReceiver(playlistEventReceiver, filter);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @PluginMethod
+    public void playNativePlaylistTrack(PluginCall call) {
+        try {
+            ensurePlaylistEventReceiver();
+            Context ctx = getContext();
+            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+            svc.setAction(NoorMediaSessionService.ACTION_PLAY_TRACK);
+            svc.putExtra("title", call.getString("title", "تلاوت قرآن کریم"));
+            svc.putExtra("subtitle", call.getString("subtitle", "وقت سحر"));
+            svc.putExtra("album", call.getString("album", "پلی‌لیست قرآن"));
+            svc.putExtra("audioUrl", call.getString("audioUrl", ""));
+            svc.putExtra("assetId", call.getString("assetId", ""));
+            svc.putExtra("fallbackUrl", call.getString("fallbackUrl", ""));
+            svc.putExtra("playbackRate", call.getFloat("playbackRate", 1.0f));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ctx.startForegroundService(svc);
+            } else {
+                ctx.startService(svc);
+            }
+            JSObject ret = new JSObject();
+            ret.put("started", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("NATIVE_MEDIA_PLAY_FAILED: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void pauseNativePlaylist(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+            svc.setAction(NoorMediaSessionService.ACTION_PAUSE);
+            ctx.startService(svc);
+            call.resolve();
+        } catch (Exception e) {
+            call.resolve();
+        }
+    }
+
+    @PluginMethod
+    public void resumeNativePlaylist(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+            svc.setAction(NoorMediaSessionService.ACTION_RESUME);
+            ctx.startService(svc);
+            call.resolve();
+        } catch (Exception e) {
+            call.resolve();
+        }
+    }
+
+    @PluginMethod
+    public void setNativePlaylistRate(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+            svc.setAction(NoorMediaSessionService.ACTION_SET_RATE);
+            svc.putExtra("playbackRate", call.getFloat("playbackRate", 1.0f));
+            ctx.startService(svc);
+            call.resolve();
+        } catch (Exception e) {
+            call.resolve();
+        }
+    }
+
+    @PluginMethod
+    public void stopNativePlaylist(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+            svc.setAction(NoorMediaSessionService.ACTION_STOP);
+            ctx.startService(svc);
+            call.resolve();
+        } catch (Exception e) {
+            call.resolve();
+        }
+    }
+
     @Override
     protected void handleOnDestroy() {
         compassMainHandler.post(this::stopCompassInternal);
+        if (playlistEventReceiver != null) {
+            try {
+                getContext().unregisterReceiver(playlistEventReceiver);
+            } catch (Exception ignored) {}
+            playlistEventReceiver = null;
+        }
         super.handleOnDestroy();
     }
 
