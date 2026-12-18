@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { downloadAudioToVault, getWebCachedBlobUrl } from './offlineMediaVault';
+import { downloadAudioToVault, getOfflineAudioPath, getOfflineAudioPlayableUrl, getWebCachedBlobUrl } from './offlineMediaVault';
 import { getReciterSurahUrls } from './quranPlaylistStore';
 import {
   SURAH_VAULT_UPDATED_EVENT,
@@ -102,7 +102,12 @@ export function isTrackSavedOffline(track: TawashihTrackMediaRef): boolean {
   const file = (track.audioFile || '').trim();
   if (file.startsWith('http://') || file.startsWith('https://')) {
     const saved = loadSavedRemoteTrackMap();
-    return Boolean(saved[track.audioAdhanId] || saved[track.id]);
+    return Boolean(
+      saved[track.audioAdhanId] ||
+        saved[track.id] ||
+        getOfflineAudioPath(track.audioAdhanId) ||
+        getOfflineAudioPath(track.id)
+    );
   }
   return true;
 }
@@ -149,8 +154,14 @@ export function resolveTawashihPreviewUrls(track: TawashihTrackMediaRef): string
 
   const file = (track.audioFile || '').trim();
   if (file.startsWith('http://') || file.startsWith('https://')) {
+    const urls: string[] = [];
+    const nativePlayable =
+      getOfflineAudioPlayableUrl(track.audioAdhanId) || getOfflineAudioPlayableUrl(track.id);
+    if (nativePlayable) urls.push(nativePlayable);
     const blob = hydratedRemoteBlobs.get(file);
-    return blob ? [blob, file] : [file];
+    if (blob && !urls.includes(blob)) urls.push(blob);
+    if (!urls.includes(file)) urls.push(file);
+    return urls;
   }
   return [file];
 }
