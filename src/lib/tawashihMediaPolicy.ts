@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { downloadAudioToVault, getWebCachedBlobUrl } from './offlineMediaVault';
 import { getReciterSurahUrls } from './quranPlaylistStore';
 import {
   SURAH_VAULT_UPDATED_EVENT,
@@ -14,7 +16,6 @@ export interface TawashihTrackMediaRef {
   surahNumber?: number;
 }
 
-const REMOTE_TRACK_CACHE_NAME = 'noor-tawashih-remote-v1';
 const REMOTE_TRACK_SAVED_KEY = 'noor_tawashih_remote_saved_v1';
 
 const NAMED_POST_SURAH_MAP: Record<string, number> = {
@@ -168,29 +169,20 @@ export async function saveTrackToPermanentVault(
     return { ok: true, alreadyBundled: true };
   }
 
+  const trackKey = track.audioAdhanId || track.id;
   try {
-    if (typeof caches !== 'undefined') {
-      const cache = await caches.open(REMOTE_TRACK_CACHE_NAME);
-      const existing = await cache.match(file);
-      if (!existing) {
-        const resp = await fetch(file);
-        if (!resp.ok) return { ok: false };
-        const blob = await resp.clone().blob();
-        if (blob.size < 4096) return { ok: false };
-        await cache.put(file, resp);
-        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-          hydratedRemoteBlobs.set(file, URL.createObjectURL(blob));
-        }
-      }
-      markRemoteTrackSaved(track.audioAdhanId || track.id, file);
-      return { ok: true };
+    const res = await downloadAudioToVault(trackKey, file, '');
+    if (!res.ok) {
+      return { ok: false };
     }
-    const resp = await fetch(file, { method: 'HEAD' });
-    if (resp.ok) {
-      markRemoteTrackSaved(track.audioAdhanId || track.id, file);
-      return { ok: true };
+    if (!Capacitor.isNativePlatform()) {
+      try {
+        const blobUrl = await getWebCachedBlobUrl(res.path || file);
+        if (blobUrl) hydratedRemoteBlobs.set(file, blobUrl);
+      } catch {}
     }
-    return { ok: false };
+    markRemoteTrackSaved(trackKey, file);
+    return { ok: true };
   } catch {
     return { ok: false };
   }
