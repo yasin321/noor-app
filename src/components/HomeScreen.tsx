@@ -12,6 +12,7 @@ import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, B
 import { useTheme } from '@/hooks/useTheme';
 import { HomeActiveKhatmStrip } from '@/components/KhatmEntryCards';
 import { HomeMoodStrip } from '@/components/HomeMoodStrip';
+import { getTodayPrayedCount, SPIRITUAL_ANALYTICS_CHANGED_EVENT } from '@/lib/spiritualAnalyticsEngine';
 import { FaslNoorHomeStrip } from '@/components/FaslNoorHomeStrip';
 import type { MoodId } from '@/data/moodGuidanceCatalog';
 const MoodGuidanceModal = lazy(() => import('@/components/MoodGuidanceModal'));
@@ -585,6 +586,13 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   useBackHandler(showInbox, () => setShowInbox(false));
   useBackHandler(Boolean(activeMoodId), () => setActiveMoodId(null));
   const [modulesVis, setModulesVis] = useState(() => getHomeModulesVisibility());
+  const [todayPrayedCount, setTodayPrayedCount] = useState(() => getTodayPrayedCount());
+
+  useEffect(() => {
+    const syncPrayers = () => setTodayPrayedCount(getTodayPrayedCount());
+    window.addEventListener(SPIRITUAL_ANALYTICS_CHANGED_EVENT, syncPrayers);
+    return () => window.removeEventListener(SPIRITUAL_ANALYTICS_CHANGED_EVENT, syncPrayers);
+  }, []);
 
   const showQuickToast = (msg: string) => {
     setStatusBanner(msg);
@@ -1267,18 +1275,30 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
+            data-open-spiritual-analytics="true"
             onClick={() => setShowBiModal(true)}
             className={'rounded-3xl p-3.5 border flex items-center justify-between gap-2 transition-transform active:scale-95 shadow-md ' + (isRtl ? 'text-right' : 'text-left')}
             style={{ background: theme.card, borderColor: theme.border }}
           >
             <div>
               <span className="text-[11px] font-black block" style={{ color: theme.primary }}>{t('home.activityTitle')}</span>
-              <strong className="text-lg font-black block mt-0.5" style={{ color: theme.text }}>{formatDigits('4/5')}</strong>
-              <span className="text-[10px] block" style={{ color: theme.textMuted }}>{t('home.activitySub')}</span>
+              <strong className="text-lg font-black block mt-0.5" style={{ color: theme.text }}>{formatDigits(`${todayPrayedCount}/5`)}</strong>
+              <span className="text-[11px] block" style={{ color: theme.textMuted }}>{t('home.activitySub')}</span>
             </div>
             <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0">
               <circle cx="22" cy="22" r="17" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="4.5" />
-              <circle cx="22" cy="22" r="17" fill="none" stroke={theme.primary} strokeWidth="4.5" strokeLinecap="round" strokeDasharray="106.8" strokeDashoffset="22" transform="rotate(-90 22 22)" />
+              <circle
+                cx="22"
+                cy="22"
+                r="17"
+                fill="none"
+                stroke={theme.primary}
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray="106.8"
+                strokeDashoffset={String(Math.round(106.8 * (1 - todayPrayedCount / 5)))}
+                transform="rotate(-90 22 22)"
+              />
             </svg>
           </button>
 

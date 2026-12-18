@@ -1,4 +1,4 @@
-import { resolveTawashihNativeAlarmMedia } from './tawashihMediaPolicy';
+import { isTrackSavedOffline, resolveTawashihNativeAlarmMedia } from './tawashihMediaPolicy';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { adhans } from '@/lib/adhans';
@@ -360,20 +360,35 @@ export function normalizeTrackId(id: string, isAfter: boolean): string {
   }
 }
 
+export function getOfflineReadyPreAdhanTracks(): TrackOption[] {
+  const ready = getEffectivePreAdhanTracks().filter((t) => isTrackSavedOffline(t));
+  if (ready.length > 0) return ready;
+  const fallback = PRE_ADHAN_TRACKS.filter((t) => isTrackSavedOffline(t));
+  return fallback.length > 0 ? fallback : [PRE_ADHAN_TRACKS[0]];
+}
+
+export function getOfflineReadyPostAdhanTracks(): TrackOption[] {
+  const ready = getEffectivePostAdhanTracks().filter((t) => isTrackSavedOffline(t));
+  if (ready.length > 0) return ready;
+  const fallback = POST_ADHAN_TRACKS.filter((t) => isTrackSavedOffline(t));
+  return fallback.length > 0 ? fallback : [POST_ADHAN_TRACKS[0]];
+}
+
 export function resolveTawashihTrackForOccurrence(
   trackId: string,
   isAfter: boolean,
   prayerKey: PrayerTabKey,
   targetDate: Date = new Date()
 ): TrackOption {
-  const pool = isAfter ? getEffectivePostAdhanTracks() : getEffectivePreAdhanTracks();
+  const fullPool = isAfter ? getEffectivePostAdhanTracks() : getEffectivePreAdhanTracks();
   if (trackId === AUTO_ROTATE_ID) {
+    const offlinePool = isAfter ? getOfflineReadyPostAdhanTracks() : getOfflineReadyPreAdhanTracks();
     const rot = loadAudioRotationSettings();
     const ch = isAfter ? rot.post_adhan : rot.pre_adhan;
-    const picked = pickFromDynamicPool(isAfter ? 'post_adhan' : 'pre_adhan', pool, ch, targetDate, prayerKey);
+    const picked = pickFromDynamicPool(isAfter ? 'post_adhan' : 'pre_adhan', offlinePool, ch, targetDate, prayerKey);
     if (picked) return picked;
   }
-  return pool.find((t) => t.id === trackId) || (isAfter ? POST_ADHAN_TRACKS[0] : PRE_ADHAN_TRACKS[0]);
+  return fullPool.find((t) => t.id === trackId) || (isAfter ? POST_ADHAN_TRACKS[0] : PRE_ADHAN_TRACKS[0]);
 }
 
 export function loadTawashihConfig(): AllPrayersTawashihMap {
