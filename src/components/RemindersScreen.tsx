@@ -54,12 +54,12 @@ import {
 import { getAllDhikr } from '@/lib/dhikrLibrary';
 import { QuranAndMuhasabaModal } from '@/components/QuranAndMuhasabaModal';
 
-const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+const ALL_DAYS = [6, 0, 1, 2, 3, 4, 5];
 const PLAYBACK_SPEEDS = [1, 1.25, 1.5, 2, 3];
 const GUEST_NOTIF_KEY = 'noor_guest_notif_enabled';
 
-const DAY_LABELS_EN = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-const DAY_LABELS_ES = ['Sáb', 'Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+const DAY_LABELS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_LABELS_ES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 const SURAH_NAMES_I18N: Record<number, { en: string; es: string }> = {
   56: { en: "Surah Al-Waqi'ah", es: 'Sura Al-Wáqiah' },
@@ -134,9 +134,9 @@ interface SmartPresetItem {
 const SMART_PRESETS: SmartPresetItem[] = [
   {
     id: 'preset_parents',
-    badgeFa: '🕯️ پنجشنبه‌ها (مزار و والدین)',
-    badgeEn: '🕯️ Thursdays (Parents & Loved Ones)',
-    badgeEs: '🕯️ Jueves (Padres y Seres Queridos)',
+    badgeFa: 'پنجشنبه‌ها · یاد والدین',
+    badgeEn: 'Thursdays · Parents',
+    badgeEs: 'Jueves · Padres',
     titleFa: 'فاتحه و خیرات برای پدر، مادر و اهل قبور',
     titleEn: 'Fatihah & Charity for Parents',
     titleEs: 'Al-Fatiha y caridad por los padres',
@@ -144,13 +144,13 @@ const SMART_PRESETS: SmartPresetItem[] = [
     bodyEn: 'Recite Surah Al-Fatihah and 3x Al-Ikhlas as a gift for parents & loved ones',
     bodyEs: 'Recitar Al-Fatiha y 3 veces Al-Ijlás por los padres y seres queridos',
     time: '16:30',
-    days: [5],
+    days: [4],
     dhikrId: 'ahlul_qubur_fatiha',
     durationDays: null,
   },
   {
     id: 'preset_waqiah',
-    badgeFa: '📖 برنامه هر شب',
+    badgeFa: 'هر شب · وسعت رزق',
     badgeEn: '📖 Nightly Habit (40 Days)',
     badgeEs: '📖 Hábito Nocturno (40 días)',
     titleFa: 'تلاوت سوره مبارکه واقعه (وسعت رزق)',
@@ -166,7 +166,7 @@ const SMART_PRESETS: SmartPresetItem[] = [
   },
   {
     id: 'preset_charity_90',
-    badgeFa: '🌱 دوره ۳ ماهه (صدقه و نذر)',
+    badgeFa: 'دوره ۳ ماهه · صدقه و نذر',
     badgeEn: '🌱 90-Day Charity & Istighfar',
     badgeEs: '🌱 Caridad e Istighfar (90 días)',
     titleFa: 'صدقه و استغفار دوره‌ای (برنامه ۳ ماهه)',
@@ -182,7 +182,7 @@ const SMART_PRESETS: SmartPresetItem[] = [
   },
   {
     id: 'preset_chilla_40',
-    badgeFa: '✨ چله ۴۰ روزه معنوی',
+    badgeFa: 'چله ۴۰ روزه · سحرگاهی',
     badgeEn: '✨ 40-Day Spiritual Challenge',
     badgeEs: '✨ Reto Espiritual de 40 días',
     titleFa: 'چله ۴۰ روزه دعای فرج و عاقبت‌به‌خیری',
@@ -334,7 +334,7 @@ export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' 
   const showCustomSection = activeTab === 'all' || activeTab === 'custom';
 
   return (
-    <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
+    <div data-reminders-redesign-2026="true" className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-36 animate-fade-in" dir={dir}>
       {showMuhasaba && <QuranAndMuhasabaModal initialMode="muhasaba" onClose={() => setShowMuhasaba(false)} />}
       {toast && (
         <div
@@ -380,10 +380,11 @@ export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' 
               key={tabItem.id}
               type="button"
               onClick={() => setActiveTab(tabItem.id)}
-              className="py-2 px-1 rounded-xl text-[11px] font-black transition-all truncate"
+              className="min-h-[38px] py-2 px-1 rounded-xl border text-[11px] font-black transition-all truncate"
               style={{
-                background: active ? theme.primary : 'transparent',
-                color: active ? theme.bg : theme.textMuted,
+                background: active ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : 'transparent',
+                borderColor: active ? `color-mix(in srgb, ${theme.primary} 42%, transparent)` : 'transparent',
+                color: active ? theme.primary : theme.textMuted,
               }}
             >
               {tabItem.label} ({formatDigits(tabItem.count)})
@@ -544,18 +545,34 @@ export function RemindersScreen({ onOpenAuth }: { onOpenAuth?: (mode?: 'signin' 
                 <button
                   key={preset.id}
                   type="button"
+                  data-reminder-preset={preset.id}
                   onClick={() => void handleQuickAddPreset(preset)}
-                  className={'card-flat p-3 transition-transform active:scale-[0.98] flex flex-col justify-between ' + (isRtl ? 'text-right' : 'text-left')}
+                  className={'rounded-2xl border p-3.5 transition-all active:scale-[0.98] flex flex-col justify-between gap-2 ' + (isRtl ? 'text-right' : 'text-left')}
+                  style={{ background: theme.surface, borderColor: theme.border }}
                 >
-                  <span className="text-[10px] font-bold text-primary mb-1 block">
-                    {lang === 'en' ? preset.badgeEn : lang === 'es' ? preset.badgeEs : preset.badgeFa}
-                  </span>
-                  <p className="text-app font-bold text-xs leading-snug line-clamp-2">
-                    {lang === 'en' ? preset.titleEn : lang === 'es' ? preset.titleEs : preset.titleFa}
-                  </p>
-                  <span className="text-[10px] text-muted mt-1.5 block" dir="ltr">
-                    ⏰ {formatDigits(preset.time)}
-                  </span>
+                  <div>
+                    <span className="text-[10px] font-bold text-primary mb-1 block truncate">
+                      {lang === 'en' ? preset.badgeEn : lang === 'es' ? preset.badgeEs : preset.badgeFa}
+                    </span>
+                    <p className="text-app font-bold text-xs leading-snug line-clamp-2">
+                      {lang === 'en' ? preset.titleEn : lang === 'es' ? preset.titleEs : preset.titleFa}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-1.5 pt-2 border-t" style={{ borderColor: theme.border }}>
+                    <span className="text-[10.5px] font-bold text-muted flex items-center gap-1 tabular-nums" dir="ltr">
+                      <Clock size={11} color={theme.primary} />
+                      <span>{formatDigits(preset.time)}</span>
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-black"
+                      style={{
+                        background: `color-mix(in srgb, ${theme.primary} 15%, transparent)`,
+                        color: theme.primary,
+                      }}
+                    >
+                      + {lang === 'en' ? 'Add' : lang === 'es' ? 'Añadir' : 'افزودن'}
+                    </span>
+                  </div>
                 </button>
               ))}
             </div>
@@ -1008,8 +1025,14 @@ function AddReminderModal({
           <h2 className="text-lg font-black text-app">
             {initialReminder ? t('rem.modalTitleEdit') : t('rem.modalTitleNew')}
           </h2>
-          <button type="button" onClick={onClose} className="text-muted p-1">
-            <X size={22} />
+          <button
+            type="button"
+            aria-label="بستن"
+            onClick={onClose}
+            className="w-8 h-8 rounded-full border flex items-center justify-center text-muted active:scale-95"
+            style={{ background: theme.bg, borderColor: theme.border }}
+          >
+            <X size={16} />
           </button>
         </div>
 
@@ -1068,10 +1091,11 @@ function AddReminderModal({
                   key={String(opt.val)}
                   type="button"
                   onClick={() => setDurationDays(opt.val)}
-                  className="py-2 rounded-xl text-[11px] font-bold"
+                  className="min-h-[38px] py-2 rounded-xl border text-[11px] font-bold transition-all active:scale-95"
                   style={{
-                    background: durationDays === opt.val ? theme.primary : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
-                    color: durationDays === opt.val ? theme.bg : theme.textMuted,
+                    background: durationDays === opt.val ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : theme.bg,
+                    borderColor: durationDays === opt.val ? theme.primary : theme.border,
+                    color: durationDays === opt.val ? theme.primary : theme.textMuted,
                   }}
                 >
                   {opt.label}
@@ -1081,16 +1105,17 @@ function AddReminderModal({
           </div>
 
           <div
-            className="flex gap-2 p-1 rounded-2xl"
-            style={{ background: `color-mix(in srgb, ${theme.primary} 10%, transparent)` }}
+            className="flex gap-1.5 p-1 rounded-2xl border"
+            style={{ background: theme.bg, borderColor: theme.border }}
           >
             <button
               type="button"
               onClick={() => setType('recurring')}
-              className="flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+              className="flex-1 min-h-[40px] py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
               style={{
-                background: type === 'recurring' ? theme.primary : 'transparent',
-                color: type === 'recurring' ? theme.bg : theme.textMuted,
+                background: type === 'recurring' ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : 'transparent',
+                borderColor: type === 'recurring' ? `color-mix(in srgb, ${theme.primary} 45%, transparent)` : 'transparent',
+                color: type === 'recurring' ? theme.primary : theme.textMuted,
               }}
             >
               <Repeat size={14} /> {t('rem.typeRecurring')}
@@ -1098,10 +1123,11 @@ function AddReminderModal({
             <button
               type="button"
               onClick={() => setType('once')}
-              className="flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+              className="flex-1 min-h-[40px] py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
               style={{
-                background: type === 'once' ? theme.primary : 'transparent',
-                color: type === 'once' ? theme.bg : theme.textMuted,
+                background: type === 'once' ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : 'transparent',
+                borderColor: type === 'once' ? `color-mix(in srgb, ${theme.primary} 45%, transparent)` : 'transparent',
+                color: type === 'once' ? theme.primary : theme.textMuted,
               }}
             >
               <Calendar size={14} /> {t('rem.typeOnce')}
@@ -1132,23 +1158,27 @@ function AddReminderModal({
                   {t('rem.allDaysBtn')}
                 </button>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {ALL_DAYS.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => toggleDay(d)}
-                    className="py-2 rounded-xl text-xs font-bold"
-                    style={{
-                      background: days.includes(d)
-                        ? theme.primary
-                        : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
-                      color: days.includes(d) ? theme.bg : theme.textMuted,
-                    }}
-                  >
-                    {getLocalizedDay(d, lang)}
-                  </button>
-                ))}
+              <div className="grid grid-cols-4 gap-1.5" data-weekday-picker="saturday-first">
+                {ALL_DAYS.map((d) => {
+                  const selected = days.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      data-weekday-btn={String(d)}
+                      aria-pressed={selected}
+                      onClick={() => toggleDay(d)}
+                      className="min-h-[38px] py-2 rounded-xl border text-xs font-bold transition-all active:scale-95"
+                      style={{
+                        background: selected ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : theme.bg,
+                        borderColor: selected ? theme.primary : theme.border,
+                        color: selected ? theme.primary : theme.textMuted,
+                      }}
+                    >
+                      {getLocalizedDay(d, lang)}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1183,7 +1213,7 @@ function AddReminderModal({
                     className="mt-2 rounded-lg px-3 py-2 text-xs font-bold"
                     style={{ background: 'rgba(239,68,68,0.2)', color: '#fecaca' }}
                   >
-                    Settings
+                    {lang === 'en' ? 'Alarm Settings' : lang === 'es' ? 'Ajustes de alarma' : 'تنظیمات آلارم دقیق'}
                   </button>
                 )}
               </div>
