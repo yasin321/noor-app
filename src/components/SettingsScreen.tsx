@@ -32,7 +32,7 @@ import {
 import { AdhanDurationDial } from '@/components/AdhanDurationDial';
 import { FaslNoorSettingsSection } from '@/components/FaslNoorSettingsSection';
 import { OfflineAudioVaultSection } from '@/components/OfflineAudioVaultSection';
-import { getOfflineReadyPreAdhanTracks, getOfflineReadyPostAdhanTracks } from '@/lib/tawashihStore';
+import { getEffectivePreAdhanTracks, getEffectivePostAdhanTracks, getOfflineReadyPreAdhanTracks, getOfflineReadyPostAdhanTracks } from '@/lib/tawashihStore';
 import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
 import { getHijriParts, getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
 import {
@@ -467,7 +467,11 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       void syncNativeDownloadedAdhans().then(setDownloadedAdhans);
     };
     window.addEventListener('noor-offline-media-updated', onVaultUpdated);
-    return () => window.removeEventListener('noor-offline-media-updated', onVaultUpdated);
+    window.addEventListener('noor-surah-vault-updated', onVaultUpdated);
+    return () => {
+      window.removeEventListener('noor-offline-media-updated', onVaultUpdated);
+      window.removeEventListener('noor-surah-vault-updated', onVaultUpdated);
+    };
   }, []);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
@@ -2030,9 +2034,24 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   }
 
   // ============================================================================
-  // صفحه اصلی تنظیمات: طراحی تیترمحور، تمیز، خلوت و دسته‌بندی‌شده (Figma Clean List)
+  // صفحه اصلی تنظیمات ۲۰۲۶: معماری ۴لایه (هویت + بنتوی عبادی + دِک ظاهر + سیستم آرام)
   // ============================================================================
-  const RowItem = ({
+  const offlineReadyCount = getOfflineReadyPreAdhanTracks().length + getOfflineReadyPostAdhanTracks().length;
+  const offlineTotalCount = Math.max(
+    offlineReadyCount,
+    getEffectivePreAdhanTracks().length + getEffectivePostAdhanTracks().length
+  );
+  const offlinePct = offlineTotalCount > 0 ? Math.min(100, Math.round((offlineReadyCount / offlineTotalCount) * 100)) : 100;
+  const allPermsReady = notifPermState === 'granted' && exactAlarmPerm.granted && fullScreenPerm.granted;
+  const syncSnap = getCachedGlobalSyncSnapshot();
+  const activeThemeObj = allThemes.find((th) => th.id === themeId);
+  const activeMethodLabel = (() => {
+    const m = methods.find((x) => x.id === currentMethod);
+    if (!m) return 'Tehran';
+    return lang === 'en' ? m.nameEn : lang === 'es' ? m.nameEs : m.name;
+  })();
+
+  const GroupedRow = ({
     icon: Icon,
     title,
     value,
@@ -2049,8 +2068,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       type="button"
       onClick={onClick}
       data-row-stacked="true"
-      className="w-full card-flat px-3.5 py-3 flex items-center justify-between gap-2.5 transition-transform active:scale-[0.99]"
-      style={{ borderColor: accent ? theme.accent : theme.border }}
+      className="w-full min-h-[54px] px-3.5 py-3 flex items-center justify-between gap-2.5 transition-colors active:bg-white/5"
     >
       <div className="flex items-center gap-3 min-w-0 flex-1">
         <div
@@ -2061,10 +2079,10 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
               : `color-mix(in srgb, ${theme.primary} 12%, transparent)`,
           }}
         >
-          <Icon size={18} color={accent ? theme.accent : theme.primary} />
+          <Icon size={17} color={accent ? theme.accent : theme.primary} />
         </div>
         <div className="min-w-0 flex-1 text-right">
-          <div className="text-xs sm:text-sm font-bold text-app leading-snug">{title}</div>
+          <div className="text-xs sm:text-[13px] font-bold text-app leading-snug truncate">{title}</div>
           {value && (
             <div className="text-[11px] text-muted mt-0.5 truncate">{value}</div>
           )}
@@ -2075,7 +2093,11 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   );
 
   return (
-    <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
+    <div
+      data-settings-redesign-2026="true"
+      className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-32 animate-fade-in"
+      dir={dir}
+    >
       {showGuide && <Suspense fallback={null}><AppTutorialModal onClose={() => setShowGuide(false)} /></Suspense>}
       {showPreAdhanModal && <AdhanStudioAndTravelModal initialSection="studio" onClose={() => setShowPreAdhanModal(false)} />}
       {showVipModal && <Suspense fallback={null}><VipAnalyticsModal initialTab="vip" onClose={() => setShowVipModal(false)} /></Suspense>}
@@ -2087,447 +2109,658 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         />
       )}
 
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-black text-app">{t('settings.title')}</h1>
+      {/* هدر ادیتوریال تنظیمات */}
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <div>
+          <h1 className="text-2xl font-black text-app tracking-tight">{t('settings.title')}</h1>
+        </div>
         <button
           type="button"
           onClick={() => setShowGuide(true)}
-          className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1"
-          style={{ background: `color-mix(in srgb, ${theme.primary} 15%, transparent)`, color: theme.primary }}
+          className="min-h-[38px] px-3.5 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition-transform active:scale-95"
+          style={{
+            background: `color-mix(in srgb, ${theme.primary} 12%, ${theme.surface})`,
+            borderColor: `color-mix(in srgb, ${theme.primary} 28%, ${theme.border})`,
+            color: theme.primary,
+          }}
         >
           <HelpCircle size={14} />
           <span>{t('settings.guide')}</span>
         </button>
       </div>
 
-      {/* کارت خلاصه کارنامه و حساب کاربری در یک قاب یکپارچه و تمیز */}
-      <div className="card p-4 mb-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl flex items-center justify-center" style={{ background: theme.primary }}>
+      {/* لایه ۱: کارت هویت جمع‌وجور + ورود ابری در دسترس + خلاصه آرام کارنامه */}
+      <section
+        className="rounded-3xl p-4 mb-3.5 border space-y-3 relative overflow-hidden"
+        style={{
+          background: `linear-gradient(160deg, color-mix(in srgb, ${theme.primary} 10%, ${theme.surface}) 0%, ${theme.surface} 70%)`,
+          borderColor: theme.border,
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+              style={{ background: theme.primary }}
+            >
               <User size={20} color={theme.bg} />
             </div>
-            <div>
-              <p className="text-app font-bold text-sm">{profile?.display_name || (user ? t('common.noorUser') : t('common.guest'))}</p>
-              <p className="text-xs font-bold text-primary">{dash.levelTitle}</p>
+            <div className="min-w-0">
+              <p className="text-app font-black text-sm truncate">
+                {profile?.display_name || (user ? t('common.noorUser') : t('common.guest'))}
+              </p>
+              <p className="text-[11px] font-bold text-primary truncate">{dash.levelTitle}</p>
             </div>
           </div>
-          <div className="flex gap-1">
-            {([7, 30, 90] as PeriodRange[]).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setPeriod(d)}
-                className="px-2 py-1 rounded-lg text-[10px] font-bold"
-                style={{
-                  background: period === d ? theme.primary : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
-                  color: period === d ? theme.bg : theme.textMuted,
-                }}
-              >
-                {d === 7 ? t('settings.period7') : d === 30 ? t('settings.period30') : t('settings.period90')}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        <div className="grid grid-cols-3 gap-2 text-center pt-1">
-          <div className="card-flat p-2">
-            <p className="text-base font-black text-primary">{dash.totalCount.toLocaleString('fa-IR')}</p>
-            <p className="text-[10px] text-muted">{t('settings.statTotalDhikr')}</p>
-          </div>
-          <div className="card-flat p-2">
-            <p className="text-base font-black text-accent">{dash.totalRounds.toLocaleString('fa-IR')}</p>
-            <p className="text-[10px] text-muted">{t('settings.statRounds')}</p>
-          </div>
-          <div className="card-flat p-2">
-            <p className="text-base font-black text-primary">{dash.streakDays.toLocaleString('fa-IR')} روز</p>
-            <p className="text-[10px] text-muted">{t('settings.statStreak')}</p>
-          </div>
-        </div>
-        {topDhikrObj && (
-          <p className="text-[11px] text-muted text-center">
-            محبوب‌ترین ذکر شما: <strong className="text-app">{topDhikrObj.arabic}</strong>
-          </p>
-        )}
-
-      </div>
-
-      {/* دسته‌بندی ۱: زبان، ظاهر و شخصی‌سازی */}
-      <p className="text-xs font-bold text-muted mb-2 px-1">{t('settings.catAppearance')}</p>
-      <div className="space-y-2 mb-5">
-        <RowItem
-          icon={Globe}
-          title={t('settings.rowLanguage')}
-          value={LANGUAGE_OPTIONS.find((l) => l.id === lang)?.nativeName ?? 'فارسی'}
-          onClick={() => setSection('language')}
-          accent
-        />
-        <RowItem
-          icon={Type}
-          title={t('settings.rowTypography')}
-          value={selectedFontObj.nameFa.replace('فونت ', '').split(' ')[0]}
-          onClick={() => setSection('typography')}
-        />
-        <RowItem
-          icon={Palette}
-          title={t('settings.rowTheme')}
-          value={allThemes.find((th) => th.id === themeId)?.[lang === 'fa' ? 'nameFa' : 'nameEn'] ?? 'Emerald'}
-          onClick={() => setSection('theme')}
-        />
-        <RowItem
-          icon={LayoutGrid}
-          title={t('settings.rowCustomize')}
-          value={t('settings.rowCustomizeVal')}
-          onClick={() => setSection('customize')}
-        />
-      </div>
-
-      {/* دسته‌بندی ۲: اذان، اوقات شرعی و مکان‌یابی جهانی */}
-      <p className="text-xs font-bold text-muted mb-2 px-1">{t('settings.catPrayer')}</p>
-      <div className="space-y-2 mb-5">
-        <RowItem
-          icon={Volume2}
-          title={t('settings.rowAdhan')}
-          value={rotationSettings.adhan.enabled ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.adhan.interval)})` : selectedAdhanObj.reciter.replace('مرحوم ', '').replace('استاد ', '')}
-          onClick={() => setSection('adhan')}
-        />
-        <RowItem
-          icon={Download}
-          title={dir === 'rtl' ? 'مرکز صوت‌های آفلاین (پیش و پس از اذان)' : 'Offline Pre/Post-Adhan Audio Vault'}
-          value={
-            dir === 'rtl'
-              ? `⚡ ${String(getOfflineReadyPreAdhanTracks().length + getOfflineReadyPostAdhanTracks().length).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])} صوت آماده`
-              : `${getOfflineReadyPreAdhanTracks().length + getOfflineReadyPostAdhanTracks().length} ready`
-          }
-          onClick={() => setSection('offline_vault')}
-        />
-        <div data-settings-fasl-noor="true">
-          <RowItem
-            icon={Crown}
-            title="🌙 فصل نور (رجب، شعبان و رمضان)"
-            value={faslEnabled ? 'فعال · دعای بعد از اذان' : 'اختیاری · والپیپر و دعای ماه‌ها'}
-            onClick={() => setSection('fasl_noor')}
-            accent
-          />
-        </div>
-        <RowItem
-          icon={MapPin}
-          title={t('settings.rowCity')}
-          value={customGps ? 'GPS · ' + getCityDisplayName(currentCity, lang) : getCityDisplayName(currentCity, lang)}
-          onClick={() => setSection('city')}
-        />
-        <RowItem
-          icon={BookOpen}
-          title={t('settings.rowMethod')}
-          value={(() => {
-            const m = methods.find((x) => x.id === currentMethod);
-            if (!m) return 'Tehran';
-            return lang === 'en' ? m.nameEn : lang === 'es' ? m.nameEs : m.name;
-          })()}
-          onClick={() => setSection('method')}
-        />
-        
-      </div>
-
-      {/* دسته‌بندی ۳: سینک گلوبال، گزارش معنوی، پشتیبان‌گیری و اعلان‌ها */}
-      <p className="text-xs font-bold text-muted mb-2 px-1">{t('settings.catCloud')}</p>
-      <div className="space-y-2 mb-5">
-        <RowItem
-          icon={RefreshCw}
-          title={t('settings.rowGlobalSync')}
-          value={
-            getCachedGlobalSyncSnapshot().updateAvailable
-              ? t('settings.rowGlobalSyncUpdate')
-              : formatDigits(getCachedGlobalSyncSnapshot().mediaItems.length) + ' ' + t('settings.rowGlobalSyncCount')
-          }
-          onClick={() => setShowGlobalSyncHub(true)}
-          accent
-        />
-
-        <RowItem
-          icon={Crown}
-          title={t('settings.rowAnalytics')}
-          value={t('settings.rowAnalyticsVal')}
-          onClick={() => setShowVipModal(true)}
-        />
-
-        <RowItem
-          icon={Database}
-          title={t('settings.rowBackup')}
-          value={t('settings.rowBackupVal')}
-          onClick={() => {
-            setBackupNotice(null);
-            setSection('backup');
-          }}
-        />
-
-        <div className="card-flat px-4 py-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center"
-                style={{ background: `color-mix(in srgb, ${theme.primary} 12%, transparent)` }}
-              >
-                <Bell size={18} color={theme.primary} />
-              </div>
-              <span className="text-app font-bold text-sm">{t('settings.rowNotifications')}</span>
-            </div>
+          {!user && onExitGuest ? (
             <button
               type="button"
-              onClick={() => void toggleNotifications()}
-              className="w-11 h-6 rounded-full transition-all relative"
-              style={{
-                background: notifEnabled ? theme.primary : `color-mix(in srgb, ${theme.textMuted} 25%, transparent)`,
-              }}
+              onClick={onExitGuest}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 shrink-0 active:scale-95"
+              style={{ background: theme.primary, color: theme.bg }}
             >
-              <div
-                className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all"
-                style={{ right: notifEnabled ? '2px' : '22px' }}
-              />
+              <LogIn size={13} />
+              <span>{dir === 'rtl' ? 'ورود ابری' : 'Sign in'}</span>
             </button>
-          </div>
-          {notifMessage && <p className="text-xs text-primary mt-2 pr-12">{notifMessage}</p>}
-          {!notifSupported && (
-            <div className="flex items-center gap-2 mt-2 pt-2 border-t text-muted text-[11px]" style={{ borderColor: theme.border }}>
-              <AlertCircle size={13} color={theme.accent} />
-              <span>{t('settings.notifAndroidOnly')}</span>
+          ) : (
+            <div className="flex gap-1 shrink-0">
+              {([7, 30, 90] as PeriodRange[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setPeriod(d)}
+                  className="px-2 py-1 rounded-lg text-[10px] font-bold"
+                  style={{
+                    background: period === d ? theme.primary : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
+                    color: period === d ? theme.bg : theme.textMuted,
+                  }}
+                >
+                  {d === 7 ? t('settings.period7') : d === 30 ? t('settings.period30') : t('settings.period90')}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {/* کارت دائمی بازگردانی و مدیریت مجوزهای اعلان، اذان و صفحه قفل (اندروید ۷ تا ۱۶) */}
+        {/* سینی یکپارچه آمار با خطوط جداکنندهٔ ظریف */}
         <div
-          data-permission-manager="true"
-          className="card-flat p-4 space-y-3"
+          className="grid grid-cols-3 divide-x divide-x-reverse rounded-2xl border py-2.5 text-center"
+          style={{ background: `color-mix(in srgb, ${theme.bg} 75%, transparent)`, borderColor: theme.border }}
+        >
+          <div className="px-1">
+            <p className="text-sm font-black text-primary tabular-nums">{dash.totalCount.toLocaleString('fa-IR')}</p>
+            <p className="text-[10px] text-muted mt-0.5">{t('settings.statTotalDhikr')}</p>
+          </div>
+          <div className="px-1" style={{ borderColor: theme.border }}>
+            <p className="text-sm font-black text-accent tabular-nums">{dash.totalRounds.toLocaleString('fa-IR')}</p>
+            <p className="text-[10px] text-muted mt-0.5">{t('settings.statRounds')}</p>
+          </div>
+          <div className="px-1" style={{ borderColor: theme.border }}>
+            <p className="text-sm font-black text-primary tabular-nums">{dash.streakDays.toLocaleString('fa-IR')} روز</p>
+            <p className="text-[10px] text-muted mt-0.5">{t('settings.statStreak')}</p>
+          </div>
+        </div>
+
+        {!user && onExitGuest && (
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <span className="text-[10.5px] text-muted truncate">
+              {topDhikrObj ? `محبوب‌ترین ذکر: ${topDhikrObj.arabic}` : dir === 'rtl' ? 'بازهٔ نمایش کارنامه:' : 'Range:'}
+            </span>
+            <div className="flex gap-1 shrink-0">
+              {([7, 30, 90] as PeriodRange[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setPeriod(d)}
+                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold"
+                  style={{
+                    background: period === d ? theme.primary : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
+                    color: period === d ? theme.bg : theme.textMuted,
+                  }}
+                >
+                  {d === 7 ? t('settings.period7') : d === 30 ? t('settings.period30') : t('settings.period90')}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* جایگاه منطقی حلقه ختم خانوادگی کنار پروفایل کاربری */}
+      <div className="mb-5">
+        <KhatmSettingsCard />
+      </div>
+
+      {/* لایه ۲: هسته عبادی و صوتی (بنتوی نامتقارن + پنل افق و محاسبه) */}
+      <p className="text-[11.5px] font-bold text-muted mb-2.5 px-1">{t('settings.catPrayer')}</p>
+      <div className="space-y-2.5 mb-6" data-settings-prayer-bento="true">
+        {/* کارت شاخص تمام‌عرض: صدای مؤذن و مدت پخش اذان */}
+        <button
+          type="button"
+          onClick={() => setSection('adhan')}
+          data-row-stacked="true"
+          className="w-full rounded-2xl p-3.5 border flex items-center justify-between gap-3 text-right transition-transform active:scale-[0.99]"
           style={{
-            borderColor:
-              notifPermState !== 'granted' || !exactAlarmPerm.granted || !fullScreenPerm.granted
-                ? 'rgba(251, 191, 36, 0.55)'
-                : theme.border,
-            background:
-              notifPermState !== 'granted'
-                ? 'rgba(245, 158, 11, 0.1)'
-                : theme.surface,
+            background: `linear-gradient(145deg, color-mix(in srgb, ${theme.primary} 14%, ${theme.surface}) 0%, ${theme.surface} 100%)`,
+            borderColor: `color-mix(in srgb, ${theme.primary} 36%, ${theme.border})`,
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
           }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div
+              className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+              style={{ background: `color-mix(in srgb, ${theme.primary} 20%, transparent)` }}
+            >
+              <Volume2 size={20} color={theme.primary} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-black text-app leading-snug truncate">{t('settings.rowAdhan')}</div>
+              <div className="text-[11px] font-bold mt-0.5 truncate" style={{ color: theme.primary }}>
+                {rotationSettings.adhan.enabled
+                  ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.adhan.interval)})`
+                  : selectedAdhanObj.reciter.replace('مرحوم ', '').replace('استاد ', '')}
+              </div>
+            </div>
+          </div>
+          <ChevronLeft size={17} className="text-muted shrink-0" />
+        </button>
+
+        {/* ردیف بنتوی دوکاشی: مرکز صوت‌های آفلاین + فصل نور */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setSection('offline_vault')}
+            data-row-stacked="true"
+            className="rounded-2xl p-3.5 border text-right flex flex-col justify-between gap-2.5 min-h-[112px] transition-transform active:scale-[0.98]"
+            style={{ background: theme.surface, borderColor: theme.border }}
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)` }}
+              >
+                <Download size={17} color={theme.primary} />
+              </span>
+              <span
+                className="px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums"
+                style={{
+                  background: `color-mix(in srgb, ${theme.primary} 15%, transparent)`,
+                  color: theme.primary,
+                }}
+              >
+                {dir === 'rtl'
+                  ? `${toFaDigits(offlineReadyCount)}/${toFaDigits(offlineTotalCount)}`
+                  : `${offlineReadyCount}/${offlineTotalCount}`}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-app leading-snug line-clamp-2">
+                {dir === 'rtl' ? 'مرکز صوت‌های آفلاین' : 'Offline Audio Vault'}
+              </div>
+              <div className="text-[10.5px] text-muted mt-0.5 truncate">
+                {dir === 'rtl' ? `${toFaDigits(offlineReadyCount)} صوت آماده پخش` : `${offlineReadyCount} ready`}
+              </div>
+              <div className="h-1 w-full rounded-full bg-white/10 overflow-hidden mt-2">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${offlinePct}%`, background: theme.primary }}
+                />
+              </div>
+            </div>
+          </button>
+
+          <div data-settings-fasl-noor="true" className="h-full">
+            <button
+              type="button"
+              onClick={() => setSection('fasl_noor')}
+              data-row-stacked="true"
+              className="w-full h-full rounded-2xl p-3.5 border text-right flex flex-col justify-between gap-2.5 min-h-[112px] transition-transform active:scale-[0.98]"
+              style={{
+                background: `linear-gradient(155deg, color-mix(in srgb, ${theme.accent} 13%, ${theme.surface}) 0%, ${theme.surface} 100%)`,
+                borderColor: `color-mix(in srgb, ${theme.accent} 42%, ${theme.border})`,
+              }}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ background: `color-mix(in srgb, ${theme.accent} 18%, transparent)` }}
+                >
+                  <Crown size={17} color={theme.accent} />
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-black"
+                  style={{
+                    background: faslEnabled
+                      ? `color-mix(in srgb, ${theme.primary} 18%, transparent)`
+                      : `color-mix(in srgb, ${theme.accent} 18%, transparent)`,
+                    color: faslEnabled ? theme.primary : theme.accent,
+                  }}
+                >
+                  {faslEnabled ? 'فعال' : 'اختیاری'}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-app leading-snug truncate">فصل نور</div>
+                <div className="text-[10.5px] text-muted mt-0.5 line-clamp-2 leading-relaxed">
+                  {faslEnabled ? 'دعای رجب، شعبان و رمضان فعال است' : 'والپیپر و دعای ماه‌های نور'}
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* پنل یکپارچه افق و روش محاسبه */}
+        <div
+          className="rounded-2xl border overflow-hidden divide-y"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <GroupedRow
+            icon={MapPin}
+            title={t('settings.rowCity')}
+            value={customGps ? 'GPS · ' + getCityDisplayName(currentCity, lang) : getCityDisplayName(currentCity, lang)}
+            onClick={() => setSection('city')}
+          />
+          <div style={{ borderColor: theme.border }}>
+            <GroupedRow
+              icon={BookOpen}
+              title={t('settings.rowMethod')}
+              value={activeMethodLabel}
+              onClick={() => setSection('method')}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* لایه ۳: ظاهر، خوانایی و شخصی‌سازی (شبکه ۲×۲ بصری بدون کادر طلایی اضافی) */}
+      <p className="text-[11.5px] font-bold text-muted mb-2.5 px-1">{t('settings.catAppearance')}</p>
+      <div className="grid grid-cols-2 gap-2.5 mb-6" data-settings-appearance-deck="true">
+        <button
+          type="button"
+          onClick={() => setSection('theme')}
+          data-row-stacked="true"
+          className="rounded-2xl p-3.5 border text-right flex flex-col justify-between gap-2.5 min-h-[104px] transition-transform active:scale-[0.98]"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)` }}
+            >
+              <Palette size={16} color={theme.primary} />
+            </span>
+            <span className="flex items-center gap-1 shrink-0" aria-hidden="true">
+              <span className="w-3 h-3 rounded-full border border-white/20" style={{ background: theme.bg }} />
+              <span className="w-3 h-3 rounded-full border border-white/20" style={{ background: theme.primary }} />
+              <span className="w-3 h-3 rounded-full border border-white/20" style={{ background: theme.accent }} />
+            </span>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-black text-app leading-snug truncate">{t('settings.rowTheme')}</div>
+            <div className="text-[10.5px] text-muted mt-0.5 truncate">
+              {activeThemeObj?.[lang === 'fa' ? 'nameFa' : 'nameEn'] ?? 'زمردی شب'}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSection('customize')}
+          data-row-stacked="true"
+          className="rounded-2xl p-3.5 border text-right flex flex-col justify-between gap-2.5 min-h-[104px] transition-transform active:scale-[0.98]"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)` }}
+            >
+              <LayoutGrid size={16} color={theme.primary} />
+            </span>
+            <ChevronLeft size={15} className="text-muted shrink-0" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-black text-app leading-snug truncate">{t('settings.rowCustomize')}</div>
+            <div className="text-[10.5px] text-muted mt-0.5 truncate">{t('settings.rowCustomizeVal')}</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSection('typography')}
+          data-row-stacked="true"
+          className="rounded-2xl p-3.5 border text-right flex flex-col justify-between gap-2.5 min-h-[104px] transition-transform active:scale-[0.98]"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)` }}
+            >
+              <Type size={16} color={theme.primary} />
+            </span>
+            <span className="text-[11px] font-bold text-primary/90 shrink-0" aria-hidden="true">
+              بِسمِ الله
+            </span>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-black text-app leading-snug truncate">{t('settings.rowTypography')}</div>
+            <div className="text-[10.5px] text-muted mt-0.5 truncate">
+              {selectedFontObj.nameFa.replace('فونت ', '').split(' ')[0]}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSection('language')}
+          data-row-stacked="true"
+          className="rounded-2xl p-3.5 border text-right flex flex-col justify-between gap-2.5 min-h-[104px] transition-transform active:scale-[0.98]"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)` }}
+            >
+              <Globe size={16} color={theme.primary} />
+            </span>
+            <span
+              className="px-2 py-0.5 rounded-full text-[10px] font-black"
+              style={{ background: theme.surfaceAlt, color: theme.text }}
+            >
+              {LANGUAGE_OPTIONS.find((l) => l.id === lang)?.nativeName ?? 'فارسی'}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-black text-app leading-snug truncate">{t('settings.rowLanguage')}</div>
+            <div className="text-[10.5px] text-muted mt-0.5 truncate">
+              {dir === 'rtl' ? 'فارسی · English · Español' : 'FA · EN · ES'}
+            </div>
+          </div>
+        </button>
+      </div>
+
+      {/* لایه ۴: همگام‌سازی ابری، کارنامه معنوی، پشتیبان‌گیری و اعلان‌ها */}
+      <p className="text-[11.5px] font-bold text-muted mb-2.5 px-1">{t('settings.catCloud')}</p>
+      <div className="space-y-3 mb-6">
+        <div
+          className="rounded-2xl border overflow-hidden divide-y"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
+          <GroupedRow
+            icon={RefreshCw}
+            title={dir === 'rtl' ? 'همگام‌سازی و نواهای جدید' : t('settings.rowGlobalSync')}
+            value={
+              syncSnap.updateAvailable
+                ? t('settings.rowGlobalSyncUpdate')
+                : formatDigits(syncSnap.mediaItems.length) + ' ' + t('settings.rowGlobalSyncCount')
+            }
+            onClick={() => setShowGlobalSyncHub(true)}
+            accent={Boolean(syncSnap.updateAvailable)}
+          />
+          <div style={{ borderColor: theme.border }}>
+            <GroupedRow
+              icon={Crown}
+              title={t('settings.rowAnalytics')}
+              value={t('settings.rowAnalyticsVal')}
+              onClick={() => setShowVipModal(true)}
+            />
+          </div>
+          <div style={{ borderColor: theme.border }}>
+            <GroupedRow
+              icon={Database}
+              title={t('settings.rowBackup')}
+              value={t('settings.rowBackupVal')}
+              onClick={() => {
+                setBackupNotice(null);
+                setSection('backup');
+              }}
+            />
+          </div>
+          <div className="px-3.5 py-3" style={{ borderColor: theme.border }}>
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ background: `color-mix(in srgb, ${theme.primary} 12%, transparent)` }}
+                >
+                  <Bell size={17} color={theme.primary} />
+                </div>
+                <span className="text-app font-bold text-xs sm:text-[13px] truncate">{t('settings.rowNotifications')}</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={notifEnabled}
+                onClick={() => void toggleNotifications()}
+                className="w-11 h-6 rounded-full transition-all relative shrink-0"
+                style={{
+                  background: notifEnabled ? theme.primary : `color-mix(in srgb, ${theme.textMuted} 25%, transparent)`,
+                }}
+              >
+                <div
+                  className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all shadow-sm"
+                  style={{ right: notifEnabled ? '2px' : '22px' }}
+                />
+              </button>
+            </div>
+            {notifMessage && <p className="text-[11px] text-primary mt-2 pr-12">{notifMessage}</p>}
+            {!notifSupported && (
+              <div className="flex items-center gap-2 mt-2 pt-2 border-t text-muted text-[11px]" style={{ borderColor: theme.border }}>
+                <AlertCircle size={13} color={theme.accent} />
+                <span>{t('settings.notifAndroidOnly')}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* کارت هوشمند سلامت مجوزها و اعلان دائمی نوار بالا (بدون کادر تو‌در‌تو + سوییچ‌های یک‌رنگ) */}
+        <div
+          data-permission-manager="true"
+          className="rounded-2xl border overflow-hidden divide-y"
+          style={{
+            borderColor: !allPermsReady ? 'rgba(251, 191, 36, 0.55)' : theme.border,
+            background: notifPermState !== 'granted' ? 'rgba(245, 158, 11, 0.08)' : theme.surface,
+          }}
+        >
+          {/* هدر وضعیت سلامت */}
+          <div className="px-3.5 py-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                 style={{
-                  background:
-                    notifPermState === 'granted'
-                      ? 'rgba(16, 185, 129, 0.16)'
-                      : 'rgba(251, 191, 36, 0.18)',
+                  background: allPermsReady
+                    ? `color-mix(in srgb, ${theme.primary} 15%, transparent)`
+                    : 'rgba(251, 191, 36, 0.18)',
                 }}
               >
-                <Shield size={18} color={notifPermState === 'granted' ? theme.primary : theme.accent} />
+                <Shield size={17} color={allPermsReady ? theme.primary : theme.accent} />
               </div>
-              <div>
-                <p className="text-xs sm:text-sm font-black text-app">
-                  مدیریت مجوزهای اعلان، اذان و سوره
+              <div className="min-w-0">
+                <p className="text-xs sm:text-[13px] font-black text-app truncate">
+                  سلامت اعلان‌ها و نوار بالای گوشی
                 </p>
-                <p className="text-[11px] text-muted mt-0.5 leading-snug">
-                  اگر در ورود اول اجازه اعلان را رد کرده‌اید، از اینجا دوباره فعال کنید
+                <p className="text-[10.5px] text-muted mt-0.5 truncate">
+                  {notifPermState === 'granted'
+                    ? 'مجوز پخش سر وقت اذان و سوره فعال است'
+                    : 'برای پخش اذان، مجوز اعلان را فعال کنید'}
                 </p>
               </div>
             </div>
-            <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-black shrink-0"
-              style={{
-                background:
-                  notifPermState === 'granted' && exactAlarmPerm.granted && fullScreenPerm.granted
-                    ? 'rgba(16, 185, 129, 0.18)'
-                    : 'rgba(251, 191, 36, 0.2)',
-                color:
-                  notifPermState === 'granted' && exactAlarmPerm.granted && fullScreenPerm.granted
-                    ? '#34D399'
-                    : '#FBBF24',
-              }}
-            >
-              {notifPermState === 'granted' && exactAlarmPerm.granted && fullScreenPerm.granted
-                ? 'تکمیل'
-                : 'نیازمند بررسی'}
-            </span>
+
+            {allPermsReady ? (
+              <span
+                className="px-2.5 py-1 rounded-full text-[10px] font-black shrink-0"
+                style={{
+                  background: `color-mix(in srgb, ${theme.primary} 16%, transparent)`,
+                  color: theme.primary,
+                }}
+              >
+                آماده
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleRequestOrOpenNotifPermission()}
+                className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 active:scale-95"
+                style={{ background: theme.accent, color: theme.bg }}
+              >
+                رفع مجوز
+              </button>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <div
-              className="rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2"
-              style={{ borderColor: theme.border, background: theme.bg }}
-            >
+          {/* تنظیمات اعلان دائمی هدر گوشی + عدد نوار بالا + هلال ماه + دمای هوا */}
+          <div
+            data-header-notif-toggle="true"
+            className="px-3.5 py-3 space-y-3"
+            style={{ borderColor: theme.border }}
+          >
+            <div className="flex items-center justify-between gap-2.5">
               <div className="min-w-0">
-                <p className="text-xs font-bold text-app">مجوز اعلان‌های اذان و سوره</p>
+                <p className="text-xs font-bold text-app">اعلان دائمی هدر گوشی (تاریخ و شمارش معکوس)</p>
                 <p className="text-[10.5px] text-muted mt-0.5">
-                  {notifPermState === 'granted'
-                    ? 'فعال · آماده پخش سر وقت'
-                    : 'غیرفعال · برای پخش اذان ضروری است'}
+                  بی‌صدا، بدون مصرف باتری و همیشه در دسترس
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => void handleRequestOrOpenNotifPermission()}
-                className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition-transform active:scale-95"
+                role="switch"
+                aria-checked={headerNotifCfg.enabled}
+                onClick={async () => {
+                  const nextEnabled = !headerNotifCfg.enabled;
+                  if (nextEnabled && Capacitor.isNativePlatform() && notifPermState !== 'granted') {
+                    const status = await requestPermission().catch(() => 'denied' as const);
+                    if (status !== 'granted') {
+                      setPermFeedback('برای نمایش اعلان دائمی هدر گوشی، ابتدا مجوز اعلان را فعال کنید.');
+                      return;
+                    }
+                  }
+                  const saved = saveHeaderNotifConfig({ enabled: nextEnabled });
+                  setHeaderNotifCfg(saved);
+                  await syncPersistentHeaderNotificationFromStorage({
+                    enabled: saved.enabled,
+                    showWeather: saved.showWeather,
+                  });
+                  setPermFeedback(
+                    nextEnabled
+                      ? 'اعلان دائمی تاریخ شمسی و اذان بعدی در هدر گوشی فعال شد.'
+                      : 'اعلان دائمی هدر گوشی غیرفعال شد.'
+                  );
+                }}
+                className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all"
                 style={{
-                  background: notifPermState === 'granted' ? 'rgba(16, 185, 129, 0.16)' : theme.accent,
-                  color: notifPermState === 'granted' ? theme.primary : theme.bg,
+                  background: headerNotifCfg.enabled ? theme.primary : 'rgba(255, 255, 255, 0.16)',
+                  justifyContent: headerNotifCfg.enabled ? 'flex-start' : 'flex-end',
                 }}
               >
-                {notifPermState === 'granted' ? 'بررسی مجدد' : 'درخواست مجوز'}
+                <span className="w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
+                  {headerNotifCfg.enabled && <Check size={11} color="#065F46" strokeWidth={3} />}
+                </span>
               </button>
             </div>
 
-            <div
-              data-header-notif-toggle="true"
-              className="rounded-xl px-3 py-2.5 border space-y-2"
-              style={{ borderColor: headerNotifCfg.enabled ? 'rgba(16, 185, 129, 0.45)' : theme.border, background: theme.bg }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-app">اعلان دائمی هدر گوشی (تاریخ شمسی و اذان)</p>
-                  <p className="text-[10.5px] text-muted mt-0.5">
-                    عدد روز بالای گوشی + شمارش معکوس زنده تا اذان بعدی (بی‌صدا و بدون مصرف باتری)
+            {headerNotifCfg.enabled && (
+              <div
+                data-header-badge-mode="true"
+                className="pt-2.5 border-t space-y-3"
+                style={{ borderColor: theme.border }}
+              >
+                <div>
+                  <p className="text-[11px] font-bold text-app mb-1.5">عدد نوار بالای گوشی</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'ramadan_smart', label: 'هوشمند رمضانی' },
+                        { id: 'jalali', label: 'روز شمسی' },
+                        { id: 'hijri', label: 'روز قمری' },
+                      ] as { id: HeaderStatusBadgeMode; label: string }[]
+                    ).map((opt) => {
+                      const active = headerBadgeMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          data-badge-mode-opt={opt.id}
+                          aria-pressed={active}
+                          onClick={async () => {
+                            const nextM = setHeaderBadgeMode(opt.id);
+                            setHeaderBadgeModeState(nextM);
+                            await syncPersistentHeaderNotificationFromStorage({ badgeMode: nextM });
+                            setPermFeedback(`عدد نوار بالا روی «${opt.label}» تنظیم شد.`);
+                          }}
+                          className="min-h-[34px] py-1.5 px-1.5 rounded-xl border text-[10.5px] font-black text-center transition-all active:scale-95"
+                          style={{
+                            background: active ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : theme.bg,
+                            borderColor: active ? theme.primary : theme.border,
+                            color: active ? theme.primary : theme.textMuted,
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10.5px] mt-1.5 text-muted">
+                    {(() => {
+                      const hp = getHijriParts(new Date(), hijriOffset);
+                      const jDayStr = toFaDigits(new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric' }).format(new Date()));
+                      if (headerBadgeMode === 'hijri') {
+                        return `عدد فعلی نوار بالا: ${toFaDigits(hp.hd)} (${hp.formattedFa})`;
+                      }
+                      if (headerBadgeMode === 'jalali') {
+                        return `عدد فعلی نوار بالا: ${jDayStr} (روز شمسی)`;
+                      }
+                      return hp.isRamadan
+                        ? `عدد فعلی نوار بالا: ${toFaDigits(hp.hd)} (حالت هوشمند · ماه رمضان)`
+                        : `عدد فعلی نوار بالا: ${jDayStr} (شمسی — با آغاز رمضان خودکار قمری می‌شود)`;
+                    })()}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={headerNotifCfg.enabled}
-                  onClick={async () => {
-                    const nextEnabled = !headerNotifCfg.enabled;
-                    if (nextEnabled && Capacitor.isNativePlatform() && notifPermState !== 'granted') {
-                      const status = await requestPermission().catch(() => 'denied' as const);
-                      if (status !== 'granted') {
-                        setPermFeedback('برای نمایش اعلان دائمی هدر گوشی، ابتدا مجوز اعلان را فعال کنید.');
-                        return;
-                      }
-                    }
-                    const saved = saveHeaderNotifConfig({ enabled: nextEnabled });
-                    setHeaderNotifCfg(saved);
-                    await syncPersistentHeaderNotificationFromStorage({
-                      enabled: saved.enabled,
-                      showWeather: saved.showWeather,
-                    });
-                    setPermFeedback(
-                      nextEnabled
-                        ? 'اعلان دائمی تاریخ شمسی و اذان بعدی در هدر گوشی فعال شد.'
-                        : 'اعلان دائمی هدر گوشی غیرفعال شد.'
-                    );
-                  }}
-                  className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all"
-                  style={{
-                    background: headerNotifCfg.enabled ? '#10B981' : 'rgba(255, 255, 255, 0.16)',
-                    justifyContent: headerNotifCfg.enabled ? 'flex-start' : 'flex-end',
-                  }}
-                >
-                  <span className="w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
-                    {headerNotifCfg.enabled && <Check size={11} color="#065F46" strokeWidth={3} />}
-                  </span>
-                </button>
-              </div>
 
-              {headerNotifCfg.enabled && (
-                <div
-                  data-header-badge-mode="true"
-                  className="pt-2 border-t space-y-2.5"
-                  style={{ borderColor: theme.border }}
-                >
-                  <div>
-                    <p className="text-[11px] font-bold text-app mb-1.5">عدد نوار بالای گوشی</p>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          { id: 'ramadan_smart', label: '🌙 هوشمند رمضانی' },
-                          { id: 'jalali', label: '📅 روز شمسی' },
-                          { id: 'hijri', label: '✨ روز قمری' },
-                        ] as { id: HeaderStatusBadgeMode; label: string }[]
-                      ).map((opt) => {
-                        const active = headerBadgeMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            data-badge-mode-opt={opt.id}
-                            aria-pressed={active}
-                            onClick={async () => {
-                              const nextM = setHeaderBadgeMode(opt.id);
-                              setHeaderBadgeModeState(nextM);
-                              await syncPersistentHeaderNotificationFromStorage({ badgeMode: nextM });
-                              setPermFeedback(`عدد نوار بالا روی «${opt.label}» تنظیم شد.`);
-                            }}
-                            className="py-1.5 px-1.5 rounded-lg border text-[10px] font-black text-center transition-all active:scale-95"
-                            style={{
-                              background: active ? 'rgba(251, 191, 36, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                              borderColor: active ? '#FBBF24' : theme.border,
-                              color: active ? '#FEF08A' : theme.textMuted,
-                            }}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-[10px] mt-1.5 leading-relaxed" style={{ color: '#A7F3D0' }}>
-                      {(() => {
-                        const hp = getHijriParts(new Date(), hijriOffset);
-                        const jDayStr = toFaDigits(new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric' }).format(new Date()));
-                        if (headerBadgeMode === 'hijri') {
-                          return `عدد فعلی نوار بالا: ${toFaDigits(hp.hd)} (${hp.formattedFa})`;
-                        }
-                        if (headerBadgeMode === 'jalali') {
-                          return `عدد فعلی نوار بالا: ${jDayStr} (روز شمسی)`;
-                        }
-                        return hp.isRamadan
-                          ? `عدد فعلی نوار بالا: ${toFaDigits(hp.hd)} (حالت هوشمند · ماه رمضان)`
-                          : `عدد فعلی نوار بالا: ${jDayStr} (شمسی — با آغاز رمضان خودکار قمری می‌شود)`;
-                      })()}
-                    </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-app">تنظیم دقیق هلال ماه قمری</p>
+                    <p className="text-[10px] text-muted">انطباق روز رمضان و مناسبت‌ها با رؤیت هلال</p>
                   </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-app">تنظیم دقیق هلال ماه قمری</p>
-                      <p className="text-[10px] text-muted">انطباق روز رمضان و مناسبت‌ها با رؤیت هلال</p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0" data-hijri-offset-control="true">
-                      {([-1, 0, 1] as HijriOffsetDays[]).map((off) => {
-                        const active = hijriOffset === off;
-                        const lbl = off === -1 ? '−۱ روز' : off === 1 ? '+۱ روز' : 'پیش‌فرض';
-                        return (
-                          <button
-                            key={off}
-                            type="button"
-                            data-hijri-offset={String(off)}
-                            aria-pressed={active}
-                            onClick={async () => {
-                              const savedOff = setHijriOffsetDays(off);
-                              setHijriOffsetState(savedOff);
-                              await syncPersistentHeaderNotificationFromStorage({ hijriOffsetDays: savedOff });
-                              setPermFeedback(`تنظیم هلال ماه قمری روی «${lbl}» ذخیره شد.`);
-                            }}
-                            className="px-2 py-1 rounded-lg border text-[10px] font-black transition-all active:scale-95"
-                            style={{
-                              background: active ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255, 255, 255, 0.04)',
-                              borderColor: active ? '#34D399' : theme.border,
-                              color: active ? '#A7F3D0' : theme.textMuted,
-                            }}
-                          >
-                            {lbl}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="flex items-center gap-1 shrink-0" data-hijri-offset-control="true">
+                    {([-1, 0, 1] as HijriOffsetDays[]).map((off) => {
+                      const active = hijriOffset === off;
+                      const lbl = off === -1 ? '−۱ روز' : off === 1 ? '+۱ روز' : 'پیش‌فرض';
+                      return (
+                        <button
+                          key={off}
+                          type="button"
+                          data-hijri-offset={String(off)}
+                          aria-pressed={active}
+                          onClick={async () => {
+                            const savedOff = setHijriOffsetDays(off);
+                            setHijriOffsetState(savedOff);
+                            await syncPersistentHeaderNotificationFromStorage({ hijriOffsetDays: savedOff });
+                            setPermFeedback(`تنظیم هلال ماه قمری روی «${lbl}» ذخیره شد.`);
+                          }}
+                          className="min-h-[30px] px-2 py-1 rounded-lg border text-[10px] font-black transition-all active:scale-95"
+                          style={{
+                            background: active ? `color-mix(in srgb, ${theme.primary} 20%, transparent)` : theme.bg,
+                            borderColor: active ? theme.primary : theme.border,
+                            color: active ? theme.primary : theme.textMuted,
+                          }}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              )}
 
-              {headerNotifCfg.enabled && (
                 <div
-                  className="pt-2 border-t flex items-center justify-between gap-2"
+                  className="pt-2.5 border-t flex items-center justify-between gap-2"
                   style={{ borderColor: theme.border }}
                 >
                   <div className="min-w-0">
-                    <p className="text-[11px] font-bold text-app">نمایش دمای هوا در اعلان (☀️ ۱۸°)</p>
+                    <p className="text-[11px] font-bold text-app">نمایش دمای هوا در اعلان</p>
                     <p className="text-[10px] text-muted">از کش آمادهٔ برنامه · بدون مصرف اینترنت اضافه</p>
                   </div>
                   <button
@@ -2545,86 +2778,87 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                     }}
                     className="w-10 h-5 rounded-full p-0.5 flex items-center shrink-0 transition-all"
                     style={{
-                      background: headerNotifCfg.showWeather ? '#FBBF24' : 'rgba(255, 255, 255, 0.16)',
+                      background: headerNotifCfg.showWeather ? theme.primary : 'rgba(255, 255, 255, 0.16)',
                       justifyContent: headerNotifCfg.showWeather ? 'flex-start' : 'flex-end',
                     }}
                   >
                     <span className="w-4 h-4 rounded-full bg-white shadow block" />
                   </button>
                 </div>
-              )}
-            </div>
-
-            {Capacitor.isNativePlatform() && !exactAlarmPerm.granted && (
-              <div
-                className="rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2"
-                style={{ borderColor: 'rgba(251, 191, 36, 0.45)', background: theme.bg }}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-app">آلارم دقیق (اندروید ۱۲ به بالا)</p>
-                  <p className="text-[10.5px] text-muted mt-0.5">برای جلوگیری از تأخیر در پخش اذان</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void openExactAlarmSettings()}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0"
-                  style={{ background: theme.accent, color: theme.bg }}
-                >
-                  فعال‌سازی
-                </button>
-              </div>
-            )}
-
-            {Capacitor.isNativePlatform() && (fullScreenPerm.needsSettings || fullScreenPerm.apiLevel >= 34) && !fullScreenPerm.granted && (
-              <div
-                className="rounded-xl px-3 py-2.5 border flex items-center justify-between gap-2"
-                style={{ borderColor: 'rgba(251, 191, 36, 0.45)', background: theme.bg }}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-app">نمایش تمام‌صفحه روی قفل گوشی</p>
-                  <p className="text-[10.5px] text-muted mt-0.5">برای باز شدن صفحه اذان و دکمه توقف روی قفل</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void openFullScreenIntentSettings()}
-                  className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0"
-                  style={{ background: theme.accent, color: theme.bg }}
-                >
-                  تنظیم مجوز
-                </button>
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-0.5">
+          {Capacitor.isNativePlatform() && !exactAlarmPerm.granted && (
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-2" style={{ borderColor: theme.border }}>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-app">آلارم دقیق (اندروید ۱۲ به بالا)</p>
+                <p className="text-[10.5px] text-muted mt-0.5">برای جلوگیری از تأخیر در پخش اذان</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void openExactAlarmSettings()}
+                className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0"
+                style={{ background: theme.accent, color: theme.bg }}
+              >
+                فعال‌سازی
+              </button>
+            </div>
+          )}
+
+          {Capacitor.isNativePlatform() && (fullScreenPerm.needsSettings || fullScreenPerm.apiLevel >= 34) && !fullScreenPerm.granted && (
+            <div className="px-3.5 py-2.5 flex items-center justify-between gap-2" style={{ borderColor: theme.border }}>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-app">نمایش تمام‌صفحه روی قفل گوشی</p>
+                <p className="text-[10.5px] text-muted mt-0.5">برای باز شدن صفحه اذان و دکمه توقف روی قفل</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void openFullScreenIntentSettings()}
+                className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0"
+                style={{ background: theme.accent, color: theme.bg }}
+              >
+                تنظیم مجوز
+              </button>
+            </div>
+          )}
+
+          <div
+            className="px-3.5 py-2.5 flex items-center justify-between gap-2"
+            style={{ background: `color-mix(in srgb, ${theme.bg} 55%, transparent)`, borderColor: theme.border }}
+          >
             <button
               type="button"
               onClick={() => void openAppNotificationSettings()}
-              className="text-[11px] font-bold underline"
+              className="text-[11px] font-bold"
               style={{ color: theme.primary }}
             >
-              باز کردن تنظیمات اعلان گوشی
+              تنظیمات اعلان گوشی
             </button>
             <button
               type="button"
               onClick={refreshAllPermissions}
               className="text-[11px] font-bold text-muted"
             >
-              بروزرسانی وضعیت
+              بررسی مجدد وضعیت
             </button>
           </div>
 
           {permFeedback && (
-            <p className="text-[11px] font-bold text-primary leading-relaxed">{permFeedback}</p>
+            <div className="px-3.5 py-2 text-[11px] font-bold text-primary" style={{ borderColor: theme.border }}>
+              {permFeedback}
+            </div>
           )}
         </div>
-
-        
       </div>
 
-        {/* دسته‌بندی ویژه: ارتباط با سازنده و پشتیبانی مستقیم */}
-              <div className="space-y-2 mb-3">
-        <RowItem
+      {/* لایه ۵: اعتماد، پشتیبانی و درباره «وقت سحر» */}
+      <p className="text-[11.5px] font-bold text-muted mb-2.5 px-1">{t('settings.catSupport')}</p>
+      <div
+        className="rounded-2xl border overflow-hidden divide-y mb-4"
+        style={{ background: theme.surface, borderColor: theme.border }}
+      >
+        <GroupedRow
           icon={Shield}
           title={t('privacy.rowTitle')}
           value={t('privacy.rowVal')}
@@ -2633,122 +2867,113 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             setShowPrivacyModal(true);
           }}
         />
-      </div>
-
-      <p className="text-xs font-bold text-muted mb-2 mt-5 px-1">{t('settings.catSupport')}</p>
         <div
           onClick={() => setShowContactDeveloperModal(true)}
           role="button"
           tabIndex={0}
-          className="w-full p-4 rounded-3xl border flex items-center justify-between text-right mb-4 cursor-pointer transition-transform active:scale-[0.99] shadow-lg"
-          style={{
-            background: `linear-gradient(135deg, color-mix(in srgb, ${theme.primary} 18%, ${theme.surface}) 0%, ${theme.surface} 100%)`,
-            borderColor: theme.primary,
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') setShowContactDeveloperModal(true);
           }}
+          className="px-3.5 py-3 flex items-center justify-between gap-2.5 cursor-pointer transition-colors active:bg-white/5"
+          style={{ borderColor: theme.border }}
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div
-              className="w-11 h-11 rounded-2xl flex items-center justify-center text-lg shrink-0"
-              style={{ background: theme.primaryGlow, border: `1px solid ${theme.primary}` }}
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0"
+              style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)` }}
             >
               ✉️
             </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-black text-white">{t('settings.supportTitle')}</p>
-              <p className="text-[11px] text-emerald-200/90 mt-0.5 truncate" dir="ltr">
+            <div className="min-w-0 flex-1 text-right">
+              <p className="text-xs sm:text-[13px] font-bold text-app truncate">{t('settings.supportTitle')}</p>
+              <p className="text-[11px] text-muted mt-0.5 truncate" dir="ltr">
                 ycnakbari@gmail.com
-              </p>
-              <p className="text-[10px] text-muted mt-0.5">
-                {t('settings.supportSubtitle')}
               </p>
             </div>
           </div>
           <span
-            className="px-3 py-1.5 rounded-xl text-xs font-black shrink-0"
-            style={{ background: theme.primary, color: theme.bg }}
+            className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0"
+            style={{ background: `color-mix(in srgb, ${theme.primary} 16%, transparent)`, color: theme.primary }}
           >
             {isRtl ? t('settings.supportBtn') + ' ←' : t('settings.supportBtn') + ' →'}
           </span>
         </div>
+      </div>
 
-        {/* تنظیمات سراسری حلقه ختم خانوادگی */}
-        <KhatmSettingsCard />
-
-        {/* کارت درباره «وقت سحر» + بیت حافظ و امضای استودیو یاسین */}
-        <section
-          data-about-sahar-card="true"
-          className="mt-4 rounded-3xl p-4 border relative overflow-hidden space-y-3"
-          style={{
-            background: 'linear-gradient(155deg, rgba(16, 185, 129, 0.14) 0%, rgba(251, 191, 36, 0.08) 55%, rgba(4, 21, 17, 0.72) 100%)',
-            borderColor: 'rgba(251, 191, 36, 0.34)',
-          }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-black text-app">
-                {dir === 'rtl' ? '🌙 درباره «وقت سحر»' : '🌙 About Sahar Time'}
-              </h3>
-              <p className="text-[11px] font-bold mt-0.5" style={{ color: '#FCD34D' }}>
-                {dir === 'rtl' ? 'ساخته‌شده با عشق در استودیو یاسین' : 'Crafted with care by Yasin Studio'}
-              </p>
-            </div>
-            <button
-              type="button"
-              data-about-preview-unlock="true"
-              onClick={() => {
-                const nextCount = aboutTapCount + 1;
-                if (nextCount >= 5) {
-                  const nextUnlocked = setRamadanPreviewUnlocked(!ramadanPreviewUnlocked);
-                  setRamadanPreviewUnlockedState(nextUnlocked);
-                  setAboutTapCount(0);
-                } else {
-                  setAboutTapCount(nextCount);
-                }
-              }}
-              className="px-3 py-1 rounded-full text-[11px] font-black border shrink-0 active:scale-95"
-              style={{
-                background: ramadanPreviewUnlocked ? 'rgba(16, 185, 129, 0.24)' : 'rgba(251, 191, 36, 0.14)',
-                borderColor: ramadanPreviewUnlocked ? '#34D399' : 'rgba(251, 191, 36, 0.38)',
-                color: ramadanPreviewUnlocked ? '#A7F3D0' : '#FEF08A',
-              }}
-              dir="ltr"
-            >
-              {ramadanPreviewUnlocked ? 'Preview ON' : 'Yasin Studio'}
-            </button>
+      {/* کارت درباره «وقت سحر» + بیت حافظ و امضای استودیو یاسین */}
+      <section
+        data-about-sahar-card="true"
+        className="rounded-3xl p-4 border relative overflow-hidden space-y-3"
+        style={{
+          background: `linear-gradient(155deg, color-mix(in srgb, ${theme.primary} 12%, ${theme.surface}) 0%, color-mix(in srgb, ${theme.accent} 7%, ${theme.surface}) 60%, ${theme.surface} 100%)`,
+          borderColor: `color-mix(in srgb, ${theme.accent} 32%, ${theme.border})`,
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black text-app">
+              {dir === 'rtl' ? 'درباره «وقت سحر»' : 'About Sahar Time'}
+            </h3>
+            <p className="text-[11px] font-bold mt-0.5" style={{ color: theme.accent }}>
+              {dir === 'rtl' ? 'ساخته‌شده با عشق در استودیو یاسین' : 'Crafted with care by Yasin Studio'}
+            </p>
           </div>
-
-          <blockquote
-            className="rounded-2xl px-4 py-3.5 border text-center space-y-1.5"
-            style={{
-              background: 'rgba(4, 21, 17, 0.55)',
-              borderColor: 'rgba(251, 191, 36, 0.28)',
+          <button
+            type="button"
+            data-about-preview-unlock="true"
+            onClick={() => {
+              const nextCount = aboutTapCount + 1;
+              if (nextCount >= 5) {
+                const nextUnlocked = setRamadanPreviewUnlocked(!ramadanPreviewUnlocked);
+                setRamadanPreviewUnlockedState(nextUnlocked);
+                setAboutTapCount(0);
+              } else {
+                setAboutTapCount(nextCount);
+              }
             }}
-            dir="rtl"
+            className="px-3 py-1 rounded-full text-[11px] font-black border shrink-0 active:scale-95"
+            style={{
+              background: ramadanPreviewUnlocked ? 'rgba(16, 185, 129, 0.24)' : 'rgba(251, 191, 36, 0.12)',
+              borderColor: ramadanPreviewUnlocked ? '#34D399' : 'rgba(251, 191, 36, 0.34)',
+              color: ramadanPreviewUnlocked ? '#A7F3D0' : '#FEF08A',
+            }}
+            dir="ltr"
           >
-            <p className="text-[13px] font-black leading-loose" style={{ color: '#FEF08A' }}>
-              دوش وقتِ سحر از غصه نجاتم دادند
-            </p>
-            <p className="text-[13px] font-black leading-loose" style={{ color: '#D1FAE5' }}>
-              واندر آن ظلمتِ شب آبِ حیاتم دادند
-            </p>
-            <footer className="text-[10px] font-bold pt-1" style={{ color: 'rgba(252, 211, 77, 0.8)' }}>
-              — لسان‌الغیب حافظ شیرازی
-            </footer>
-          </blockquote>
+            {ramadanPreviewUnlocked ? 'Preview ON' : 'Yasin Studio'}
+          </button>
+        </div>
 
-          <p className="text-[11px] text-muted leading-relaxed">
-            {dir === 'rtl'
-              ? 'نام «وقت سحر» از همین بیت جاودانهٔ حافظ الهام گرفته شده است؛ به امید آنکه هر بار گوشی را برمی‌دارید، لحظه‌ای آرامش، رهایی از دغدغه و طراوت سحرگاهی همراهتان باشد.'
-              : '“Sahar Time” (Vaght-e Sahar) is inspired by Hafez’s timeless verse of dawn relief and renewal — designed by Yasin Studio to bring ad-free calm, accurate prayer times, and quiet spiritual companionship.'}
+        <blockquote
+          className="rounded-2xl px-4 py-3.5 border text-center space-y-1.5"
+          style={{
+            background: 'rgba(4, 21, 17, 0.48)',
+            borderColor: 'rgba(251, 191, 36, 0.24)',
+          }}
+          dir="rtl"
+        >
+          <p className="text-[13px] font-black leading-loose" style={{ color: '#FEF08A' }}>
+            دوش وقتِ سحر از غصه نجاتم دادند
           </p>
-        </section>
+          <p className="text-[13px] font-black leading-loose" style={{ color: '#D1FAE5' }}>
+            واندر آن ظلمتِ شب آبِ حیاتم دادند
+          </p>
+          <footer className="text-[10px] font-bold pt-1" style={{ color: 'rgba(252, 211, 77, 0.8)' }}>
+            — لسان‌الغیب حافظ شیرازی
+          </footer>
+        </blockquote>
 
-        {/* مودال اختصاصی ارسال پیام به ایمیل سازنده (ycnakbari@gmail.com) */}
-        {showContactDeveloperModal && <ContactYasinModal onClose={() => setShowContactDeveloperModal(false)} />}
+        <p className="text-[11px] text-muted leading-relaxed">
+          {dir === 'rtl'
+            ? 'نام «وقت سحر» از همین بیت جاودانهٔ حافظ الهام گرفته شده است؛ به امید آنکه هر بار گوشی را برمی‌دارید، لحظه‌ای آرامش، رهایی از دغدغه و طراوت سحرگاهی همراهتان باشد.'
+            : '“Sahar Time” (Vaght-e Sahar) is inspired by Hafez’s timeless verse of dawn relief and renewal — designed by Yasin Studio to bring ad-free calm, accurate prayer times, and quiet spiritual companionship.'}
+        </p>
+      </section>
 
+      {showContactDeveloperModal && <ContactYasinModal onClose={() => setShowContactDeveloperModal(false)} />}
 
       {user ? (
         <button
+          type="button"
           onClick={() => void signOut()}
           className="w-full mt-4 py-3.5 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold"
           style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }}
@@ -2757,9 +2982,14 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         </button>
       ) : onExitGuest ? (
         <button
+          type="button"
           onClick={onExitGuest}
-          className="w-full mt-4 py-3.5 rounded-2xl flex items-center justify-center gap-2 text-xs font-bold"
-          style={{ background: theme.primary, color: theme.bg }}
+          className="w-full mt-4 py-3.5 rounded-2xl border flex items-center justify-center gap-2 text-xs font-bold"
+          style={{
+            background: `color-mix(in srgb, ${theme.primary} 12%, ${theme.surface})`,
+            borderColor: `color-mix(in srgb, ${theme.primary} 35%, ${theme.border})`,
+            color: theme.primary,
+          }}
         >
           <LogIn size={16} /> {t('settings.signInCta')}
         </button>
