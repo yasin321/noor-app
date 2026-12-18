@@ -88,7 +88,7 @@ function resolvePrayerAlarmParams(
     ? reminderId.replace('prayer_auto_', '')
     : 'dhuhr';
   const resolvedAdhanObj = resolveEffectiveAdhanForOccurrence(prayerKeyForRotation, occurrenceDate);
-  const selectedAdhan = resolvedAdhanObj?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+  const selectedAdhan = resolvedAdhanObj?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
   const matchedAdhanObj = resolvedAdhanObj ?? adhans.find((a) => a.id === selectedAdhan);
   const selectedAdhanAudioUrl = (matchedAdhanObj?.audioUrl || '');
   const globalDurSec = getAdhanDurationSeconds(getAdhanDurationMode());

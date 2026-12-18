@@ -372,12 +372,12 @@ export const adhans: Adhan[] = [
     "name": "Ahlolbait Adhan 21",
     "nameFa": "۲۱. استاد محمد عمران",
     "reciter": "استاد محمد عمران",
-    "originFa": "پخش آنلاین · شماره ۲۱",
-    "audioUrl": "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920305000955.mp3",
+    "originFa": "پخش آفلاین · شماره ۲۱",
+    "audioUrl": "/adhans/ahlolbait_21.mp3",
     "fallbackUrls": [
       "https://static.ahlolbait.com/files/ahlolbait/old/u12/download/13920305000955.mp3"
     ],
-    "bundledOffline": false,
+    "bundledOffline": true,
     "license": "مؤسسه تحقیقات و نشر معارف اهل‌البیت (ع)"
   },
   {

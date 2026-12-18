@@ -195,7 +195,7 @@ export function TawashihAndAdhanReminderSection({
       return;
     }
     stopLocalAudio();
-    const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+    const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
     const found = resolveEffectiveAdhanForOccurrence(currentMeta.key, new Date(), selectedAdhanId) || getAllAdhans()[0] || adhans[0];
     setPlayingTrackId('main_adhan_preview');
     void playAdhanPreview(found, 0, 100, () => {
