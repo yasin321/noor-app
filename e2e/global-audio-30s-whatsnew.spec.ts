@@ -65,9 +65,13 @@ test.describe('PR #7 Global E2E: WhatsNew Update Modal, Curated-Only Surahs & Au
     await expect(page.getByText(/نمایش همه ۱۱ سوره/)).toBeVisible();
     await page.getByText(/نمایش همه ۱۱ سوره/).click();
     await expect(page.getByRole('button', { name: /نوح/ }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /شمس/ }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^توحید/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^جمعه/ })).toHaveCount(0);
+    const quranModal = page
+      .locator('[role="dialog"], .fixed.inset-0')
+      .filter({ has: page.locator('[data-quran-tab="playlist"]') })
+      .last();
+    await expect(quranModal.getByRole('button', { name: /شمس/ }).first()).toBeVisible();
+    await expect(quranModal.getByRole('button', { name: /^توحید/ })).toHaveCount(0);
+    await expect(quranModal.getByRole('button', { name: /^جمعه/ })).toHaveCount(0);
 
     // Switch to Playlist -> verify picker only lists the 11 Curated Surahs (NO 62, NO 112)
     await page.locator('[data-quran-tab="playlist"]').click();

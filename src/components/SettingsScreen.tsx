@@ -31,6 +31,8 @@ import {
 } from '@/lib/adhans';
 import { AdhanDurationDial } from '@/components/AdhanDurationDial';
 import { FaslNoorSettingsSection } from '@/components/FaslNoorSettingsSection';
+import { OfflineAudioVaultSection } from '@/components/OfflineAudioVaultSection';
+import { getOfflineReadyPreAdhanTracks, getOfflineReadyPostAdhanTracks } from '@/lib/tawashihStore';
 import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
 import { getHijriParts, getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
 import {
@@ -84,7 +86,7 @@ function setGuestNotifEnabled(enabled: boolean): void {
   try { localStorage.setItem(GUEST_NOTIF_KEY, enabled ? 'true' : 'false'); } catch {}
 }
 
-type SettingsSection = 'main' | 'language' | 'typography' | 'adhan' | 'city' | 'method' | 'theme' | 'customize' | 'neshan' | 'backup' | 'logs' | 'fasl_noor';
+type SettingsSection = 'main' | 'language' | 'typography' | 'adhan' | 'city' | 'method' | 'theme' | 'customize' | 'neshan' | 'backup' | 'logs' | 'fasl_noor' | 'offline_vault';
 
 const FONT_OPTIONS = [
   { id: 'Vazirmatn', nameFa: 'وزیرمتن (پیش‌فرض)', desc: 'بهترین خوانایی در رابط کاربری مدرن', sample: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ — وقت سحر' },
@@ -1584,6 +1586,10 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     return <FaslNoorSettingsSection onBack={() => setSection('main')} notifEnabled={notifEnabled} />;
   }
 
+  if (section === 'offline_vault') {
+    return <OfflineAudioVaultSection onBack={() => setSection('main')} />;
+  }
+
   if (section === 'adhan') {
     const handleChangeDurationMode = (m: AdhanPlaybackDurationMode) => {
       setDurationModeState(m);
@@ -2184,6 +2190,16 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           title={t('settings.rowAdhan')}
           value={rotationSettings.adhan.enabled ? `🎲 تنوع خودکار (${getIntervalLabelFa(rotationSettings.adhan.interval)})` : selectedAdhanObj.reciter.replace('مرحوم ', '').replace('استاد ', '')}
           onClick={() => setSection('adhan')}
+        />
+        <RowItem
+          icon={Download}
+          title={dir === 'rtl' ? 'مرکز صوت‌های آفلاین (پیش و پس از اذان)' : 'Offline Pre/Post-Adhan Audio Vault'}
+          value={
+            dir === 'rtl'
+              ? `⚡ ${String(getOfflineReadyPreAdhanTracks().length + getOfflineReadyPostAdhanTracks().length).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])} صوت آماده`
+              : `${getOfflineReadyPreAdhanTracks().length + getOfflineReadyPostAdhanTracks().length} ready`
+          }
+          onClick={() => setSection('offline_vault')}
         />
         <div data-settings-fasl-noor="true">
           <RowItem

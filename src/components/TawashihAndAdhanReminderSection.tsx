@@ -35,6 +35,8 @@ import {
   POST_ADHAN_TRACKS,
   getEffectivePreAdhanTracks,
   getEffectivePostAdhanTracks,
+  getOfflineReadyPreAdhanTracks,
+  getOfflineReadyPostAdhanTracks,
   SlotConfig,
   AllPrayersTawashihMap,
   SYNC_EVENT_NAME,
