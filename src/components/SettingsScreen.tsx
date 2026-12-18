@@ -1029,27 +1029,51 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       setHomeModulesVisibility(next);
     };
 
-    const renderToggleRow = (item: { key: keyof HomeModulesVisibility; title: string; desc: string }) => {
+    const cardModuleKeys: (keyof HomeModulesVisibility)[] = [
+      'showRamadanHorizon',
+      'showQuickDock',
+      'showActiveKhatm',
+      'showMoodStrip',
+      'showDeenWidgets',
+      'showContextualTip',
+      'showDailySummary',
+    ];
+    const activeCardsCount = cardModuleKeys.filter((k) => homeModules[k] !== false).length;
+    const isMinimalActive =
+      homeModules.showRamadanHorizon !== false &&
+      homeModules.showQuickDock !== false &&
+      homeModules.showActiveKhatm !== false &&
+      homeModules.showMoodStrip === false &&
+      homeModules.showDeenWidgets === false &&
+      homeModules.showContextualTip === false &&
+      homeModules.showDailySummary === false;
+    const isFullActive = activeCardsCount === cardModuleKeys.length;
+
+    const renderGroupedToggleRow = (item: { key: keyof HomeModulesVisibility; title: string; desc: string }) => {
       const on = homeModules[item.key] !== false;
       return (
-        <div key={item.key} className="card-flat p-4 flex items-center justify-between gap-3">
+        <div
+          key={item.key}
+          className="px-3.5 py-3 flex items-center justify-between gap-3 min-h-[60px]"
+          style={{ borderColor: theme.border }}
+        >
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-app">{item.title}</p>
-            <p className="text-xs text-muted mt-0.5 leading-relaxed">{item.desc}</p>
+            <p className="text-xs sm:text-[13px] font-bold text-app leading-snug">{item.title}</p>
+            <p className="text-[11px] text-muted mt-0.5 leading-relaxed">{item.desc}</p>
           </div>
           <button
             type="button"
             data-home-module-toggle={item.key}
             onClick={() => toggleMod(item.key)}
             aria-pressed={on}
-            className="w-12 h-7 rounded-full transition-all relative shrink-0"
+            className="w-11 h-6 rounded-full transition-all relative shrink-0"
             style={{
               background: on ? theme.primary : `color-mix(in srgb, ${theme.textMuted} 25%, transparent)`,
             }}
           >
             <div
-              className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all shadow"
-              style={isRtl ? { right: on ? '4px' : '24px' } : { left: on ? '24px' : '4px' }}
+              className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all shadow-sm"
+              style={isRtl ? { right: on ? '2px' : '22px' } : { left: on ? '22px' : '2px' }}
             />
           </button>
         </div>
@@ -1057,80 +1081,109 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     };
 
     return (
-      <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
+      <div
+        data-settings-customize-polished="true"
+        className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-36 animate-fade-in"
+        dir={dir}
+      >
         <SubHeader title={t('settings.rowCustomize')} />
 
         {/* پیش‌تنظیم یک‌لمسی چیدمان صفحه خانه */}
-        <div className="grid grid-cols-2 gap-2.5 mb-5" data-home-layout-presets="true">
+        <div
+          className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border mb-5"
+          style={{ background: theme.surface, borderColor: theme.border }}
+          data-home-layout-presets="true"
+        >
           <button
             type="button"
             data-home-preset-btn="minimal"
+            aria-pressed={isMinimalActive}
             onClick={() => applyLayoutPreset('minimal')}
-            className="min-h-[44px] py-2.5 px-3 rounded-2xl border text-xs font-black transition-all active:scale-95"
+            className="min-h-[44px] py-2 px-3 rounded-xl border text-xs font-black transition-all active:scale-95"
             style={{
-              background: 'rgba(16, 185, 129, 0.14)',
-              borderColor: 'rgba(52, 211, 153, 0.42)',
-              color: '#A7F3D0',
+              background: isMinimalActive
+                ? `color-mix(in srgb, ${theme.primary} 18%, transparent)`
+                : 'transparent',
+              borderColor: isMinimalActive ? theme.primary : 'transparent',
+              color: isMinimalActive ? theme.primary : theme.textMuted,
             }}
           >
-            ✨ حالت خلوت (مینیمال)
+            حالت خلوت (مینیمال)
           </button>
           <button
             type="button"
             data-home-preset-btn="full"
+            aria-pressed={isFullActive}
             onClick={() => applyLayoutPreset('full')}
-            className="min-h-[44px] py-2.5 px-3 rounded-2xl border text-xs font-black transition-all active:scale-95"
+            className="min-h-[44px] py-2 px-3 rounded-xl border text-xs font-black transition-all active:scale-95"
             style={{
-              background: 'rgba(251, 191, 36, 0.14)',
-              borderColor: 'rgba(251, 191, 36, 0.42)',
-              color: '#FEF08A',
+              background: isFullActive
+                ? `color-mix(in srgb, ${theme.accent} 18%, transparent)`
+                : 'transparent',
+              borderColor: isFullActive ? theme.accent : 'transparent',
+              color: isFullActive ? theme.accent : theme.textMuted,
             }}
           >
-            🌙 نمایش همه بخش‌ها
+            نمایش همه بخش‌ها
           </button>
         </div>
 
-        <p className="text-xs font-black text-primary mb-2 px-1">{t('custom.prayerGroupTitle')}</p>
-        <div className="space-y-2.5 mb-5">
+        <p className="text-[11.5px] font-bold text-muted mb-2 px-1">{t('custom.prayerGroupTitle')}</p>
+        <div
+          className="rounded-2xl border overflow-hidden divide-y mb-5"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
           {[
             { key: 'showAsrPrayer' as const, title: t('custom.asrTitle'), desc: t('custom.asrDesc') },
             { key: 'showIshaPrayer' as const, title: t('custom.ishaTitle'), desc: t('custom.ishaDesc') },
             { key: 'showMidnightTime' as const, title: t('custom.midnightTitle'), desc: t('custom.midnightDesc') },
-          ].map(renderToggleRow)}
+          ].map(renderGroupedToggleRow)}
         </div>
 
-        <p className="text-xs font-black text-muted mb-2 px-1">{t('custom.cardsGroupTitle')}</p>
-        <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2 mb-2 px-1">
+          <p className="text-[11.5px] font-bold text-muted">{t('custom.cardsGroupTitle')}</p>
+          <span
+            className="px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums"
+            style={{ background: `color-mix(in srgb, ${theme.primary} 14%, transparent)`, color: theme.primary }}
+          >
+            {dir === 'rtl'
+              ? `${toFaDigits(activeCardsCount)} از ${toFaDigits(cardModuleKeys.length)} فعال`
+              : `${activeCardsCount}/${cardModuleKeys.length} active`}
+          </span>
+        </div>
+        <div
+          className="rounded-2xl border overflow-hidden divide-y"
+          style={{ background: theme.surface, borderColor: theme.border }}
+        >
           {[
             {
               key: 'showRamadanHorizon' as const,
-              title: dir === 'rtl' ? '🌙 کارت افق و ضیافت رمضان' : '🌙 Ramadan Sanctuary Card',
+              title: dir === 'rtl' ? 'کارت افق و ضیافت رمضان' : 'Ramadan Sanctuary Card',
               desc: dir === 'rtl' ? 'شمارش معکوس، دعای روزانه، ۱ آیه امروز و باغ ۳۰ فانوس در صفحه خانه' : 'Daily Dua, 1-Ayah micro-habit, and 30-lantern garden on Home',
             },
             {
               key: 'showQuickDock' as const,
-              title: dir === 'rtl' ? '🧭 داک ۴ آیکونی دسترسی سریع' : '🧭 Quick Access 4-Icon Dock',
+              title: dir === 'rtl' ? 'داک ۴ آیکونی دسترسی سریع' : 'Quick Access 4-Icon Dock',
               desc: dir === 'rtl' ? 'میان‌برهای سریع قرآن، تقویم، قبله‌نما و مساجد اطراف' : 'Fast shortcuts for Quran, Calendar, Qibla, and Mosques',
             },
             {
               key: 'showActiveKhatm' as const,
-              title: dir === 'rtl' ? '🤝 نوار ختم خانوادگی فعال' : '🤝 Active Family Khatm Strip',
+              title: dir === 'rtl' ? 'نوار ختم خانوادگی فعال' : 'Active Family Khatm Strip',
               desc: dir === 'rtl' ? 'نمایش پیشرفت حلقه‌های ختم مشترک در صفحه اول' : 'Shows active shared Khatm circles on Home',
             },
             {
               key: 'showMoodStrip' as const,
-              title: dir === 'rtl' ? '💚 نوار حال‌وهوای دل' : '💚 Soul Mood Strip',
+              title: dir === 'rtl' ? 'نوار حال‌وهوای دل' : 'Soul Mood Strip',
               desc: dir === 'rtl' ? 'انتخاب حال دل و دریافت آیه، دعا و ذکر متناسب' : 'Mood-based Quranic guidance & story cards',
             },
             { key: 'showDeenWidgets' as const, title: t('custom.deenWidgetsTitle'), desc: t('custom.deenWidgetsDesc') },
             { key: 'showContextualTip' as const, title: t('custom.tipTitle'), desc: t('custom.tipDesc') },
             { key: 'showDailySummary' as const, title: t('custom.summaryTitle'), desc: t('custom.summaryDesc') },
-          ].map(renderToggleRow)}
+          ].map(renderGroupedToggleRow)}
         </div>
       </div>
     );
   }
-
   // ۳. زیرصفحه پشتیبان‌گیری و بازیابی اطلاعات (Backup & Restore)
   if (section === 'backup') {
     return (
@@ -1220,43 +1273,86 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   // ۵. زیرصفحه پوسته‌ها
   if (section === 'theme') {
     return (
-      <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
+      <div
+        data-settings-theme-polished="true"
+        className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-36 animate-fade-in"
+        dir={dir}
+      >
         <SubHeader title="پوسته و ظاهر" />
-          <ThemeHeroSelectorCard theme={theme} cityName={getCityDisplayName(currentCity, lang)} />
-        <div className="grid grid-cols-2 gap-3">
-          {allThemes.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => void applyTheme(t.id)}
-              className="card-flat p-4 text-right relative overflow-hidden"
-              style={{ borderColor: themeId === t.id ? t.primary : theme.border }}
-            >
-              <div className="w-full h-20 rounded-xl mb-3" style={{ background: t.gradient }} />
-              {t.isRemoteOta && (
-                <span
-                  className="inline-block mb-1 px-2 py-0.5 rounded-full text-[9px] font-black"
-                  style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#34d399' }}
-                >
-                  ✨ {t.occasionFa || 'پوسته جدید آنلاین'}
-                </span>
-              )}
-              <p className="text-app font-bold text-sm">{t.nameFa}</p>
-              <p className="text-muted text-xs">{t.name}</p>
-              {themeId === t.id && (
+        <ThemeHeroSelectorCard theme={theme} cityName={getCityDisplayName(currentCity, lang)} />
+
+        <div className="flex items-center justify-between gap-2 mt-4 mb-2.5 px-1">
+          <p className="text-[11.5px] font-bold text-muted">
+            {dir === 'rtl' ? 'انتخاب پوسته رنگی' : 'Color Themes'}
+          </p>
+          <span
+            className="px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums"
+            style={{ background: theme.surface, color: theme.textMuted }}
+          >
+            {dir === 'rtl' ? `${toFaDigits(allThemes.length)} پوسته` : `${allThemes.length} themes`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {allThemes.map((itemTheme) => {
+            const isActive = themeId === itemTheme.id;
+            return (
+              <button
+                key={itemTheme.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => void applyTheme(itemTheme.id)}
+                className="rounded-2xl p-3 border text-right flex flex-col justify-between gap-2.5 h-full transition-all active:scale-[0.98]"
+                style={{
+                  background: isActive
+                    ? `color-mix(in srgb, ${itemTheme.primary} 10%, ${theme.surface})`
+                    : theme.surface,
+                  borderColor: isActive ? itemTheme.primary : theme.border,
+                  boxShadow: isActive ? `0 0 0 1px ${itemTheme.primary}` : 'none',
+                }}
+              >
                 <div
-                  className="absolute top-2 left-2 w-6 h-6 rounded-full flex items-center justify-center"
-                  style={{ background: t.primary }}
+                  className="w-full h-20 rounded-xl relative overflow-hidden border border-white/10"
+                  style={{ background: itemTheme.gradient }}
                 >
-                  <Check size={14} color={t.bg} />
+                  {isActive && (
+                    <span
+                      className="absolute top-2 left-2 w-6 h-6 rounded-full flex items-center justify-center shadow-md"
+                      style={{ background: itemTheme.primary }}
+                    >
+                      <Check size={13} color={itemTheme.bg} strokeWidth={3} />
+                    </span>
+                  )}
+                  {itemTheme.isRemoteOta && (
+                    <span
+                      className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full text-[9px] font-black backdrop-blur-sm"
+                      style={{ background: 'rgba(4, 21, 17, 0.72)', color: '#6EE7B7' }}
+                    >
+                      {itemTheme.occasionFa || 'پوسته آنلاین'}
+                    </span>
+                  )}
                 </div>
-              )}
-            </button>
-          ))}
+
+                <div className="min-w-0">
+                  <p className="text-app font-black text-xs sm:text-[13px] truncate">{itemTheme.nameFa}</p>
+                  <p
+                    className="text-[10.5px] mt-0.5 truncate"
+                    style={{ color: isActive ? itemTheme.primary : theme.textMuted }}
+                  >
+                    {lang === 'fa'
+                      ? isActive
+                        ? 'پوسته فعال شما'
+                        : itemTheme.occasionFa || 'لمس برای انتخاب'
+                      : itemTheme.name}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
   }
-
   // ۶. زیرصفحه انتخاب شهر و مکان‌یابی جهانی
   if (section === 'city') {
     const q = citySearch.trim().toLowerCase();
@@ -1595,27 +1691,29 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
   }
 
   if (section === 'adhan') {
+    const cleanAdhanLabel = (raw?: string) => (raw || '').replace(/^[۰-۹0-9]+\.\s*/, '').trim();
+
     const handleChangeDurationMode = (m: AdhanPlaybackDurationMode) => {
       setDurationModeState(m);
       setAdhanDurationMode(m);
       window.dispatchEvent(new Event('noor-adhan-config-changed'));
       void rescheduleAllReminders(notifEnabled);
       const label = getAdhanDurationLabelFa(m);
-      setAdhanNotice(`✨ مدت پخش اذان روی «${label}» تنظیم شد.`);
+      setAdhanNotice(`مدت پخش اذان روی «${label}» تنظیم شد.`);
     };
 
     const handleDownloadAdhan = async (a: Adhan) => {
       setDownloadingId(a.id);
-      setAdhanNotice(`⏳ در حال دانلود و ذخیره آفلاین «${a.reciter}» روی گوشی...`);
+      setAdhanNotice(`در حال ذخیره آفلاین «${a.reciter}» روی گوشی...`);
       const res = await downloadAndCacheAdhan(a);
       const synced = await syncNativeDownloadedAdhans();
       setDownloadedAdhans(synced);
       setDownloadingId(null);
       if (res.ok) {
         await applyAdhan(a.id);
-        setAdhanNotice(`✅ صدای «${a.reciter}» روی گوشی ذخیره و فعال شد (آماده پخش ۱۰۰٪ آفلاین).`);
+        setAdhanNotice(`صدای «${a.reciter}» روی گوشی ذخیره و فعال شد (۱۰۰٪ آفلاین).`);
       } else {
-        setAdhanNotice(`⚠️ ${res.error || 'دانلود انجام نشد؛ اینترنت گوشی را وصل کنید و دوباره بزنید.'}`);
+        setAdhanNotice(res.error || 'دانلود انجام نشد؛ اتصال اینترنت را بررسی کنید.');
       }
     };
 
@@ -1638,7 +1736,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           },
           (errMsg) => {
             setPreviewingId((prev) => (prev === a.id ? null : prev));
-            setAdhanNotice(`⚠️ ${errMsg}`);
+            setAdhanNotice(errMsg);
           }
         );
       } catch {
@@ -1646,87 +1744,113 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       }
     };
 
+    const handleLockScreenTest = async () => {
+      const chosenObj = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30');
+      const chosenId = chosenObj?.id || 'ahlolbait_30';
+      const durSec = getAdhanDurationSeconds(durationMode);
+      const durLabel = getAdhanDurationLabelFa(durationMode);
+      if (Capacitor.isNativePlatform()) {
+        await NoorAlarm.scheduleNativeAlarm({
+          id: 70998,
+          triggerAtMillis: Date.now() + 5000,
+          title: 'تست پخش اذان روی صفحه قفل',
+          body: `وقت سحر — ${cleanAdhanLabel(chosenObj?.nameFa) || 'اذان انتخابی شما'} (${durLabel})`,
+          soundType: 'adhan',
+          adhanId: chosenId,
+          audioUrl: chosenObj?.audioUrl || '',
+          durationSeconds: durSec,
+          volumePercent: 100,
+        });
+        setAdhanNotice(`تست اذان (${durLabel}) برای ۵ ثانیه دیگر کوک شد؛ همین الان صفحه را قفل کنید.`);
+      } else {
+        void playAdhanPreview(chosenObj, durSec, 100);
+        setAdhanNotice(`در حال پخش پیش‌نمایش (${durLabel})...`);
+      }
+    };
+
+    const activeAdhanObj = getAllAdhans().find((a) => a.id === selectedAdhanId) || adhans[0];
+
     return (
-      <div className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-28 animate-fade-in" dir={dir}>
+      <div
+        data-settings-adhan-polished="true"
+        className="w-full max-w-xl mx-auto px-3.5 pt-4 pb-36 animate-fade-in"
+        dir={dir}
+      >
         <SubHeader title="انتخاب مؤذن و اذان" />
-        {/* بنر تست واقعی ۵ ثانیه بعد اذان در حالت قفل صفحه */}
-        <div className="max-w-lg mx-auto mb-3">
-          <div className="p-4 rounded-3xl border space-y-2" style={{ background: 'rgba(16, 185, 129, 0.14)', borderColor: '#34D399' }}>
-            <p className="text-xs font-black text-white">⏱️ تست اذان در صفحه قفل</p>
-            <p className="text-[11px] text-emerald-200/90 leading-relaxed">
-              دکمه زیر را بزنید و بلافاصله صفحه گوشی را قفل کنید؛ ۵ ثانیه بعد صدای مؤذن انتخابی روی صفحه قفل پخش می‌شود:
+
+        {/* نوار فشرده تست قفل صفحه و وضعیت مجوز (بدون اشغال بالای صفحه) */}
+        <div
+          data-adhan-lockscreen-test="true"
+          className="rounded-2xl px-3.5 py-3 mb-3.5 border flex items-center justify-between gap-2.5"
+          style={{
+            background: `linear-gradient(145deg, color-mix(in srgb, ${theme.primary} 12%, ${theme.surface}) 0%, ${theme.surface} 100%)`,
+            borderColor: `color-mix(in srgb, ${theme.primary} 34%, ${theme.border})`,
+          }}
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-black text-app truncate">تست واقعی روی صفحه قفل</p>
+            <p className="text-[10.5px] text-muted mt-0.5 truncate">
+              {Capacitor.isNativePlatform() && fullScreenPerm.granted
+                ? 'پخش ۵ ثانیه بعد · نمایش روی قفل فعال است'
+                : 'دکمه را بزنید و بلافاصله گوشی را قفل کنید'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleLockScreenTest()}
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition-transform active:scale-95"
+            style={{ background: theme.primary, color: theme.bg }}
+          >
+            تست ۵ ثانیه‌ای
+          </button>
+        </div>
+
+        {/* هشدار مجوز تمام‌صفحه فقط وقتی واقعاً خاموش است */}
+        {Capacitor.isNativePlatform() && (fullScreenPerm.needsSettings || fullScreenPerm.apiLevel >= 34) && !fullScreenPerm.granted && (
+          <div
+            className="rounded-2xl p-3.5 mb-3.5 border space-y-2"
+            style={{
+              background: 'rgba(245, 158, 11, 0.14)',
+              borderColor: 'rgba(251, 191, 36, 0.55)',
+            }}
+          >
+            <p className="text-xs font-black text-app">فعال‌سازی صفحه اذان روی قفل گوشی</p>
+            <p className="text-[11px] text-muted leading-relaxed">
+              برای بالا آمدن صفحه اذان و دکمه توقف روی قفل گوشی، مجوز اعلان‌های تمام‌صفحه را برای «وقت سحر» روشن کنید.
             </p>
             <button
               type="button"
-              onClick={async () => {
-                const chosenObj = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30');
-                const chosenId = chosenObj?.id || 'ahlolbait_30';
-                const durSec = getAdhanDurationSeconds(durationMode);
-                const durLabel = getAdhanDurationLabelFa(durationMode);
-                if (Capacitor.isNativePlatform()) {
-                  await NoorAlarm.scheduleNativeAlarm({
-                    id: 70998,
-                    triggerAtMillis: Date.now() + 5000,
-                    title: '🕌 تست پخش اذان روی صفحه قفل',
-                    body: `وقت سحر — ${chosenObj?.nameFa || 'اذان انتخابی شما'} (${durLabel})`,
-                    soundType: 'adhan',
-                    adhanId: chosenId,
-                    audioUrl: chosenObj?.audioUrl || '',
-                    durationSeconds: durSec,
-                    volumePercent: 100,
-                  });
-                  setAdhanNotice(`⏱️ تست اذان (${durLabel}) برای ۵ ثانیه دیگر کوک شد! همین الان صفحه گوشی را قفل کنید.`);
-                } else {
-                  void playAdhanPreview(chosenObj, durSec, 100);
-                  setAdhanNotice(`🔊 در حال پخش پیش‌نمایش (${durLabel})...`);
-                }
-              }}
-              className="w-full py-2.5 rounded-2xl text-xs font-black shadow-md transition-transform active:scale-95"
-              style={{ background: '#10B981', color: '#041B15' }}
+              onClick={() => void openFullScreenIntentSettings()}
+              className="w-full min-h-[40px] py-2 rounded-xl text-xs font-black"
+              style={{ background: theme.accent, color: theme.bg }}
             >
-              🚀 اجرای تست (۵ ثانیه بعد)
+              باز کردن مجوز نمایش روی قفل ←
             </button>
-          </div>
-        </div>
-        {Capacitor.isNativePlatform() && (fullScreenPerm.needsSettings || fullScreenPerm.apiLevel >= 34) && (
-          <div
-            className="rounded-2xl p-3.5 mb-3 border space-y-2"
-            style={{
-              background: fullScreenPerm.granted ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.15)',
-              borderColor: fullScreenPerm.granted ? 'rgba(52, 211, 153, 0.45)' : 'rgba(251, 191, 36, 0.6)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-app">
-                {fullScreenPerm.granted
-                  ? '✅ نمایش تمام‌صفحه اذان و سوره روی قفل صفحه فعال است'
-                  : '⚠️ فعال‌سازی صفحه اذان روی قفل گوشی (اندروید ۱۴ و ۱۵)'}
-              </span>
-            </div>
-            <p className="text-[11px] text-muted leading-relaxed">
-              {fullScreenPerm.granted
-                ? 'هنگام پخش اذان یا سوره، صفحه طلایی آلارم روی قفل گوشی نمایش داده می‌شود. همچنین با فشردن هر دکمه ولوم صدا یا دکمه قفل گوشی، پخش فوراً قطع می‌گردد.'
-                : 'در اندروید ۱۴ و ۱۵ برای اینکه صفحه زیبای اذان و دکمه توقف روی قفل گوشی بالا بیاید، باید مجوز «اعلان‌های تمام‌صفحه (Full-screen notifications)» برای وقت سحر روشن باشد.'}
-            </p>
-            {!fullScreenPerm.granted && (
-              <button
-                type="button"
-                onClick={() => void openFullScreenIntentSettings()}
-                className="w-full py-2.5 rounded-xl text-xs font-black shadow-md"
-                style={{ background: theme.accent, color: theme.bg }}
-              >
-                باز کردن مجوز نمایش روی قفل صفحه ←
-              </button>
-            )}
           </div>
         )}
 
+        {/* Toast شناور (بدون پرش و جابه‌جایی صفحه) */}
         {adhanNotice && (
           <div
-            className="mb-4 rounded-2xl px-4 py-3 text-xs font-bold text-center shadow-lg"
-            style={{ background: theme.primary, color: theme.bg }}
+            role="status"
+            data-adhan-floating-toast="true"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,26rem)] rounded-2xl px-3.5 py-2.5 border shadow-2xl flex items-center justify-between gap-2.5 animate-fade-in"
+            style={{
+              background: theme.surface,
+              borderColor: theme.primary,
+              boxShadow: '0 14px 36px rgba(0, 0, 0, 0.45)',
+            }}
           >
-            {adhanNotice}
+            <span className="text-xs font-bold text-app leading-relaxed">{adhanNotice}</span>
+            <button
+              type="button"
+              aria-label="بستن اعلان"
+              onClick={() => setAdhanNotice(null)}
+              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-muted shrink-0"
+              style={{ background: theme.surfaceAlt }}
+            >
+              ✕
+            </button>
           </div>
         )}
 
@@ -1741,11 +1865,11 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             void syncPersistentHeaderNotificationFromStorage();
             setAdhanNotice(
               saved
-                ? '✨ پایان نرم صدا (Fade-out ۲.۵ ثانیه) برای اذان‌های زمان‌دار فعال شد.'
-                : '✨ قطع دقیق با ولوم ثابت (بدون Fade-out) برای اذان‌های زمان‌دار فعال شد.'
+                ? 'پایان نرم صدا (۲.۵ ثانیه) برای اذان‌های زمان‌دار فعال شد.'
+                : 'قطع دقیق با ولوم ثابت برای اذان‌های زمان‌دار فعال شد.'
             );
           }}
-          reciterLabel={getAllAdhans().find((a) => a.id === selectedAdhanId)?.nameFa}
+          reciterLabel={cleanAdhanLabel(activeAdhanObj?.nameFa)}
           isPreviewing={Boolean(previewingId)}
           onTestPreview={async () => {
             if (previewingId) {
@@ -1755,7 +1879,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             }
             const targetAdhan =
               resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), selectedAdhanId) ||
-              getAllAdhans().find((a) => a.id === selectedAdhanId) ||
+              activeAdhanObj ||
               adhans[0];
             if (!targetAdhan) return;
             setPreviewingId(targetAdhan.id);
@@ -1781,34 +1905,36 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           const adhanRot = rotationSettings.adhan;
           const offlinePool = getOfflineReadyAdhanPool();
           const activeRotated = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), selectedAdhanId);
-          const poolCountFa = String(offlinePool.length).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+          const poolCountFa = toFaDigits(offlinePool.length);
           return (
             <div
               data-adhan-auto-rotate="true"
-              className="mb-4 p-4 rounded-3xl border space-y-3"
+              className="mb-4 p-4 rounded-2xl border space-y-3"
               style={{
-                borderColor: adhanRot.enabled ? '#FBBF24' : theme.border,
+                borderColor: adhanRot.enabled ? theme.accent : theme.border,
                 background: adhanRot.enabled
-                  ? 'linear-gradient(155deg, rgba(251, 191, 36, 0.14) 0%, rgba(16, 185, 129, 0.1) 100%)'
+                  ? `linear-gradient(155deg, color-mix(in srgb, ${theme.accent} 13%, ${theme.surface}) 0%, ${theme.surface} 100%)`
                   : theme.surface,
               }}
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h2 className="text-sm font-black text-app">🎲 تنوع خودکار مؤذن</h2>
+                    <h2 className="text-sm font-black text-app">تنوع خودکار مؤذن</h2>
                     <span
                       className="px-2 py-0.5 rounded-full text-[10px] font-black"
                       style={{
-                        background: adhanRot.enabled ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255,255,255,0.08)',
-                        color: adhanRot.enabled ? '#FDE68A' : theme.textMuted,
+                        background: adhanRot.enabled
+                          ? `color-mix(in srgb, ${theme.accent} 20%, transparent)`
+                          : theme.surfaceAlt,
+                        color: adhanRot.enabled ? theme.accent : theme.textMuted,
                       }}
                     >
                       {poolCountFa} مؤذن آفلاین
                     </span>
                   </div>
                   <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
-                    مؤذن اذان بدون تکرار پشت‌سرهم از بین تمام اذان‌های آفلاین و دانلودشده (حتی موارد سینک‌شده آینده) خودکار عوض می‌شود.
+                    مؤذن بدون تکرار پشت‌سرهم از میان اذان‌های آماده روی گوشی عوض می‌شود.
                   </p>
                 </div>
 
@@ -1824,18 +1950,18 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                     await rescheduleAllReminders(notifEnabled);
                     setAdhanNotice(
                       nextEnabled
-                        ? `🎲 تنوع خودکار مؤذن (${getIntervalLabelFa(updated.adhan.interval)}) فعال و برای ۱۴ نوبت آینده کوک شد.`
+                        ? `تنوع خودکار مؤذن (${getIntervalLabelFa(updated.adhan.interval)}) برای ۱۴ نوبت آینده کوک شد.`
                         : 'حالت انتخاب مؤذن ثابت فعال شد.'
                     );
                   }}
-                  className="w-12 h-7 rounded-full p-1 flex items-center shrink-0 transition-all"
+                  className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all"
                   style={{
-                    background: adhanRot.enabled ? '#FBBF24' : 'rgba(255, 255, 255, 0.16)',
+                    background: adhanRot.enabled ? theme.accent : 'rgba(255, 255, 255, 0.16)',
                     justifyContent: adhanRot.enabled ? 'flex-start' : 'flex-end',
                   }}
                 >
                   <span className="w-5 h-5 rounded-full bg-white shadow flex items-center justify-center">
-                    {adhanRot.enabled && <Check size={12} color="#B45309" strokeWidth={3} />}
+                    {adhanRot.enabled && <Check size={11} color="#B45309" strokeWidth={3} />}
                   </span>
                 </button>
               </div>
@@ -1857,13 +1983,13 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                             setRotationSettings(updated);
                             window.dispatchEvent(new Event('noor-adhan-config-changed'));
                             await rescheduleAllReminders(notifEnabled);
-                            setAdhanNotice(`🎲 بازه تعویض مؤذن روی «${opt.labelFa}» تنظیم شد.`);
+                            setAdhanNotice(`بازه تعویض مؤذن روی «${opt.labelFa}» تنظیم شد.`);
                           }}
-                          className="py-2 px-1.5 rounded-xl text-[11px] font-black border text-center transition-all active:scale-95"
+                          className="min-h-[36px] py-1.5 px-1.5 rounded-xl text-[11px] font-black border text-center transition-all active:scale-95"
                           style={{
-                            background: active ? '#FBBF24' : theme.bg,
-                            borderColor: active ? '#FBBF24' : theme.border,
-                            color: active ? '#041511' : theme.text,
+                            background: active ? theme.accent : theme.bg,
+                            borderColor: active ? theme.accent : theme.border,
+                            color: active ? theme.bg : theme.text,
                           }}
                         >
                           {opt.labelFa}
@@ -1873,8 +1999,8 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                   </div>
 
                   <div
-                    className="rounded-2xl p-3 border flex items-center justify-between gap-2"
-                    style={{ background: theme.bg, borderColor: 'rgba(251, 191, 36, 0.35)' }}
+                    className="rounded-xl p-3 border flex items-center justify-between gap-2"
+                    style={{ background: theme.bg, borderColor: `color-mix(in srgb, ${theme.accent} 35%, ${theme.border})` }}
                   >
                     <div className="min-w-0">
                       <p className="text-[11px] font-black text-app truncate">
@@ -1890,14 +2016,14 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                         window.dispatchEvent(new Event('noor-adhan-config-changed'));
                         await rescheduleAllReminders(notifEnabled);
                         if (activeItem) {
-                          setAdhanNotice(`↻ مؤذن فعال به «${activeItem.reciter}» تغییر کرد.`);
+                          setAdhanNotice(`مؤذن فعال به «${activeItem.reciter}» تغییر کرد.`);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 border transition-transform active:scale-95"
+                      className="min-h-[34px] px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 border transition-transform active:scale-95"
                       style={{
-                        background: 'rgba(251, 191, 36, 0.16)',
-                        borderColor: 'rgba(251, 191, 36, 0.45)',
-                        color: '#FDE68A',
+                        background: `color-mix(in srgb, ${theme.accent} 16%, transparent)`,
+                        borderColor: `color-mix(in srgb, ${theme.accent} 42%, transparent)`,
+                        color: theme.accent,
                       }}
                     >
                       تعویض الان ↻
@@ -1909,49 +2035,58 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           );
         })()}
 
-        <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 mb-2.5 px-1">
+          <p className="text-[11.5px] font-bold text-muted">فهرست مؤذن‌ها</p>
+          <span className="text-[10.5px] text-muted tabular-nums">
+            {toFaDigits(allAdhans.length)} مؤذن
+          </span>
+        </div>
+
+        <div className="space-y-2.5">
           {allAdhans.map((a) => {
             const isSelected = selectedAdhanId === a.id;
             const isDownloaded = downloadedAdhans.includes(a.id) || Boolean(a.bundledOffline);
             const isDownloading = downloadingId === a.id;
             const isPreviewing = previewingId === a.id;
+            const cleanName = cleanAdhanLabel(a.nameFa);
 
             return (
               <div
                 key={a.id}
-                className="w-full card-flat p-4 transition-all"
+                className="w-full rounded-2xl p-3.5 border transition-all"
                 style={{
                   borderColor: isSelected ? theme.primary : theme.border,
-                  background: isSelected ? `color-mix(in srgb, ${theme.primary} 8%, ${theme.surface})` : theme.surface,
+                  background: isSelected ? `color-mix(in srgb, ${theme.primary} 9%, ${theme.surface})` : theme.surface,
                 }}
               >
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div>
-                    <p className="text-app font-bold text-sm">{a.nameFa}</p>
-                    <p className="text-primary text-xs font-semibold mt-0.5">{a.reciter}</p>
-                    <p className="text-muted text-[11px] mt-0.5">{a.originFa}</p>
+                <div className="flex items-start justify-between gap-2 mb-2.5">
+                  <div className="min-w-0">
+                    <p className="text-app font-black text-xs sm:text-sm truncate">{cleanName}</p>
+                    <p className="text-primary text-[11.5px] font-bold mt-0.5 truncate">{a.reciter}</p>
+                    <p className="text-muted text-[10.5px] mt-0.5 truncate">{a.originFa}</p>
                   </div>
                   {isSelected && (
                     <span
-                      className="px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shrink-0"
+                      className="px-2.5 py-1 rounded-full text-[10px] font-black flex items-center gap-1 shrink-0"
                       style={{ background: theme.primary, color: theme.bg }}
                     >
-                      <Check size={12} /> فعال
+                      <Check size={11} strokeWidth={3} /> فعال
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t" style={{ borderColor: theme.border }}>
+                <div className="flex items-center gap-2 pt-2.5 border-t" style={{ borderColor: theme.border }}>
                   <button
                     type="button"
                     onClick={() => void handlePreview(a)}
-                    className="px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border transition-all shrink-0 active:scale-95"
                     style={{
-                      borderColor: isPreviewing ? '#f87171' : theme.accent,
+                      borderColor: isPreviewing ? '#f87171' : theme.border,
+                      background: isPreviewing ? 'rgba(248, 113, 113, 0.12)' : theme.bg,
                       color: isPreviewing ? '#fca5a5' : theme.accent,
                     }}
                   >
-                    {isPreviewing ? '⏹️ توقف صدا' : '▶️ شنیدن صدا'}
+                    {isPreviewing ? 'توقف صدا' : 'پیش‌شنوایی'}
                   </button>
 
                   {!isDownloaded ? (
@@ -1959,21 +2094,21 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                       type="button"
                       disabled={isDownloading}
                       onClick={() => void handleDownloadAdhan(a)}
-                      className="flex-1 py-2.5 rounded-xl text-xs font-bold"
+                      className="flex-1 min-h-[40px] py-2 rounded-xl text-xs font-black disabled:opacity-60 active:scale-95"
                       style={{ background: theme.primary, color: theme.bg }}
                     >
-                      {isDownloading ? 'در حال ذخیره آفلاین...' : '📥 دانلود و ذخیره آفلاین'}
+                      {isDownloading ? 'در حال ذخیره آفلاین...' : 'دانلود و ذخیره آفلاین'}
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={async () => {
                         await applyAdhan(a.id);
-                        setAdhanNotice(`✅ «${a.reciter}» به عنوان مؤذن اصلی انتخاب شد.`);
+                        setAdhanNotice(`«${a.reciter}» به عنوان مؤذن اصلی انتخاب شد.`);
                       }}
-                      className="flex-1 py-2.5 rounded-xl text-xs font-bold"
+                      className="flex-1 min-h-[40px] py-2 rounded-xl text-xs font-black active:scale-95"
                       style={{
-                        background: isSelected ? `color-mix(in srgb, ${theme.primary} 18%, transparent)` : theme.primary,
+                        background: isSelected ? `color-mix(in srgb, ${theme.primary} 16%, transparent)` : theme.primary,
                         color: isSelected ? theme.primary : theme.bg,
                       }}
                     >
@@ -1988,7 +2123,6 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       </div>
     );
   }
-
   // ۹. زیرصفحه لاگ‌های فنی
   if (section === 'logs') {
     return (
