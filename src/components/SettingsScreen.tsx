@@ -75,7 +75,7 @@ const GUEST_NOTIF_KEY = 'noor_guest_notif_enabled';
 const GUEST_ADHAN_KEY = 'noor_guest_adhan_id';
 
 function getGuestAdhanId(): string {
-  try { return localStorage.getItem(GUEST_ADHAN_KEY) || 'ahlolbait_30'; } catch { return 'ahlolbait_30'; }
+  try { return localStorage.getItem(GUEST_ADHAN_KEY) || 'ahlolbait_21'; } catch { return 'ahlolbait_21'; }
 }
 
 function getGuestNotifEnabled(): boolean {
@@ -1750,8 +1750,8 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     };
 
     const handleLockScreenTest = async () => {
-      const chosenObj = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30');
-      const chosenId = chosenObj?.id || 'ahlolbait_30';
+      const chosenObj = resolveEffectiveAdhanForOccurrence('dhuhr', new Date(), localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21');
+      const chosenId = chosenObj?.id || 'ahlolbait_21';
       const durSec = getAdhanDurationSeconds(durationMode);
       const durLabel = getAdhanDurationLabelFa(durationMode);
       if (Capacitor.isNativePlatform()) {
@@ -1788,8 +1788,8 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           data-adhan-lockscreen-test="true"
           className="rounded-2xl px-3.5 py-3 mb-3.5 border space-y-2"
           style={{
-            background: `linear-gradient(145deg, color-mix(in srgb, ${theme.primary} 12%, ${theme.surface}) 0%, ${theme.surface} 100%)`,
-            borderColor: `color-mix(in srgb, ${theme.primary} 34%, ${theme.border})`,
+            background: theme.surface,
+            borderColor: theme.border,
           }}
         >
           <div className="flex items-center justify-between gap-2.5">
@@ -1804,8 +1804,12 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             <button
               type="button"
               onClick={() => void handleLockScreenTest()}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition-transform active:scale-95"
-              style={{ background: theme.primary, color: theme.bg }}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl border text-[11px] font-black shrink-0 transition-transform active:scale-95"
+              style={{
+                background: theme.bg,
+                borderColor: `color-mix(in srgb, ${theme.primary} 45%, ${theme.border})`,
+                color: theme.primary,
+              }}
             >
               تست ۵ ثانیه‌ای
             </button>
@@ -2328,53 +2332,67 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           )}
         </div>
 
-        {/* سینی یکپارچه آمار با خطوط جداکنندهٔ ظریف */}
-        <div
-          className="grid grid-cols-3 divide-x divide-x-reverse rounded-2xl border py-2.5 text-center"
-          style={{ background: `color-mix(in srgb, ${theme.bg} 75%, transparent)`, borderColor: theme.border }}
-        >
-          <div className="px-1">
-            <p className="text-sm font-black text-primary tabular-nums">{dash.totalCount.toLocaleString('fa-IR')}</p>
-            <p className="text-[10px] text-muted mt-0.5">{t('settings.statTotalDhikr')}</p>
-          </div>
-          <div className="px-1" style={{ borderColor: theme.border }}>
-            <p className="text-sm font-black text-accent tabular-nums">{dash.totalRounds.toLocaleString('fa-IR')}</p>
-            <p className="text-[10px] text-muted mt-0.5">{t('settings.statRounds')}</p>
-          </div>
-          <div className="px-1" style={{ borderColor: theme.border }}>
-            <p className="text-sm font-black text-primary tabular-nums">{dash.streakDays.toLocaleString('fa-IR')} روز</p>
-            <p className="text-[10px] text-muted mt-0.5">{t('settings.statStreak')}</p>
-          </div>
-        </div>
-
-        {topDhikrObj && (
-          <p className="text-[11px] text-muted text-center" data-settings-top-dhikr="true">
-            محبوب‌ترین ذکر شما: <strong className="text-app">{topDhikrObj.arabic}</strong>
+        {!user && dash.totalCount === 0 && dash.totalRounds === 0 && dash.streakDays === 0 ? (
+          <p
+            data-settings-guest-empty-hint="true"
+            className="text-[11px] text-muted leading-relaxed pt-1 border-t"
+            style={{ borderColor: theme.border }}
+          >
+            {dir === 'rtl'
+              ? 'با ثبت اولین ذکر یا ورود به حساب ابری، خلاصهٔ کارنامه معنوی شما اینجا نمایش داده می‌شود.'
+              : 'Your spiritual summary will appear here once you log your first dhikr or sign in.'}
           </p>
-        )}
-
-        {!user && onExitGuest && (
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <span className="text-[10.5px] text-muted truncate">
-              {dir === 'rtl' ? 'بازهٔ نمایش کارنامه:' : 'Range:'}
-            </span>
-            <div className="flex gap-1 shrink-0">
-              {([7, 30, 90] as PeriodRange[]).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setPeriod(d)}
-                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold"
-                  style={{
-                    background: period === d ? theme.primary : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
-                    color: period === d ? theme.bg : theme.textMuted,
-                  }}
-                >
-                  {d === 7 ? t('settings.period7') : d === 30 ? t('settings.period30') : t('settings.period90')}
-                </button>
-              ))}
+        ) : (
+          <>
+            {/* سینی یکپارچه آمار با خطوط جداکنندهٔ ظریف */}
+            <div
+              className="grid grid-cols-3 divide-x divide-x-reverse rounded-2xl border py-2.5 text-center"
+              style={{ background: `color-mix(in srgb, ${theme.bg} 75%, transparent)`, borderColor: theme.border }}
+            >
+              <div className="px-1">
+                <p className="text-sm font-black text-primary tabular-nums">{dash.totalCount.toLocaleString('fa-IR')}</p>
+                <p className="text-[10px] text-muted mt-0.5">{t('settings.statTotalDhikr')}</p>
+              </div>
+              <div className="px-1" style={{ borderColor: theme.border }}>
+                <p className="text-sm font-black text-accent tabular-nums">{dash.totalRounds.toLocaleString('fa-IR')}</p>
+                <p className="text-[10px] text-muted mt-0.5">{t('settings.statRounds')}</p>
+              </div>
+              <div className="px-1" style={{ borderColor: theme.border }}>
+                <p className="text-sm font-black text-primary tabular-nums">{dash.streakDays.toLocaleString('fa-IR')} روز</p>
+                <p className="text-[10px] text-muted mt-0.5">{t('settings.statStreak')}</p>
+              </div>
             </div>
-          </div>
+
+            {topDhikrObj && (
+              <p className="text-[11px] text-muted text-center" data-settings-top-dhikr="true">
+                محبوب‌ترین ذکر شما: <strong className="text-app">{topDhikrObj.arabic}</strong>
+              </p>
+            )}
+
+            {!user && onExitGuest && (
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="text-[10.5px] text-muted truncate">
+                  {dir === 'rtl' ? 'بازهٔ نمایش کارنامه:' : 'Range:'}
+                </span>
+                <div className="flex gap-1 shrink-0">
+                  {([7, 30, 90] as PeriodRange[]).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setPeriod(d)}
+                      className="px-2 py-0.5 rounded-lg text-[10px] font-bold"
+                      style={{
+                        background: period === d ? theme.primary : `color-mix(in srgb, ${theme.primary} 10%, transparent)`,
+                        color: period === d ? theme.bg : theme.textMuted,
+                      }}
+                    >
+                      {d === 7 ? t('settings.period7') : d === 30 ? t('settings.period30') : t('settings.period90')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 

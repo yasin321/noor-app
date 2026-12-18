@@ -21,6 +21,7 @@ describe('PR #9 APK Size Optimization (<35MB Target) Without Losing Any Feature 
     const bundled = adhans.filter((a) => a.bundledOffline);
     expect(bundled.map((a) => a.id).sort()).toEqual([
       'ahlolbait_2',
+      'ahlolbait_21',
       'ahlolbait_24',
       'ahlolbait_30',
       'ahlolbait_7',

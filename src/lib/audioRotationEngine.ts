@@ -285,7 +285,7 @@ export function resolveEffectiveAdhanForOccurrence(
   const fallbackId =
     manualFallbackId ||
     (typeof localStorage !== 'undefined' ? localStorage.getItem('noor_guest_adhan_id') : null) ||
-    'ahlolbait_30';
+    'ahlolbait_21';
   return all.find((a) => a.id === fallbackId) ?? adhans[0];
 }
 

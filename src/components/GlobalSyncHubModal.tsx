@@ -76,9 +76,9 @@ export function GlobalSyncHubModal({ onClose, onOpenAuth, onAppliedAdhan }: Prop
   const [activeHeroId, setActiveHeroId] = useState<string>(() => loadHeroConfig().selectedId);
   const [activeAdhanId, setActiveAdhanId] = useState<string>(() => {
     try {
-      return localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+      return localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
     } catch {
-      return 'ahlolbait_30';
+      return 'ahlolbait_21';
     }
   });
   const audioRef = useRef<HTMLAudioElement | null>(null);

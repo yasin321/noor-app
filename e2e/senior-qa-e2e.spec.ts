@@ -357,6 +357,8 @@ test.describe('Senior QA End-to-End Integrated Journeys (Desktop & Mobile)', () 
 
     // 3. Enable Fasl-e-Noor master toggle, select Ramadan tab + 30 min delay, toggle Occasion Wallpaper
     const masterSw = settingsView.locator('[data-fasl-master-toggle="true"]');
+    await expect(masterSw).toHaveAttribute('aria-checked', 'true');
+    await masterSw.click();
     await expect(masterSw).toHaveAttribute('aria-checked', 'false');
     await masterSw.click();
     await expect(masterSw).toHaveAttribute('aria-checked', 'true');

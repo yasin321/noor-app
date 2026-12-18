@@ -34,7 +34,7 @@ describe('First-Run 6-Slide Onboarding, Minimalist Defaults & Permission Manager
     }
 
     const settingsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/SettingsScreen.tsx'), 'utf8');
-    expect(settingsSrc).toContain("|| 'ahlolbait_30'");
+    expect(settingsSrc).toContain("|| 'ahlolbait_21'");
   });
 
   it('enforces first-run-only onboarding album, removes Home guide button & stays Android 7-16 safe', () => {

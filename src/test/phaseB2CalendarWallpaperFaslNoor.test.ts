@@ -84,13 +84,27 @@ describe('Patch 2 (Phase B): Shia/Iran Calendar, Occasion Wallpapers, Mourning A
     expect(filterPoolForReligiousOccasion(pool, rajabDate).length).toBe(3);
   });
 
-  it('keeps Fasl-e-Noor OFF by default and schedules exact +30m post-Adhan occurrences when enabled', () => {
+  it('defaults Fasl-e-Noor Rajab to Maghrib +15m (Rajab only), honors OFF toggle & schedules custom occurrences', () => {
     const def = loadFaslNoorConfig();
-    expect(def.masterEnabled).toBe(false);
+    expect(def.masterEnabled).toBe(true);
+    expect(def.rajab.prayers).toEqual(['maghrib']);
+    expect(def.rajab.delayMinutes).toBe(15);
     const sampleTimes = () => ({ fajr: '05:00', dhuhr: '12:00', asr: '15:00', maghrib: '17:30', isha: '18:45' });
 
-    // OFF -> zero scheduled alarms
-    const whenOff = buildFaslNoorScheduledOccurrences(new Date(2026, 11, 11, 4, 0, 0), sampleTimes, def, 0, 3);
+    // Default in Rajab -> Maghrib +15m (17:45)
+    const defaultRajab = buildFaslNoorScheduledOccurrences(new Date(2026, 11, 11, 4, 0, 0), sampleTimes, def, 0, 1);
+    expect(defaultRajab.length).toBe(1);
+    expect(defaultRajab[0].prayerKey).toBe('maghrib');
+    expect(new Date(defaultRajab[0].triggerAtMillis).getHours()).toBe(17);
+    expect(new Date(defaultRajab[0].triggerAtMillis).getMinutes()).toBe(45);
+
+    // Outside Rajab/Shaban/Ramadan (e.g. Muharram) -> zero scheduled alarms
+    const nonFaslMonth = buildFaslNoorScheduledOccurrences(new Date(2026, 5, 25, 4, 0, 0), sampleTimes, def, 0, 3);
+    expect(nonFaslMonth.length).toBe(0);
+
+    // OFF -> zero scheduled alarms even inside Rajab
+    const offCfg = saveFaslNoorConfig({ masterEnabled: false });
+    const whenOff = buildFaslNoorScheduledOccurrences(new Date(2026, 11, 11, 4, 0, 0), sampleTimes, offCfg, 0, 3);
     expect(whenOff.length).toBe(0);
 
     // ON in Rajab with +30 min after Fajr & Dhuhr

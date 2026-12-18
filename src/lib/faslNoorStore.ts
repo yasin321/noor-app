@@ -43,13 +43,13 @@ export const FASL_PRAYER_OPTIONS: { key: FaslPrayerKey; labelFa: string }[] = [
 
 export function getDefaultFaslNoorConfig(): FaslNoorConfig {
   return {
-    masterEnabled: false,
+    masterEnabled: true,
     showHomeStrip: true,
     replaceRegularPostAdhan: true,
     rajab: {
       enabled: true,
-      prayers: ['fajr', 'dhuhr', 'maghrib'],
-      delayMinutes: 30,
+      prayers: ['maghrib'],
+      delayMinutes: 15,
       deliveryMode: 'audio_and_text',
     },
     shaban: {

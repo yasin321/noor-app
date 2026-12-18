@@ -777,7 +777,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       }
 
       const effectiveAdhan = resolveEffectiveAdhanForOccurrence(prayerKey, target);
-      const selectedAdhanId = effectiveAdhan?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+      const selectedAdhanId = effectiveAdhan?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
       const durSec = getAdhanDurationSeconds(getAdhanDurationMode());
 
       await NoorAlarm.scheduleNativeAlarm({
@@ -834,7 +834,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     void rescheduleAll();
 
     if (nextVal) {
-      const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_30';
+      const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
       void playAdhanPreview(adhans.find((a) => a.id === selectedAdhanId) || adhans[0]);
       setTimeout(() => stopAdhanPreview(), 7000);
       showQuickToast(t('home.toastBellOn') + ' ' + labelStr + ' (' + formatDigits(timeStr) + ')');
