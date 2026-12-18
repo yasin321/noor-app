@@ -3,6 +3,7 @@ import { loadAdhanStudio, saveAdhanStudio } from '@/lib/deenIntelligenceStore';
 import { getCachedOtaMediaCatalog } from '@/lib/globalSyncService';
 import {
   downloadAudioToVault,
+  getOfflineAudioPathsMap,
   getOfflineAudioPlayableUrl,
   getWebCachedBlobUrl,
   syncOfflineAudioVault,
@@ -575,7 +576,9 @@ export function getDownloadedAdhanIds(): string[] {
     const raw = localStorage.getItem(DOWNLOADED_ADHANS_KEY);
     const saved: string[] = raw ? JSON.parse(raw) : [];
     const safeSaved = Array.isArray(saved) ? saved.filter((x) => typeof x === 'string' && x.length > 0) : [];
-    return Array.from(new Set([...bundled, ...safeSaved]));
+    const validAdhanIds = new Set(getAllAdhans().map((a) => a.id));
+    const vaultAdhans = Object.keys(getOfflineAudioPathsMap()).filter((id) => validAdhanIds.has(id));
+    return Array.from(new Set([...bundled, ...safeSaved, ...vaultAdhans]));
   } catch {
     return bundled;
   }

@@ -63,7 +63,7 @@ import { getHomeModulesVisibility, setHomeModulesVisibility, type HomeModulesVis
 import { isRamadanPreviewUnlocked, setRamadanPreviewUnlocked } from '@/lib/ramadanCompanionStore';
 import { getNeshanApiKey, setNeshanApiKey } from '@/lib/neshanMosqueService';
 import { runFullUserCloudSync } from '@/lib/cloudSyncService';
-import { getCachedGlobalSyncSnapshot } from '@/lib/globalSyncService';
+import { getCachedGlobalSyncSnapshot, GLOBAL_SYNC_UPDATED_EVENT, runGlobalSync } from '@/lib/globalSyncService';
 import { GlobalSyncHubModal } from '@/components/GlobalSyncHubModal';
 const AppTutorialModal = lazy(() => import('@/components/AppTutorialModal').then((m) => ({ default: m.AppTutorialModal })));
 import { AdhanStudioAndTravelModal } from '@/components/AdhanStudioAndTravelModal';
@@ -468,9 +468,14 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     };
     window.addEventListener('noor-offline-media-updated', onVaultUpdated);
     window.addEventListener('noor-surah-vault-updated', onVaultUpdated);
+    window.addEventListener(GLOBAL_SYNC_UPDATED_EVENT, onVaultUpdated);
+    if (!import.meta.env.VITE_E2E_OFFLINE) {
+      void runGlobalSync().catch(() => {});
+    }
     return () => {
       window.removeEventListener('noor-offline-media-updated', onVaultUpdated);
       window.removeEventListener('noor-surah-vault-updated', onVaultUpdated);
+      window.removeEventListener(GLOBAL_SYNC_UPDATED_EVENT, onVaultUpdated);
     };
   }, []);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -1781,28 +1786,33 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         {/* نوار فشرده تست قفل صفحه و وضعیت مجوز (بدون اشغال بالای صفحه) */}
         <div
           data-adhan-lockscreen-test="true"
-          className="rounded-2xl px-3.5 py-3 mb-3.5 border flex items-center justify-between gap-2.5"
+          className="rounded-2xl px-3.5 py-3 mb-3.5 border space-y-2"
           style={{
             background: `linear-gradient(145deg, color-mix(in srgb, ${theme.primary} 12%, ${theme.surface}) 0%, ${theme.surface} 100%)`,
             borderColor: `color-mix(in srgb, ${theme.primary} 34%, ${theme.border})`,
           }}
         >
-          <div className="min-w-0">
-            <p className="text-xs font-black text-app truncate">تست واقعی روی صفحه قفل</p>
-            <p className="text-[10.5px] text-muted mt-0.5 truncate">
-              {Capacitor.isNativePlatform() && fullScreenPerm.granted
-                ? 'پخش ۵ ثانیه بعد · نمایش روی قفل فعال است'
-                : 'دکمه را بزنید و بلافاصله گوشی را قفل کنید'}
-            </p>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-black text-app truncate">تست واقعی روی صفحه قفل</p>
+              <p className="text-[10.5px] text-muted mt-0.5 truncate">
+                {Capacitor.isNativePlatform() && fullScreenPerm.granted
+                  ? 'پخش ۵ ثانیه بعد · نمایش روی قفل فعال است'
+                  : 'دکمه را بزنید و بلافاصله گوشی را قفل کنید'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleLockScreenTest()}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition-transform active:scale-95"
+              style={{ background: theme.primary, color: theme.bg }}
+            >
+              تست ۵ ثانیه‌ای
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleLockScreenTest()}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-[11px] font-black shrink-0 transition-transform active:scale-95"
-            style={{ background: theme.primary, color: theme.bg }}
-          >
-            تست ۵ ثانیه‌ای
-          </button>
+          <p className="text-[10px] text-muted border-t pt-1.5" style={{ borderColor: theme.border }}>
+            با فشردن هر دکمه ولوم صدا یا دکمه قفل گوشی، پخش اذان فوراً متوقف می‌شود.
+          </p>
         </div>
 
         {/* هشدار مجوز تمام‌صفحه فقط وقتی واقعاً خاموش است */}
@@ -1834,7 +1844,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           <div
             role="status"
             data-adhan-floating-toast="true"
-            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,26rem)] rounded-2xl px-3.5 py-2.5 border shadow-2xl flex items-center justify-between gap-2.5 animate-fade-in"
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[min(92vw,26rem)] rounded-2xl px-3.5 py-2.5 border shadow-2xl flex items-center justify-between gap-2.5 animate-fade-in"
             style={{
               background: theme.surface,
               borderColor: theme.primary,
@@ -2337,10 +2347,16 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
           </div>
         </div>
 
+        {topDhikrObj && (
+          <p className="text-[11px] text-muted text-center" data-settings-top-dhikr="true">
+            محبوب‌ترین ذکر شما: <strong className="text-app">{topDhikrObj.arabic}</strong>
+          </p>
+        )}
+
         {!user && onExitGuest && (
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <span className="text-[10.5px] text-muted truncate">
-              {topDhikrObj ? `محبوب‌ترین ذکر: ${topDhikrObj.arabic}` : dir === 'rtl' ? 'بازهٔ نمایش کارنامه:' : 'Range:'}
+              {dir === 'rtl' ? 'بازهٔ نمایش کارنامه:' : 'Range:'}
             </span>
             <div className="flex gap-1 shrink-0">
               {([7, 30, 90] as PeriodRange[]).map((d) => (
@@ -2625,14 +2641,14 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         >
           <GroupedRow
             icon={RefreshCw}
-            title={dir === 'rtl' ? 'همگام‌سازی و نواهای جدید' : t('settings.rowGlobalSync')}
+            title={t('settings.rowGlobalSync')}
             value={
               syncSnap.updateAvailable
                 ? t('settings.rowGlobalSyncUpdate')
                 : formatDigits(syncSnap.mediaItems.length) + ' ' + t('settings.rowGlobalSyncCount')
             }
             onClick={() => setShowGlobalSyncHub(true)}
-            accent={Boolean(syncSnap.updateAvailable)}
+            accent={Boolean(syncSnap.updateAvailable || syncSnap.mediaItems.length > 0)}
           />
           <div style={{ borderColor: theme.border }}>
             <GroupedRow
@@ -2724,26 +2740,32 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
               </div>
             </div>
 
-            {allPermsReady ? (
-              <span
-                className="px-2.5 py-1 rounded-full text-[10px] font-black shrink-0"
-                style={{
-                  background: `color-mix(in srgb, ${theme.primary} 16%, transparent)`,
-                  color: theme.primary,
-                }}
-              >
-                آماده
-              </span>
-            ) : (
+            <div className="flex items-center gap-1.5 shrink-0">
+              {allPermsReady && (
+                <span
+                  className="px-2 py-0.5 rounded-full text-[10px] font-black"
+                  style={{
+                    background: `color-mix(in srgb, ${theme.primary} 16%, transparent)`,
+                    color: theme.primary,
+                  }}
+                >
+                  آماده
+                </span>
+              )}
               <button
                 type="button"
+                data-permission-recheck-btn="true"
                 onClick={() => void handleRequestOrOpenNotifPermission()}
-                className="px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 active:scale-95"
-                style={{ background: theme.accent, color: theme.bg }}
+                className="px-2.5 py-1 rounded-xl text-[10.5px] font-black active:scale-95"
+                style={{
+                  background: allPermsReady ? theme.bg : theme.accent,
+                  color: allPermsReady ? theme.primary : theme.bg,
+                  border: allPermsReady ? `1px solid ${theme.border}` : 'none',
+                }}
               >
-                رفع مجوز
+                {allPermsReady ? 'بررسی مجدد' : 'درخواست مجوز'}
               </button>
-            )}
+            </div>
           </div>
 
           {/* تنظیمات اعلان دائمی هدر گوشی + عدد نوار بالا + هلال ماه + دمای هوا */}
@@ -3020,8 +3042,11 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
             </div>
             <div className="min-w-0 flex-1 text-right">
               <p className="text-xs sm:text-[13px] font-bold text-app truncate">{t('settings.supportTitle')}</p>
-              <p className="text-[11px] text-muted mt-0.5 truncate" dir="ltr">
+              <p className="text-[11px] text-primary/90 mt-0.5 truncate" dir="ltr">
                 ycnakbari@gmail.com
+              </p>
+              <p className="text-[10px] text-muted mt-0.5 truncate">
+                {t('settings.supportSubtitle')}
               </p>
             </div>
           </div>

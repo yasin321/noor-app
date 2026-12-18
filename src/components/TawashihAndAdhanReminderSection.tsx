@@ -1,3 +1,4 @@
+import { GLOBAL_SYNC_UPDATED_EVENT, runGlobalSync } from '@/lib/globalSyncService';
 import { createPortal } from 'react-dom';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Bell, Volume2, Square, Clock, Check, Copy, Sparkles, X, ChevronDown } from 'lucide-react';
@@ -77,9 +78,16 @@ export function TawashihAndAdhanReminderSection({
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
   const [rotationSettings, setRotationSettings] = useState<AudioRotationSettings>(() => loadAudioRotationSettings());
   useEffect(() => {
-    const onRot = () => setRotationSettings(loadAudioRotationSettings());
+    const onRot = () => setRotationSettings({ ...loadAudioRotationSettings() });
     window.addEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRot);
-    return () => window.removeEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRot);
+    window.addEventListener(GLOBAL_SYNC_UPDATED_EVENT, onRot);
+    if (!import.meta.env.VITE_E2E_OFFLINE) {
+      void runGlobalSync().catch(() => {});
+    }
+    return () => {
+      window.removeEventListener(AUDIO_ROTATION_CHANGED_EVENT, onRot);
+      window.removeEventListener(GLOBAL_SYNC_UPDATED_EVENT, onRot);
+    };
   }, []);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -875,7 +883,8 @@ export function TawashihAndAdhanReminderSection({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const { settings: updated, activeItem } = advanceChannelRotationNow(chKey, editorTracks, currentMeta.key);
+                                  const offlinePool = editingSlot === 'after' ? getOfflineReadyPostAdhanTracks() : getOfflineReadyPreAdhanTracks();
+                                  const { settings: updated, activeItem } = advanceChannelRotationNow(chKey, offlinePool.length > 0 ? offlinePool : editorTracks, currentMeta.key);
                                   setRotationSettings(updated);
                                   patchSlotInstantly(
                                     editingSlot,
