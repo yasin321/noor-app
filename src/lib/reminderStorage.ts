@@ -97,6 +97,7 @@ function saveReminders(reminders: Record<string, LocalReminder>): void {
   try {
     const store: ReminderStore = { version: SCHEMA_VERSION, reminders };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('noor-reminders-changed'));
   } catch {
     // storage full or unavailable
   }
@@ -146,6 +147,7 @@ function loadCompletionLog(): CompletionLogMap {
 function saveCompletionLog(log: CompletionLogMap): void {
   try {
     localStorage.setItem(COMPLETION_LOG_KEY, JSON.stringify(log));
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('noor-reminders-changed'));
   } catch {
     // ignore
   }

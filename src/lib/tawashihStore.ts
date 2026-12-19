@@ -148,119 +148,126 @@ export const PRE_ADHAN_TRACKS: TrackOption[] = [
 
 export const POST_ADHAN_TRACKS: TrackOption[] = [
   {
-    id: 'salawat_zarrab_esfahani',
-    titleFa: 'صلوات ابوالحسن ضراب اصفهانی',
-    subtitleFa: 'ویژه عصر جمعه · استاد محسن فرهمند آزاد',
-    durationFa: 'عصر جمعه',
-    audioFile: '/adhans/post_zarrab_esfahani.mp3',
-    audioAdhanId: 'post_zarrab_esfahani',
-  },
-  {
     id: 'surah_waqiah',
-    titleFa: 'سوره واقعه',
-    subtitleFa: 'برکت و وسعت رزق',
-    durationFa: '۹:۴۵',
+    titleFa: 'سوره مبارکه واقعه (کامل)',
+    subtitleFa: 'برکت و وسعت رزق · پس از مغرب و عشاء',
+    durationFa: 'سوره کامل',
     audioFile: '/adhans/post_waqiah.mp3',
     audioAdhanId: 'post_waqiah',
   },
   {
+    id: 'surah_jumuah',
+    titleFa: 'سوره مبارکه جمعه (کامل)',
+    subtitleFa: 'ویژه شب و روز جمعه · تلاوت کامل',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_062',
+  },
+  {
     id: 'surah_yasin',
-    titleFa: 'سوره یس',
-    subtitleFa: 'قلب قرآن کریم',
-    durationFa: '۱۲:۳۰',
+    titleFa: 'سوره مبارکه یس (کامل)',
+    subtitleFa: 'قلب قرآن کریم · تلاوت کامل',
+    durationFa: 'سوره کامل',
     audioFile: '/adhans/post_yasin.mp3',
     audioAdhanId: 'post_yasin',
   },
   {
     id: 'surah_rahman',
-    titleFa: 'سوره الرحمن',
-    subtitleFa: 'عروس قرآن',
-    durationFa: '۸:۲۰',
+    titleFa: 'سوره مبارکه الرحمن (کامل)',
+    subtitleFa: 'عروس قرآن · شکر نعمت و صفای دل',
+    durationFa: 'سوره کامل',
     audioFile: '/adhans/post_rahman.mp3',
     audioAdhanId: 'post_rahman',
   },
   {
     id: 'surah_mulk',
-    titleFa: 'سوره ملک',
-    subtitleFa: 'آرامش شبانگاهی',
-    durationFa: '۶:۱۵',
+    titleFa: 'سوره مبارکه ملک / تبارک (کامل)',
+    subtitleFa: 'آرامش شبانگاهی و هدیه به والدین',
+    durationFa: 'سوره کامل',
     audioFile: '/adhans/post_mulk.mp3',
     audioAdhanId: 'post_mulk',
   },
   {
+    id: 'surah_dhariyat',
+    titleFa: 'سوره مبارکه ذاریات (کامل)',
+    subtitleFa: 'اصلاح معیشت و برکت کار',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_dhariyat.mp3',
+    audioAdhanId: 'post_dhariyat',
+  },
+  {
+    id: 'surah_saffat',
+    titleFa: 'سوره مبارکه صافات (کامل)',
+    subtitleFa: 'ویژه روز جمعه و دفع بلا',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_saffat.mp3',
+    audioAdhanId: 'post_saffat',
+  },
+  {
+    id: 'surah_hashr',
+    titleFa: 'سوره مبارکه حشر (کامل)',
+    subtitleFa: 'برآورده شدن حاجات و تسبیح کائنات',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_059',
+  },
+  {
+    id: 'surah_nuh',
+    titleFa: 'سوره مبارکه نوح (کامل)',
+    subtitleFa: 'تلاوت کامل سوره مبارکه نوح',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_071',
+  },
+  {
+    id: 'surah_shams',
+    titleFa: 'سوره مبارکه شمس (کامل)',
+    subtitleFa: 'روتین شبانه و تزکیه نفس',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_091',
+  },
+  {
+    id: 'surah_layl',
+    titleFa: 'سوره مبارکه لیل (کامل)',
+    subtitleFa: 'روتین شبانه و آسانی امور',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_092',
+  },
+  {
     id: 'ayat_kursi',
-    titleFa: 'آیةالکرسی و تسبیحات',
-    subtitleFa: 'تعقیبات عامه نماز',
+    titleFa: 'آیةالکرسی شریف و تعقیبات',
+    subtitleFa: 'حصار امن الهی پس از نماز',
     durationFa: '۳:۱۲',
     audioFile: '/adhans/post_kursi.mp3',
     audioAdhanId: 'post_kursi',
   },
   {
-    id: 'post_quran_nur_21',
-    titleFa: 'تلاوت سوره نور (آیه ۲۱)',
-    subtitleFa: 'فضل و رحمت الهی · صوت منتخب',
-    durationFa: '۰:۴۲',
-    audioFile: '/adhans/post_quran_nur_21.mp3',
-    audioAdhanId: 'post_quran_nur_21',
+    id: 'salawat_zarrab_esfahani',
+    titleFa: 'صلوات ابوالحسن ضراب اصفهانی (کامل)',
+    subtitleFa: 'ویژه عصر جمعه · استاد محسن فرهمند آزاد',
+    durationFa: 'دعای کامل',
+    audioFile: '/adhans/post_zarrab_esfahani.mp3',
+    audioAdhanId: 'post_zarrab_esfahani',
   },
   {
-    id: 'post_quran_qaf_16',
-    titleFa: 'تلاوت سوره ق (آیه ۱۶)',
-    subtitleFa: 'از رگ گردن نزدیک‌تر · صوت منتخب',
-    durationFa: '۰:۲۵',
-    audioFile: '/adhans/post_quran_qaf_16.mp3',
-    audioAdhanId: 'post_quran_qaf_16',
+    id: 'dua_rajab_mousavi',
+    titleFa: 'دعای پرفیض ماه رجب (کامل)',
+    subtitleFa: 'تعقیب نمازهای ماه رجب · پخش آفلاین',
+    durationFa: 'دعای کامل',
+    audioFile: '/adhans/dua_rajab_mousavi.mp3',
+    audioAdhanId: 'dua_rajab_mousavi',
   },
   {
-    id: 'post_quran_qasas_16',
-    titleFa: 'تلاوت سوره قصص (آیه ۱۶)',
-    subtitleFa: 'نیایش استغفار و مغفرت',
-    durationFa: '۰:۲۴',
-    audioFile: '/adhans/post_quran_qasas_16.mp3',
-    audioAdhanId: 'post_quran_qasas_16',
-  },
-  {
-    id: 'post_quran_rahman_26',
-    titleFa: 'تلاوت سوره الرحمن (آیات ۲۶ و ۲۷)',
-    subtitleFa: 'بقای پروردگار ذوالجلال',
-    durationFa: '۰:۱۸',
-    audioFile: '/adhans/post_quran_rahman_26.mp3',
-    audioAdhanId: 'post_quran_rahman_26',
-  },
-  {
-    id: 'post_quran_duha_1_5',
-    titleFa: 'تلاوت سوره ضحی (آیات ۱ تا ۵)',
-    subtitleFa: 'نوید امید و آرامش دل',
-    durationFa: '۰:۵۱',
-    audioFile: '/adhans/post_quran_duha_1_5.mp3',
-    audioAdhanId: 'post_quran_duha_1_5',
-  },
-  {
-    id: 'post_quran_sharh_1',
-    titleFa: 'تلاوت پایان ضحی و آغاز انشراح',
-    subtitleFa: 'شکر نعمت و گشایش سینه',
-    durationFa: '۰:۴۱',
-    audioFile: '/adhans/post_quran_sharh_1.mp3',
-    audioAdhanId: 'post_quran_sharh_1',
-  },
-  {
-    id: 'post_quran_hijr_97_99',
-    titleFa: 'تلاوت سوره حجر (آیات ۹۷ تا ۹۹)',
-    subtitleFa: 'تسکین دل و تسبیح پروردگار',
-    durationFa: '۰:۴۰',
-    audioFile: '/adhans/post_quran_hijr_97_99.mp3',
-    audioAdhanId: 'post_quran_hijr_97_99',
-  },
-  {
-    id: 'chant_rabbana_salli',
-    titleFa: 'صلوات و تواشیح جمعی شاد',
-    subtitleFa: 'همخوانی پرانرژی ویژه اعیاد و مناسبت‌ها',
-    durationFa: '۰:۵۴',
-    audioFile: '/adhans/chant_rabbana_salli.mp3',
-    audioAdhanId: 'chant_rabbana_salli',
+    id: 'dua_shaban_salawat',
+    titleFa: 'صلوات شعبانیه (کامل)',
+    subtitleFa: 'تعقیب ظهرهای ماه شعبان · پخش آفلاین',
+    durationFa: 'دعای کامل',
+    audioFile: '/adhans/dua_shaban_salawat.mp3',
+    audioAdhanId: 'dua_shaban_salawat',
   },
 ];
-
 export function getEffectivePreAdhanTracks(): TrackOption[] {
   const remotePre: TrackOption[] = getCachedOtaMediaCatalog()
     .filter((m) => (m.category === 'pre_adhan' || m.category === 'dua') && Boolean(m.audio_url))
@@ -344,6 +351,15 @@ export function normalizeTrackId(id: string, isAfter: boolean): string {
 
   if (isAfter) {
     if (s.includes('zarrab') || s.includes('zarab')) return 'salawat_zarrab_esfahani';
+    if (s.includes('rajab')) return 'dua_rajab_mousavi';
+    if (s.includes('shaban')) return 'dua_shaban_salawat';
+    if (s.includes('jumuah') || s.includes('062')) return 'surah_jumuah';
+    if (s.includes('dhariyat') || s.includes('051')) return 'surah_dhariyat';
+    if (s.includes('saffat') || s.includes('037')) return 'surah_saffat';
+    if (s.includes('hashr') || s.includes('059')) return 'surah_hashr';
+    if (s.includes('nuh') || s.includes('071')) return 'surah_nuh';
+    if (s.includes('shams') || s.includes('091')) return 'surah_shams';
+    if (s.includes('layl') || s.includes('092')) return 'surah_layl';
     if (s.includes('waqiah')) return 'surah_waqiah';
     if (s.includes('yasin')) return 'surah_yasin';
     if (s.includes('rahman')) return 'surah_rahman';

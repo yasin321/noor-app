@@ -197,7 +197,8 @@ describe('Senior QA: Integrated Real-World Chaos, Offline, OTA, Reboot & Triling
     expect(normalizeTrackId('ota_future_pre_99', false)).toBe('ota_future_pre_99');
     expect(normalizeTrackId('ota_future_post_99', true)).toBe('ota_future_post_99');
     expect(normalizeTrackId(AUTO_ROTATE_ID, false)).toBe(AUTO_ROTATE_ID);
-    expect(normalizeTrackId('post_quran_rahman_26', true)).toBe('post_quran_rahman_26');
+    expect(normalizeTrackId('post_quran_rahman_26', false)).toBe('post_quran_rahman_26');
+    expect(normalizeTrackId('surah_jumuah', true)).toBe('surah_jumuah');
     expect(normalizeTrackId('chant_rabbana_salli', false)).toBe('chant_rabbana_salli');
 
     // Auto-rotate on pre/post slots resolves a valid track for future dates

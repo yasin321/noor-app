@@ -9,7 +9,7 @@ import {
   loadMosqueAndTravel,
   saveMosqueAndTravel,
 } from '@/lib/deenIntelligenceStore';
-import { loadReminders } from '@/lib/reminderStorage';
+import { loadReminders, type LocalReminder } from '@/lib/reminderStorage';
 import { getCustomDhikr, getFavoriteDhikrIds } from '@/lib/dhikrLibrary';
 import { getTodayTotal, getTodayRounds, getSession } from '@/lib/tasbihStorage';
 import { getGuestCityId, setGuestCityId } from '@/lib/cities';
@@ -33,7 +33,127 @@ export interface CloudSyncStatus {
 }
 
 const CLOUD_SYNC_STATUS_KEY = 'noor_cloud_sync_status_v1';
+const LOCAL_MUTATION_TS_KEY = 'noor_local_state_updated_at_v1';
 export const CLOUD_SYNC_STATUS_EVENT = 'noor-cloud-sync-status-changed';
+
+let isApplyingCloudPull = false;
+
+function markLocalStateMutated(): void {
+  try {
+    localStorage.setItem(LOCAL_MUTATION_TS_KEY, new Date().toISOString());
+  } catch {}
+}
+
+export function mergeRemindersFromCloud(
+  cloudBackup: unknown
+): { mergedCount: number; changed: boolean } {
+  if (!cloudBackup || typeof cloudBackup !== 'object') return { mergedCount: 0, changed: false };
+  const backup = cloudBackup as {
+    reminders?: LocalReminder[];
+    completionLog?: Record<string, string[]>;
+  };
+  let changed = false;
+
+  const localList = loadReminders();
+  const map: Record<string, LocalReminder> = {};
+  for (const r of localList) map[r.id] = r;
+
+  if (Array.isArray(backup.reminders)) {
+    for (const cr of backup.reminders) {
+      if (!cr || typeof cr.id !== 'string' || typeof cr.title !== 'string' || typeof cr.time !== 'string') {
+        continue;
+      }
+      const existing = map[cr.id];
+      if (!existing) {
+        map[cr.id] = cr;
+        changed = true;
+      } else {
+        const cloudTs = Date.parse(cr.updatedAt || cr.createdAt || '') || 0;
+        const localTs = Date.parse(existing.updatedAt || existing.createdAt || '') || 0;
+        if (cloudTs > localTs) {
+          map[cr.id] = cr;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(
+          'noor_reminders_store',
+          JSON.stringify({ version: 2, reminders: map })
+        );
+      } catch {}
+    }
+  }
+
+  if (backup.completionLog && typeof backup.completionLog === 'object') {
+    const localLog = safeParseJson<Record<string, string[]>>(
+      localStorage.getItem('noor_reminders_completion_log_v1'),
+      {}
+    );
+    let logChanged = false;
+    for (const [dateKey, ids] of Object.entries(backup.completionLog)) {
+      if (!Array.isArray(ids)) continue;
+      const cur = new Set(Array.isArray(localLog[dateKey]) ? localLog[dateKey] : []);
+      const prevSize = cur.size;
+      for (const id of ids) {
+        if (typeof id === 'string') cur.add(id);
+      }
+      if (cur.size !== prevSize) {
+        localLog[dateKey] = Array.from(cur);
+        logChanged = true;
+      }
+    }
+    if (logChanged) {
+      try {
+        localStorage.setItem('noor_reminders_completion_log_v1', JSON.stringify(localLog));
+      } catch {}
+      changed = true;
+    }
+  }
+
+  return { mergedCount: Object.keys(map).length, changed };
+}
+
+export function mergeChillehProgressFromCloud(cloudRaw: string | undefined): boolean {
+  if (!cloudRaw || typeof cloudRaw !== 'string') return false;
+  type ChillehRec = { startedAt?: string; completedDates?: string[] };
+  const cloudMap = safeParseJson<Record<string, ChillehRec>>(cloudRaw, {});
+  if (!cloudMap || Object.keys(cloudMap).length === 0) return false;
+
+  const localMap = safeParseJson<Record<string, ChillehRec>>(
+    localStorage.getItem('noor_chilleh_40_progress_v1'),
+    {}
+  );
+  let changed = false;
+  const merged: Record<string, ChillehRec> = { ...localMap };
+
+  for (const [programId, cRec] of Object.entries(cloudMap)) {
+    if (!cRec || typeof cRec !== 'object') continue;
+    const lRec = merged[programId];
+    const unionDates = Array.from(
+      new Set([
+        ...(Array.isArray(lRec?.completedDates) ? lRec.completedDates : []),
+        ...(Array.isArray(cRec.completedDates) ? cRec.completedDates : []),
+      ])
+    ).sort();
+    const prevLen = Array.isArray(lRec?.completedDates) ? lRec.completedDates.length : -1;
+    if (!lRec || unionDates.length !== prevLen) {
+      merged[programId] = {
+        startedAt: lRec?.startedAt || cRec.startedAt || new Date().toISOString(),
+        completedDates: unionDates,
+      };
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    try {
+      localStorage.setItem('noor_chilleh_40_progress_v1', JSON.stringify(merged));
+    } catch {}
+  }
+  return changed;
+}
 
 // کلیدهایی که هرگز نباید به سرور ارسال شوند (حریم خصوصی محاسبه نفس + کش‌های حجیم + نشست محلی)
 function isExcludedFromCloudSnapshot(key: string): boolean {
@@ -56,7 +176,8 @@ function isExcludedFromCloudSnapshot(key: string): boolean {
     k.includes('offline_image_paths') ||
     k.includes('mosque_discovery_cache') ||
     k.includes('mood_pulse') ||
-    k.includes('mood_card_cursor')
+    k.includes('mood_card_cursor') ||
+    k.includes('local_state_updated_at')
   );
 }
 
@@ -182,6 +303,7 @@ export async function syncLocalStateToCloud(userId: string | null | undefined): 
       mosqueTravel: loadMosqueAndTravel(),
       khatmSettings: loadKhatmSettings(),
       avatarId: getSavedAvatarId(),
+      clientUpdatedAtIso: new Date().toISOString(),
       device_snapshot: collectDeviceUserSnapshot(),
     };
     const quranState = loadQuranContinuity();
@@ -261,16 +383,45 @@ export async function pullCloudStateToLocal(userId: string | null | undefined): 
     if (error || !data) return false;
 
     const freshDevice = isFreshInstallDevice();
+    const localMutatedAt = Date.parse(localStorage.getItem(LOCAL_MUTATION_TS_KEY) || '') || 0;
+    const cloudSettingsObj =
+      data.app_settings && typeof data.app_settings === 'object'
+        ? (data.app_settings as Record<string, unknown>)
+        : null;
+    const cloudTsStr =
+      (typeof cloudSettingsObj?.clientUpdatedAtIso === 'string' && cloudSettingsObj.clientUpdatedAtIso) ||
+      (typeof data.updated_at === 'string' && data.updated_at) ||
+      '';
+    const cloudUpdatedAt = Date.parse(cloudTsStr) || 0;
+    const cloudIsNewer = cloudUpdatedAt > 0 && (localMutatedAt === 0 || cloudUpdatedAt > localMutatedAt);
+    let shouldResyncNativeAlarms = freshDevice || cloudIsNewer;
 
-    // ۱. بازیابی کامل کلیدهای کاربر روی دستگاه جدید یا بعد از نصب مجدد (ذکرشمار، قضا، زنگوله‌ها، فونت، والپیپر، تعقیبات...)
-    if (data.app_settings && typeof data.app_settings === 'object') {
-      const settings = data.app_settings as Record<string, unknown>;
+    isApplyingCloudPull = true;
+    try {
+    // ۱. بازیابی و همگام‌سازی کامل کلیدهای کاربر بین دستگاه‌ها (ذکرشمار، قضا، زنگوله‌ها، فونت، والپیپر، تعقیبات، چله‌ها...)
+    if (cloudSettingsObj) {
+      const settings = cloudSettingsObj;
       const snap = settings.device_snapshot as Record<string, unknown> | undefined;
       if (snap && typeof snap === 'object') {
+        mergeChillehProgressFromCloud(
+          typeof snap['noor_chilleh_40_progress_v1'] === 'string'
+            ? snap['noor_chilleh_40_progress_v1']
+            : undefined
+        );
         for (const [k, v] of Object.entries(snap)) {
           if (typeof v !== 'string' || isExcludedFromCloudSnapshot(k)) continue;
+          if (k === 'noor_chilleh_40_progress_v1' || k === 'noor_reminders_store' || k === 'noor_reminders_completion_log_v1') {
+            continue;
+          }
           const existing = localStorage.getItem(k);
-          if (freshDevice || existing === null || existing === '' || existing === '[]' || existing === '{}') {
+          if (
+            freshDevice ||
+            cloudIsNewer ||
+            existing === null ||
+            existing === '' ||
+            existing === '[]' ||
+            existing === '{}'
+          ) {
             localStorage.setItem(k, v);
           }
         }
@@ -384,30 +535,50 @@ export async function pullCloudStateToLocal(userId: string | null | undefined): 
       localStorage.setItem('noor_custom_dhikr_v1', JSON.stringify(merged));
     }
 
-    // ۴. بازیابی تعقیبات و آلارم سوره‌ها + کوک مجدد نیتیو در اندروید
+    // ۴. ادغام یادآورهای شخصی، لاگ انجام روزانه و دفترچه قضا از کلود
+    const remMerge = mergeRemindersFromCloud(data.reminders_backup);
+    if (remMerge.changed) {
+      shouldResyncNativeAlarms = true;
+    }
+
+    if (data.qaza_state && typeof data.qaza_state === 'object' && Object.keys(data.qaza_state).length > 0) {
+      const localQaza = localStorage.getItem('noor_qaza_ledger_v1');
+      if (freshDevice || cloudIsNewer || !localQaza || localQaza === '{}') {
+        localStorage.setItem('noor_qaza_ledger_v1', JSON.stringify(data.qaza_state));
+      }
+    }
+
+    // ۵. بازیابی تعقیبات و آلارم سوره‌ها + کوک مجدد کامل آلارم‌های نیتیو در اندروید
     if (data.tawashih_config && typeof data.tawashih_config === 'object' && 'fajr' in data.tawashih_config) {
-      if (freshDevice || !localStorage.getItem('noor_tawashih_redesign_config_v2')) {
+      if (freshDevice || cloudIsNewer || !localStorage.getItem('noor_tawashih_redesign_config_v2')) {
         localStorage.setItem('noor_tawashih_redesign_config_v2', JSON.stringify(data.tawashih_config));
+        shouldResyncNativeAlarms = true;
       }
       void syncAllTawashihNativeAlarms(loadTawashihConfig());
     }
 
     if (data.surah_alarms && typeof data.surah_alarms === 'object' && Object.keys(data.surah_alarms).length > 0) {
-      if (freshDevice || !localStorage.getItem('noor_surah_native_alarms_v1')) {
+      if (freshDevice || cloudIsNewer || !localStorage.getItem('noor_surah_native_alarms_v1')) {
         localStorage.setItem('noor_surah_native_alarms_v1', JSON.stringify(data.surah_alarms));
+        shouldResyncNativeAlarms = true;
       }
       void syncAllSurahNativeAlarms();
     }
 
-    if (freshDevice) {
+    if (shouldResyncNativeAlarms) {
       const notifOn = localStorage.getItem('noor_guest_notif_enabled') !== 'false';
       void rescheduleAllReminders(notifOn);
+      void syncPersistentHeaderNotificationFromStorage();
     }
 
     // اطلاع‌رسانی زنده به تمام صفحات برای رفرش فوری UI
-    window.dispatchEvent(new Event('noor-tasbih-session-changed'));
-    window.dispatchEvent(new Event('noor-hero-config-changed'));
-    window.dispatchEvent(new Event('noor-tawashih-config-synced'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('noor-tasbih-session-changed'));
+      window.dispatchEvent(new Event('noor-hero-config-changed'));
+      window.dispatchEvent(new Event('noor-tawashih-config-synced'));
+      window.dispatchEvent(new Event('noor-reminders-changed'));
+      window.dispatchEvent(new Event('noor-chilleh-progress-changed'));
+    }
 
     saveCloudSyncStatus({
       lastSyncedAtIso: new Date().toISOString(),
@@ -415,6 +586,9 @@ export async function pullCloudStateToLocal(userId: string | null | undefined): 
       lastError: null,
     });
     return true;
+    } finally {
+      isApplyingCloudPull = false;
+    }
   } catch {
     return false;
   }
@@ -449,6 +623,13 @@ const AUTO_SYNC_EVENTS = [
   'noor-dhikr-library-changed',
   'noor-tawashih-config-synced',
   'noor-surah-alarm-changed',
+  'noor-reminders-changed',
+  'noor-chilleh-progress-changed',
+  'noor-theme-changed',
+  'noor-quran-continuity-changed',
+  AUDIO_ROTATION_CHANGED_EVENT,
+  ADHAN_BELLS_CHANGED_EVENT,
+  HEADER_NOTIF_CHANGED_EVENT,
 ];
 
 export function installAutoCloudSync(userId: string | null | undefined): () => void {
@@ -472,6 +653,8 @@ export function installAutoCloudSync(userId: string | null | undefined): () => v
   };
 
   const scheduleUpload = () => {
+    if (isApplyingCloudPull) return;
+    markLocalStateMutated();
     if (debounceTimer !== null) window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => {
       debounceTimer = null;

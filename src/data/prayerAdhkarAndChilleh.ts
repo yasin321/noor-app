@@ -514,6 +514,7 @@ export function toggleChillehTodayDone(programId: string, date: Date = new Date(
   };
   try {
     localStorage.setItem(CHILLEH_PROGRESS_KEY, JSON.stringify(updated));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('noor-chilleh-progress-changed'));
   } catch {}
   return updated;
 }

@@ -5,7 +5,7 @@ import { PRE_ADHAN_CHANT_OPTIONS, POST_ADHAN_OPTIONS } from '@/lib/deenIntellige
 import { PRE_ADHAN_TRACKS, POST_ADHAN_TRACKS } from '@/lib/tawashihStore';
 import { resolvePrePostAudioFile } from '@/lib/prePostAdhanAudio';
 
-const NEW_TRACK_IDS = [
+const SHORT_PRE_ONLY_TRACK_IDS = [
   'post_quran_nur_21',
   'post_quran_qaf_16',
   'post_quran_qasas_16',
@@ -16,9 +16,9 @@ const NEW_TRACK_IDS = [
   'post_quran_hijr_97_99',
 ] as const;
 
-describe('Pre/Post Adhan 8-Track Offline Quran & Salawat Pack', () => {
-  it('bundles all 8 offline MP3 files in public/adhans with non-trivial audio size', () => {
-    for (const id of NEW_TRACK_IDS) {
+describe('Pre/Post Adhan Clean Split: Short Clips (Pre-Only) vs Full Surahs & Full Duas (Post-Only)', () => {
+  it('bundles all 8 short offline MP3 files in public/adhans with non-trivial audio size', () => {
+    for (const id of SHORT_PRE_ONLY_TRACK_IDS) {
       const mp3Path = path.join(process.cwd(), 'public', 'adhans', `${id}.mp3`);
       expect(fs.existsSync(mp3Path), `Missing public/adhans/${id}.mp3`).toBe(true);
       expect(fs.statSync(mp3Path).size).toBeGreaterThan(50_000);
@@ -26,7 +26,7 @@ describe('Pre/Post Adhan 8-Track Offline Quran & Salawat Pack', () => {
     }
   });
 
-  it('registers all 8 tracks in both Pre-Adhan and Post-Adhan libraries & Android lockscreen', () => {
+  it('places all 8 short clips strictly in Pre-Adhan and keeps Post-Adhan exclusively for full Surahs & full Duas', () => {
     const preIds = new Set(PRE_ADHAN_TRACKS.map((t) => t.audioAdhanId));
     const postIds = new Set(POST_ADHAN_TRACKS.map((t) => t.audioAdhanId));
     const preOptIds = new Set(PRE_ADHAN_CHANT_OPTIONS.map((t) => t.audioAdhanId));
@@ -36,11 +36,27 @@ describe('Pre/Post Adhan 8-Track Offline Quran & Salawat Pack', () => {
       'utf8'
     );
 
-    for (const id of NEW_TRACK_IDS) {
+    for (const id of SHORT_PRE_ONLY_TRACK_IDS) {
       expect(preIds.has(id), `Missing in PRE_ADHAN_TRACKS: ${id}`).toBe(true);
-      expect(postIds.has(id), `Missing in POST_ADHAN_TRACKS: ${id}`).toBe(true);
       expect(preOptIds.has(id), `Missing in PRE_ADHAN_CHANT_OPTIONS: ${id}`).toBe(true);
-      expect(postOptIds.has(id), `Missing in POST_ADHAN_OPTIONS: ${id}`).toBe(true);
+      expect(postIds.has(id), `Short clip must NOT be in POST_ADHAN_TRACKS: ${id}`).toBe(false);
+      expect(postOptIds.has(id), `Short clip must NOT be in POST_ADHAN_OPTIONS: ${id}`).toBe(false);
+    }
+
+    const postTrackIds = new Set(POST_ADHAN_TRACKS.map((t) => t.id));
+    for (const fullId of [
+      'surah_waqiah',
+      'surah_jumuah',
+      'surah_yasin',
+      'surah_mulk',
+      'surah_rahman',
+      'surah_dhariyat',
+      'surah_saffat',
+      'salawat_zarrab_esfahani',
+      'dua_rajab_mousavi',
+      'dua_shaban_salawat',
+    ]) {
+      expect(postTrackIds.has(fullId), `Missing full Surah/Dua in POST_ADHAN_TRACKS: ${fullId}`).toBe(true);
     }
 
     expect(alarmJava).toContain('post_quran_nur_21');
