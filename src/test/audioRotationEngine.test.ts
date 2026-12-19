@@ -86,7 +86,8 @@ describe('Audio Auto-Rotate Engine (No Repeats, Multi-Day Persistence & Dynamic 
 
     expect(normalizeTrackId(AUTO_ROTATE_ID, false)).toBe(AUTO_ROTATE_ID);
     expect(normalizeTrackId(AUTO_ROTATE_ID, true)).toBe(AUTO_ROTATE_ID);
-    expect(normalizeTrackId('post_quran_rahman_26', true)).toBe('post_quran_rahman_26');
+    expect(normalizeTrackId('post_quran_rahman_26', false)).toBe('post_quran_rahman_26');
+    expect(normalizeTrackId('surah_jumuah', true)).toBe('surah_jumuah');
     expect(normalizeTrackId('chant_rabbana_salli', false)).toBe('chant_rabbana_salli');
   });
 });

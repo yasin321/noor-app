@@ -22,7 +22,7 @@ public final class NoorNativeStrings {
     public static String resolveLang(Context ctx) {
         try {
             if (ctx != null) {
-                SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                SharedPreferences prefs = NoorAlarmPlugin.getReadablePrefs(ctx, PREFS_NAME);
                 String saved = prefs.getString(KEY_LANG, null);
                 if (saved != null && !saved.trim().isEmpty()) {
                     return normalizeLang(saved);
@@ -40,7 +40,8 @@ public final class NoorNativeStrings {
                 ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit()
                     .putString(KEY_LANG, clean)
-                    .apply();
+                    .commit();
+                NoorAlarmPlugin.mirrorPrefsToDeviceProtected(ctx, PREFS_NAME);
                 NoorPrayerWidgetProvider.pushWidgetUpdate(ctx, null, null, null);
             }
         } catch (Exception ignored) {}

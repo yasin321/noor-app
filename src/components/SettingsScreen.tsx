@@ -22,6 +22,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useBackHandler } from '@/lib/backNavigation';
 import { applyDisplayScale } from '@/lib/displayScale';
 import { checkFullScreenIntentPermission, openFullScreenIntentSettings, openAppNotificationSettings, checkExactAlarmPermission, openExactAlarmSettings, type FullScreenPermissionStatus, type ExactAlarmPermissionStatus } from '@/lib/nativeAlarmPermissions';
+import { getDeviceReliabilityInfo, getDeviceReliabilityGuidance, openDeviceAutoStartSettings, openDeviceBatterySettings, type DeviceReliabilityInfo } from '@/lib/deviceReliability';
 import { NOOR_PRIVACY_POLICY_URL, NOOR_SUPPORT_EMAIL, NOOR_SUPPORT_TELEGRAM_URL } from '@/lib/storeChannel';
 import { themes, getAllThemes } from '@/lib/themes';
 import {
@@ -527,11 +528,13 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     apiLevel: 0,
   });
   const [notifPermState, setNotifPermState] = useState<'granted' | 'denied' | 'prompt'>('granted');
+  const [deviceReliability, setDeviceReliability] = useState<DeviceReliabilityInfo | null>(null);
   const [permFeedback, setPermFeedback] = useState<string | null>(null);
 
   const refreshAllPermissions = useCallback(() => {
     void checkFullScreenIntentPermission().then(setFullScreenPerm);
     void checkExactAlarmPermission().then(setExactAlarmPerm);
+    void getDeviceReliabilityInfo().then(setDeviceReliability);
     void checkPermission().then((st) => {
       if (st === 'granted') setNotifPermState('granted');
       else if (st === 'denied') setNotifPermState('denied');
@@ -2785,6 +2788,47 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
               </button>
             </div>
           </div>
+
+          {/* راهنمای هوشمند و برندمحور پایداری اعلان (استاندارد جهانی — فقط در صورت نیاز گوشی کاربر) */}
+          {(() => {
+            if (!Capacitor.isNativePlatform() || !deviceReliability) return null;
+            const rawLang = typeof document !== 'undefined' ? document.documentElement.lang : 'fa';
+            const uiLang: 'fa' | 'en' | 'es' = rawLang === 'en' || rawLang === 'es' ? rawLang : 'fa';
+            const guidance = getDeviceReliabilityGuidance(deviceReliability, uiLang);
+            if (!guidance) return null;
+            return (
+              <div
+                data-device-reliability-guide="true"
+                data-oem-family={deviceReliability.oemFamily}
+                className="px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                style={{ borderColor: theme.border }}
+              >
+                <div className="min-w-0">
+                  <p className="text-[11.5px] font-bold text-app">{guidance.title}</p>
+                  <p className="text-[10px] text-muted mt-0.5 leading-relaxed">{guidance.description}</p>
+                </div>
+                <button
+                  type="button"
+                  data-device-reliability-action={guidance.action}
+                  onClick={() => {
+                    if (guidance.action === 'autostart') {
+                      void openDeviceAutoStartSettings();
+                    } else {
+                      void openDeviceBatterySettings();
+                    }
+                  }}
+                  className="min-h-[34px] px-3 py-1.5 rounded-xl border text-[10.5px] font-black shrink-0 active:scale-95"
+                  style={{
+                    background: theme.bg,
+                    borderColor: `color-mix(in srgb, ${theme.primary} 42%, ${theme.border})`,
+                    color: theme.primary,
+                  }}
+                >
+                  {guidance.buttonLabel}
+                </button>
+              </div>
+            );
+          })()}
 
           {/* تنظیمات اعلان دائمی هدر گوشی + عدد نوار بالا + هلال ماه + دمای هوا */}
           <div

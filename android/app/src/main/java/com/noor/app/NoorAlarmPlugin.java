@@ -12,6 +12,11 @@ import android.media.AudioTrack;
 import android.media.AudioFormat;
 import android.media.AudioAttributes;
 import android.app.AlarmManager;
+import android.content.ComponentName;
+import android.os.PowerManager;
+import android.os.UserManager;
+import java.util.Collections;
+import java.util.Comparator;
 import android.hardware.SensorManager;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorEvent;
@@ -89,6 +94,81 @@ import org.json.JSONObject;
 public class NoorAlarmPlugin extends Plugin {
     public static final String ALARM_STORE_PREFS = "noor_native_alarms_store_v1";
 
+    public static boolean isUserStorageUnlocked(Context ctx) {
+        if (ctx == null) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                UserManager um = (UserManager) ctx.getSystemService(Context.USER_SERVICE);
+                return um == null || um.isUserUnlocked();
+            } catch (Exception ignored) {
+                return true;
+            }
+        }
+        return true;
+    }
+
+    public static SharedPreferences getReadablePrefs(Context ctx, String name) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            Context deCtx = ctx.createDeviceProtectedStorageContext();
+            if (!isUserStorageUnlocked(ctx)) {
+                return deCtx.getSharedPreferences(name, Context.MODE_PRIVATE);
+            }
+            try {
+                SharedPreferences ce = ctx.getSharedPreferences(name, Context.MODE_PRIVATE);
+                Map<String, ?> ceAll = ce.getAll();
+                if (ceAll != null && !ceAll.isEmpty()) {
+                    return ce;
+                }
+                SharedPreferences de = deCtx.getSharedPreferences(name, Context.MODE_PRIVATE);
+                Map<String, ?> deAll = de.getAll();
+                if (deAll != null && !deAll.isEmpty()) {
+                    return de;
+                }
+                return ce;
+            } catch (IllegalStateException ise) {
+                return deCtx.getSharedPreferences(name, Context.MODE_PRIVATE);
+            }
+        }
+        return ctx.getSharedPreferences(name, Context.MODE_PRIVATE);
+    }
+
+    public static SharedPreferences getWritablePrefs(Context ctx, String name) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !isUserStorageUnlocked(ctx)) {
+            return ctx.createDeviceProtectedStorageContext().getSharedPreferences(name, Context.MODE_PRIVATE);
+        }
+        try {
+            return ctx.getSharedPreferences(name, Context.MODE_PRIVATE);
+        } catch (IllegalStateException ise) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                return ctx.createDeviceProtectedStorageContext().getSharedPreferences(name, Context.MODE_PRIVATE);
+            }
+            throw ise;
+        }
+    }
+
+    public static void mirrorPrefsToDeviceProtected(Context ctx, String name) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || ctx == null || !isUserStorageUnlocked(ctx)) return;
+        try {
+            SharedPreferences ce = ctx.getSharedPreferences(name, Context.MODE_PRIVATE);
+            SharedPreferences de = ctx.createDeviceProtectedStorageContext().getSharedPreferences(name, Context.MODE_PRIVATE);
+            Map<String, ?> all = ce.getAll();
+            SharedPreferences.Editor ed = de.edit();
+            ed.clear();
+            if (all != null) {
+                for (Map.Entry<String, ?> entry : all.entrySet()) {
+                    String k = entry.getKey();
+                    Object v = entry.getValue();
+                    if (v instanceof String) ed.putString(k, (String) v);
+                    else if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
+                    else if (v instanceof Integer) ed.putInt(k, (Integer) v);
+                    else if (v instanceof Long) ed.putLong(k, (Long) v);
+                    else if (v instanceof Float) ed.putFloat(k, (Float) v);
+                }
+            }
+            ed.commit();
+        } catch (Exception ignored) {}
+    }
+
     // متد مرکزی ثبت آلارم در سیستم‌عامل اندروید (هم از داخل اپ و هم پس از ریستارت گوشی)
     public static void scheduleExactWithSystem(
             Context ctx,
@@ -114,7 +194,7 @@ public class NoorAlarmPlugin extends Plugin {
         intent.putExtra("adhanId", adhanId);
         intent.putExtra("durationSeconds", durationSeconds);
         intent.putExtra("volumePercent", volumePercent);
-        SharedPreferences sp = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+        SharedPreferences sp = getReadablePrefs(ctx, ALARM_STORE_PREFS);
         float savedRate = sp.getFloat("rate_" + alarmId, 1.0f);
         String savedAudioUrl = sp.getString("audioUrl_" + alarmId, "");
         intent.putExtra("playbackRate", savedRate);
@@ -158,7 +238,7 @@ public class NoorAlarmPlugin extends Plugin {
             return true;
         }
         try {
-            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            SharedPreferences prefs = getReadablePrefs(ctx, ALARM_STORE_PREFS);
             String rawJson = prefs.getString("alarm_" + alarmId, null);
             if (rawJson != null && !rawJson.isEmpty()) {
                 JSONObject obj = new JSONObject(rawJson);
@@ -170,7 +250,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     public static void recordAlarmExecutionEvent(Context ctx, int alarmId, String title, String stage) {
         try {
-            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            SharedPreferences prefs = getWritablePrefs(ctx, ALARM_STORE_PREFS);
             SharedPreferences.Editor ed = prefs.edit();
             long now = System.currentTimeMillis();
             ed.putLong("diag_last_event_at", now);
@@ -186,7 +266,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     public static void restorePersistedAlarms(Context ctx) {
         try {
-            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            SharedPreferences prefs = getReadablePrefs(ctx, ALARM_STORE_PREFS);
             Map<String, ?> all = prefs.getAll();
             if (all == null || all.isEmpty()) return;
             long now = System.currentTimeMillis();
@@ -238,7 +318,17 @@ public class NoorAlarmPlugin extends Plugin {
                     toSchedule.add(obj);
                 } catch (Exception ignored) {}
             }
-            if (changed) editor.commit();
+            if (changed) {
+                editor.commit();
+                mirrorPrefsToDeviceProtected(ctx, ALARM_STORE_PREFS);
+            }
+
+            Collections.sort(toSchedule, new Comparator<JSONObject>() {
+                @Override
+                public int compare(JSONObject a, JSONObject b) {
+                    return Long.compare(a.optLong("triggerAtMillis", 0L), b.optLong("triggerAtMillis", 0L));
+                }
+            });
 
             for (JSONObject obj : toSchedule) {
                 scheduleExactWithSystem(
@@ -248,7 +338,7 @@ public class NoorAlarmPlugin extends Plugin {
                         obj.optString("title", NoorNativeStrings.defaultAlarmTitle(ctx)),
                         obj.optString("body", NoorNativeStrings.defaultAlarmBody(ctx)),
                         obj.optString("soundType", "adhan"),
-                        obj.optString("adhanId", "ahlolbait_30"),
+                        obj.optString("adhanId", "ahlolbait_21"),
                         obj.optInt("durationSeconds", 0),
                         obj.optInt("volumePercent", 100)
                 );
@@ -260,7 +350,7 @@ public class NoorAlarmPlugin extends Plugin {
     // تکرار خودکار روزانه آلارم سوره‌ها، پلی‌لیست و پخش چرخشی شبانه (شب ۱ ← شب ۲ ← شب ۳) حتی بدون باز کردن اپ
     public static void rescheduleDailyAlarmTomorrow(Context ctx, int alarmId) {
         try {
-            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            SharedPreferences prefs = getWritablePrefs(ctx, ALARM_STORE_PREFS);
             String rawJson = prefs.getString("alarm_" + alarmId, null);
             if (rawJson == null || rawJson.isEmpty()) return;
             JSONObject obj = new JSONObject(rawJson);
@@ -299,6 +389,7 @@ public class NoorAlarmPlugin extends Plugin {
                 ed.putFloat("rate_" + alarmId, (float) obj.optDouble("playbackRate", 1.0));
             }
             ed.commit();
+            mirrorPrefsToDeviceProtected(ctx, ALARM_STORE_PREFS);
 
             scheduleExactWithSystem(
                     ctx,
@@ -316,8 +407,13 @@ public class NoorAlarmPlugin extends Plugin {
 
     public static void removePersistedAlarm(Context ctx, int alarmId) {
         try {
-            SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
-            prefs.edit().remove("alarm_" + alarmId).apply();
+            SharedPreferences prefs = getWritablePrefs(ctx, ALARM_STORE_PREFS);
+            prefs.edit().remove("alarm_" + alarmId).commit();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                ctx.createDeviceProtectedStorageContext()
+                    .getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE)
+                    .edit().remove("alarm_" + alarmId).commit();
+            }
         } catch (Exception ignored) {}
     }
 
@@ -330,7 +426,7 @@ public class NoorAlarmPlugin extends Plugin {
         String title = call.getString("title", NoorNativeStrings.defaultAlarmTitle(getContext()));
         String body = call.getString("body", NoorNativeStrings.defaultAlarmBody(getContext()));
         String soundType = call.getString("soundType", "adhan");
-        String adhanId = call.getString("adhanId", "ahlolbait_30");
+        String adhanId = call.getString("adhanId", "ahlolbait_21");
         String audioUrl = call.getString("audioUrl", "");
         Integer durationObj = call.getInt("durationSeconds", 0);
         int durationSeconds = durationObj != null ? durationObj : 0;
@@ -382,6 +478,8 @@ public class NoorAlarmPlugin extends Plugin {
                     .putFloat("rate_" + alarmId, reqRate)
                     .putString("audioUrl_" + alarmId, audioUrl != null ? audioUrl : "")
                     .commit();
+            mirrorPrefsToDeviceProtected(ctx, ALARM_STORE_PREFS);
+            mirrorPrefsToDeviceProtected(ctx, "noor_widget_prefs");
         } catch (Exception ignored) {}
 
         // ۲. ثبت در AlarmManager هسته اندروید با اکشن صریح ACTION_TRIGGER
@@ -477,6 +575,95 @@ public class NoorAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getDeviceReliabilityInfo(PluginCall call) {
+        Context ctx = getContext();
+        String manufacturer = Build.MANUFACTURER != null ? Build.MANUFACTURER.trim().toLowerCase(Locale.US) : "";
+        String brand = Build.BRAND != null ? Build.BRAND.trim().toLowerCase(Locale.US) : "";
+        String combined = manufacturer + " " + brand;
+
+        String oemFamily = "standard";
+        if (combined.contains("huawei")) oemFamily = "huawei";
+        else if (combined.contains("honor")) oemFamily = "honor";
+        else if (combined.contains("xiaomi") || combined.contains("redmi") || combined.contains("poco")) oemFamily = "xiaomi";
+        else if (combined.contains("oppo") || combined.contains("realme")) oemFamily = "oppo";
+        else if (combined.contains("vivo") || combined.contains("iqoo")) oemFamily = "vivo";
+        else if (combined.contains("oneplus")) oemFamily = "oneplus";
+        else if (combined.contains("samsung")) oemFamily = "samsung";
+
+        boolean needsAutoStart = "huawei".equals(oemFamily)
+                || "honor".equals(oemFamily)
+                || "xiaomi".equals(oemFamily)
+                || "oppo".equals(oemFamily)
+                || "vivo".equals(oemFamily)
+                || "oneplus".equals(oemFamily);
+
+        boolean ignoringBattery = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                ignoringBattery = pm == null || pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+            } catch (Exception ignored) {
+                ignoringBattery = true;
+            }
+        }
+
+        boolean canExact = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                canExact = am != null && am.canScheduleExactAlarms();
+            } catch (Exception ignored) {
+                canExact = true;
+            }
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("manufacturer", manufacturer);
+        ret.put("brand", brand);
+        ret.put("oemFamily", oemFamily);
+        ret.put("needsAutoStart", needsAutoStart);
+        ret.put("isIgnoringBatteryOptimizations", ignoringBattery);
+        ret.put("canScheduleExactAlarms", canExact);
+        ret.put("apiLevel", Build.VERSION.SDK_INT);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openAutoStartSettings(PluginCall call) {
+        Context ctx = getContext();
+        String[][] oemTargets = new String[][] {
+            { "com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity" },
+            { "com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity" },
+            { "com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity" },
+            { "com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity" },
+            { "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity" },
+            { "com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity" },
+            { "com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity" },
+            { "com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity" }
+        };
+        PackageManager pm = ctx.getPackageManager();
+        for (String[] target : oemTargets) {
+            try {
+                Intent i = new Intent();
+                i.setComponent(new ComponentName(target[0], target[1]));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (pm != null && pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    ctx.startActivity(i);
+                    call.resolve();
+                    return;
+                }
+            } catch (Exception ignored) {}
+        }
+        try {
+            Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            fallback.setData(Uri.parse("package:" + ctx.getPackageName()));
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(fallback);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
+    @PluginMethod
     public void setAppLanguage(PluginCall call) {
         String lang = call.getString("lang", "fa");
         String saved = NoorNativeStrings.saveLang(getContext(), lang);
@@ -512,6 +699,7 @@ public class NoorAlarmPlugin extends Plugin {
         if (call.getString("midnight") != null) ed.putString("midnight", call.getString("midnight"));
         if (call.getString("lang") != null) ed.putString("lang", call.getString("lang"));
         ed.commit();
+        mirrorPrefsToDeviceProtected(ctx, "noor_widget_prefs");
         NoorPersistentHeaderManager.refreshHeaderNotification(ctx);
         call.resolve();
     }
@@ -532,6 +720,7 @@ public class NoorAlarmPlugin extends Plugin {
         if (call.getString("lang") != null) ed.putString("lang", call.getString("lang"));
         if (call.getString("dateText") != null) ed.putString("dateText", call.getString("dateText"));
         ed.commit();
+        mirrorPrefsToDeviceProtected(ctx, "noor_widget_prefs");
         NoorPrayerWidgetProvider.pushWidgetUpdate(ctx, titleText, nextPrayerText, subtitleText);
         NoorPersistentHeaderManager.refreshHeaderNotification(ctx);
         call.resolve();
@@ -909,7 +1098,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     @PluginMethod
     public void previewAdhanAudio(PluginCall call) {
-        String adhanId = call.getString("adhanId", "ahlolbait_30");
+        String adhanId = call.getString("adhanId", "ahlolbait_21");
         Integer durationSeconds = call.getInt("durationSeconds", 15);
         Integer volumePercent = call.getInt("volumePercent", 95);
         Context ctx = getContext();

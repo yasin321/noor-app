@@ -317,7 +317,7 @@ public final class NoorPersistentHeaderManager {
     public static void refreshHeaderNotification(Context context) {
         try {
             if (context == null) return;
-            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences prefs = NoorAlarmPlugin.getReadablePrefs(context, PREFS_NAME);
             boolean enabled = prefs.getBoolean("header_notif_enabled", false);
             if (!enabled) {
                 cancelHeaderNotification(context);

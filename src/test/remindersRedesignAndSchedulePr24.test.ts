@@ -29,7 +29,7 @@ describe('PR #24 Reminders Redesign, Saturday-First Calendar & Real Schedule Ver
     expect(src).toContain('data-weekday-picker="saturday-first"');
     expect(src).toContain('data-reminders-redesign-2026="true"');
     expect(src).toContain('pb-36');
-    expect(src).toContain("time: '16:30',\n    days: [4],");
+    expect(src.replace(/\r\n/g, '\n')).toContain("time: '16:30',\n    days: [4],");
   });
 
   it('creates, toggles, tracks daily completion, and deletes recurring reminders reliably', async () => {
