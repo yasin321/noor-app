@@ -473,8 +473,7 @@ public class NoorAlarmPlugin extends Plugin {
                 record.put("rotationIndex", 0);
             }
             SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
-            Boolean repeatDailyObj = call.getBoolean("repeatDaily", false);
-            if (repeatDailyObj != null && repeatDailyObj) {
+            if (Boolean.TRUE.equals(repeatDailyObj)) {
                 record.put("repeatDaily", true);
             }
             prefs.edit()
