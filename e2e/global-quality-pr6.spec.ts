@@ -16,7 +16,7 @@ test.describe('PR #6 Global Quality Gate (Desktop & Mobile 360px)', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
     await blockExternal(page);

@@ -125,7 +125,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
     });
 
     await page.addInitScript((circle) => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       localStorage.setItem('noor_khatm_local_circles_v1', JSON.stringify([circle]));
     }, seeded);
@@ -166,7 +166,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
 
   test('3. 3-step Wizard creation, 2/month Free Quota enforcement & Noor Plus Paywall modal', async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
     });
 
@@ -216,7 +216,7 @@ test.describe('Family Khatm Continuous E2E Journeys', () => {
       Object.defineProperty(navigator, 'userAgent', {
         get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
       });
-      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+      localStorage.setItem('noor_tutorial_seen_v1', '1'); localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
       localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       localStorage.setItem('noor_khatm_local_circles_v1', JSON.stringify([circle]));
     }, seeded);

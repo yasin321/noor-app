@@ -33,7 +33,7 @@ import {
 import { AdhanDurationDial } from '@/components/AdhanDurationDial';
 import { FaslNoorSettingsSection } from '@/components/FaslNoorSettingsSection';
 import { OfflineAudioVaultSection } from '@/components/OfflineAudioVaultSection';
-import { getEffectivePreAdhanTracks, getEffectivePostAdhanTracks, getOfflineReadyPreAdhanTracks, getOfflineReadyPostAdhanTracks } from '@/lib/tawashihStore';
+import { getEffectivePreAdhanTracks, getEffectivePostAdhanTracks, getOfflineReadyPreAdhanTracks, getOfflineReadyPostAdhanTracks, loadTawashihConfig, syncAllTawashihNativeAlarms } from '@/lib/tawashihStore';
 import { loadFaslNoorConfig, FASL_NOOR_CHANGED_EVENT } from '@/lib/faslNoorStore';
 import { getHijriParts, getHijriOffsetDays, setHijriOffsetDays, HIJRI_OFFSET_CHANGED_EVENT, type HijriOffsetDays } from '@/lib/hijriCalendar';
 import {
@@ -49,7 +49,7 @@ import {
   type AudioRotationSettings,
   type RotationInterval,
 } from '@/lib/audioRotationEngine';
-import { CITIES, getCityById, getCityDisplayName, getCountryDisplayName, getGuestCityId, setGuestCityId, findNearestCity, saveCustomGpsCoords, getCustomGpsCoords, clearCustomGpsCoords, type City, type CityRegion } from '@/lib/cities';
+import { CITIES, getCityById, getCityDisplayName, getCountryDisplayName, getGuestCityId, setGuestCityId, findNearestCity, saveCustomGpsCoords, getCustomGpsCoords, clearCustomGpsCoords, normalizeCitySearchText, type City, type CityRegion } from '@/lib/cities';
 import { NoorAlarm, cancelAllScheduledNotifications, rescheduleAllReminders, checkPermission, requestPermission } from '@/lib/reminderService';
 import { HEADER_NOTIF_CHANGED_EVENT,
   loadHeaderNotifConfig,
@@ -749,52 +749,78 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     if (profile) await updateProfile({ city_id: id });
     window.dispatchEvent(new Event('noor-city-changed'));
     await rescheduleAllReminders(notifEnabled);
+    void syncAllTawashihNativeAlarms(loadTawashihConfig());
     setSection('main');
   };
 
-  const handleDetectGpsLocation = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsStatusMsg('⚠️ دستگاه یا مرورگر شما از مکان‌یابی GPS پشتیبانی نمی‌کند.');
-      return;
-    }
+  const handleDetectGpsLocation = async () => {
     setGpsDetecting(true);
     setGpsStatusMsg('در حال دریافت مختصات دقیق GPS...');
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const lat = Number(pos.coords.latitude.toFixed(5));
-          const lng = Number(pos.coords.longitude.toFixed(5));
-          const { city: nearest, distanceKm } = findNearestCity(lat, lng);
-          const label = distanceKm <= 35 ? nearest.nameFa + ' (مکان دقیق GPS)' : 'مکان دقیق GPS (نزدیک ' + nearest.nameFa + ')';
-          saveCustomGpsCoords(lat, lng, label);
-          setCustomGps({ lat, lng, labelFa: label });
-          setGuestCityId(nearest.id);
-          setGuestCityIdState(nearest.id);
-          if (profile) await updateProfile({ city_id: nearest.id });
+    try {
+      let lat: number | null = null;
+      let lng: number | null = null;
 
-          const recMethod = getRecommendedMethodForCountry(nearest.countryCode);
-          if (recMethod !== currentMethod && nearest.countryCode !== 'IR') {
-            setGpsStatusMsg(
-              '✅ مکان دقیق ثبت شد: ' +
-                label +
-                ' · روش پیشنهادی این منطقه: ' +
-                (methods.find((m) => m.id === recMethod)?.name || recMethod)
-            );
-          } else {
-            setGpsStatusMsg('✅ مکان دقیق GPS روی ' + label + ' تنظیم و اوقات شرعی به‌روزرسانی شد.');
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const nativeRes = await NoorAlarm.requestAndGetLocation();
+          if (nativeRes?.locationDisabled) {
+            setGpsStatusMsg('⚠️ سرویس مکان‌یاب (Location) گوشی خاموش است. لطفاً آن را روشن کنید و دوباره تلاش کنید.');
+            void NoorAlarm.openLocationSettings?.();
+            return;
           }
-          window.dispatchEvent(new Event('noor-city-changed'));
-          await rescheduleAllReminders(notifEnabled);
-        } finally {
-          setGpsDetecting(false);
+          if (nativeRes?.hasCoords && typeof nativeRes.lat === 'number' && typeof nativeRes.lng === 'number') {
+            lat = Number(nativeRes.lat.toFixed(5));
+            lng = Number(nativeRes.lng.toFixed(5));
+          }
+        } catch {}
+      }
+
+      if (lat === null || lng === null) {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          setGpsStatusMsg('⚠️ دستگاه یا مرورگر شما از مکان‌یابی GPS پشتیبانی نمی‌کند.');
+          return;
         }
-      },
-      () => {
-        setGpsDetecting(false);
-        setGpsStatusMsg('⚠️ دسترسی مکان (GPS) داده نشد یا لوکیشن گوشی خاموش است.');
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-    );
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 60000,
+          });
+        });
+        lat = Number(pos.coords.latitude.toFixed(5));
+        lng = Number(pos.coords.longitude.toFixed(5));
+      }
+
+      const { city: nearest, distanceKm } = findNearestCity(lat, lng);
+      const label =
+        distanceKm <= 25
+          ? nearest.nameFa + ' (مکان دقیق GPS)'
+          : 'مکان دقیق GPS (نزدیک ' + nearest.nameFa + ')';
+      saveCustomGpsCoords(lat, lng, label);
+      setCustomGps({ lat, lng, labelFa: label });
+      setGuestCityId(nearest.id);
+      setGuestCityIdState(nearest.id);
+      if (profile) await updateProfile({ city_id: nearest.id });
+
+      const recMethod = getRecommendedMethodForCountry(nearest.countryCode);
+      if (recMethod !== currentMethod && nearest.countryCode !== 'IR') {
+        setGpsStatusMsg(
+          '✅ مکان دقیق ثبت شد: ' +
+            label +
+            ' · روش پیشنهادی این منطقه: ' +
+            (methods.find((m) => m.id === recMethod)?.name || recMethod)
+        );
+      } else {
+        setGpsStatusMsg('✅ مکان دقیق GPS روی ' + label + ' تنظیم و اوقات شرعی به‌روزرسانی شد.');
+      }
+      window.dispatchEvent(new Event('noor-city-changed'));
+      await rescheduleAllReminders(notifEnabled);
+      void syncAllTawashihNativeAlarms(loadTawashihConfig());
+    } catch {
+      setGpsStatusMsg('⚠️ دسترسی مکان (GPS) داده نشد یا لوکیشن گوشی خاموش است.');
+    } finally {
+      setGpsDetecting(false);
+    }
   };
 
   const applyTheme = async (id: string) => {
@@ -823,6 +849,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
     if (profile) await updateProfile({ calculation_method: id });
     window.dispatchEvent(new Event('noor-calc-method-changed'));
     await rescheduleAllReminders(notifEnabled);
+    void syncAllTawashihNativeAlarms(loadTawashihConfig());
     setSection('main');
   };
 
@@ -1368,7 +1395,7 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
       if (cityRegion !== 'all' && c.region !== cityRegion) return false;
       if (!q) return true;
       return (
-        c.nameFa.includes(q) ||
+        normalizeCitySearchText(c.nameFa).includes(normalizeCitySearchText(q)) ||
         c.countryFa.includes(q) ||
         c.name.toLowerCase().includes(q) ||
         c.country.toLowerCase().includes(q) ||

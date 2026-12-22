@@ -18,7 +18,8 @@ import type { MoodId } from '@/data/moodGuidanceCatalog';
 const MoodGuidanceModal = lazy(() => import('@/components/MoodGuidanceModal'));
 import { useBackHandler } from '@/lib/backNavigation';
 import { useI18n } from '@/i18n';
-import { getCityDisplayName, getCountryDisplayName, findNearestCity } from '@/lib/cities';
+import { getCityDisplayName, getCountryDisplayName, findNearestCity, normalizeCitySearchText } from '@/lib/cities';
+import { syncAllPrayerAdhanNativeAlarms } from '@/lib/reminderService';
 import { useAuth } from '@/hooks/useAuth';
 import { calculatePrayerTimes, getNextPrayer, getLocalDateString, timeToMinutes, getNightPrayerConfig, saveNightPrayerConfig, calculateNightPrayerWindow, type NightPrayerConfig, type PrayerTimes } from '@/lib/prayerTimes';
 import { CITIES, getCityById, getGuestCityId, setGuestCityId, getCustomGpsCoords, saveCustomGpsCoords, clearCustomGpsCoords } from '@/lib/cities';
@@ -572,6 +573,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   const [activeMoodId, setActiveMoodId] = useState<MoodId | null>(null);
   const [unreadInboxCount, setUnreadInboxCount] = useState(() => getUnreadInboxCount());
   const [showCityPicker, setShowCityPicker] = useState(false);
+  const [showLocationOffPrompt, setShowLocationOffPrompt] = useState(false);
 
   useBackHandler(showCityPicker, () => setShowCityPicker(false));
   useBackHandler(showQibla, () => setShowQibla(false));
@@ -613,6 +615,17 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       if (Capacitor.isNativePlatform()) {
         try {
           const res = await NoorAlarm.requestAndGetLocation();
+          if (res && res.locationDisabled) {
+            setShowLocationOffPrompt(true);
+            showQuickToast(
+              lang === 'en'
+                ? 'Location services are off. Turn on GPS to auto-detect your city.'
+                : lang === 'es'
+                ? 'La ubicación está desactivada. Activa el GPS para detectar tu ciudad.'
+                : 'سرویس مکان‌یاب (Location) گوشی خاموش است. لطفاً برای تشخیص خودکار شهر آن را روشن کنید.'
+            );
+            return;
+          }
           if (res && res.hasCoords && typeof res.lat === 'number' && typeof res.lng === 'number') {
             lat = res.lat;
             lng = res.lng;
@@ -633,8 +646,18 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       }
 
       if (lat !== null && lng !== null) {
-        const { city: nearest } = findNearestCity(lat, lng);
-        saveCustomGpsCoords(lat, lng, getCityDisplayName(nearest, lang));
+        setShowLocationOffPrompt(false);
+        const { city: nearest, distanceKm } = findNearestCity(lat, lng);
+        const nearestName = getCityDisplayName(nearest, lang);
+        const gpsLabel =
+          distanceKm <= 25
+            ? nearestName
+            : lang === 'en'
+            ? `Near ${nearestName} (GPS)`
+            : lang === 'es'
+            ? `Cerca de ${nearestName} (GPS)`
+            : `نزدیک ${nearestName} (مکان دقیق)`;
+        saveCustomGpsCoords(lat, lng, gpsLabel);
         applyCitySelection(
           {
             id: nearest.id,
@@ -647,7 +670,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
           },
           true
         );
-        showQuickToast(t('home.toastGpsDone') + ' ' + getCityDisplayName(nearest, lang));
+        showQuickToast(t('home.toastGpsDone') + ' ' + gpsLabel);
         setShowCityPicker(false);
       }
     } catch {
@@ -744,80 +767,17 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     };
   }, [cityDisplayLabel, lang, effectiveLat, effectiveLng, times]);
 
-  const scheduleNativeLockscreenAdhanForPrayer = async (
-    prayerKey: string,
-    labelStr: string,
-    timeStr: string,
-    enable: boolean
-  ) => {
-    const alarmIds: Record<string, number> = {
-      fajr: 70101,
-      dhuhr: 70102,
-      asr: 70103,
-      maghrib: 70104,
-      isha: 70105,
-    };
-    const alarmId = alarmIds[prayerKey] || 70199;
-
-    if (!Capacitor.isNativePlatform()) return;
-
-    try {
-      if (!enable) {
-        await NoorAlarm.cancelNativeAlarm({ id: alarmId });
-        return;
-      }
-
-      const [hh, mm] = timeStr.split(':').map((n) => parseInt(n, 10));
-      if (isNaN(hh) || isNaN(mm)) return;
-
-      const target = new Date();
-      target.setHours(hh, mm, 0, 0);
-      if (target.getTime() <= Date.now()) {
-        target.setDate(target.getDate() + 1);
-      }
-
-      const effectiveAdhan = resolveEffectiveAdhanForOccurrence(prayerKey, target);
-      const selectedAdhanId = effectiveAdhan?.id || localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
-      const durSec = getAdhanDurationSeconds(getAdhanDurationMode());
-
-      await NoorAlarm.scheduleNativeAlarm({
-        id: alarmId,
-        triggerAtMillis: target.getTime(),
-        title: lang === 'fa' ? '🕌 اذان ' + labelStr + ' به افق ' + city.nameFa : '🕌 ' + labelStr + ' Adhan · ' + cityDisplayLabel,
-        body: lang === 'fa' ? 'حي على الصلاة — وقت نماز ' + labelStr + ' فرا رسیده است' : 'Hayya ala as-Salah — Time for ' + labelStr + ' prayer',
-        soundType: 'adhan',
-        adhanId: selectedAdhanId,
-        audioUrl: effectiveAdhan?.audioUrl || '',
-        durationSeconds: durSec,
-        volumePercent: 100,
-      });
-    } catch {}
-  };
-
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !times) return;
-    const syncAllActivePrayerAlarms = async () => {
-      const prayerMap: { key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'; timeStr: string }[] = [
-        { key: 'fajr', timeStr: times.fajr },
-        { key: 'dhuhr', timeStr: times.dhuhr },
-        { key: 'asr', timeStr: times.asr },
-        { key: 'maghrib', timeStr: times.maghrib },
-        { key: 'isha', timeStr: times.isha },
-      ];
-      for (const item of prayerMap) {
-        if (item.timeStr) {
-          await scheduleNativeLockscreenAdhanForPrayer(
-            item.key,
-            prayerName(item.key),
-            item.timeStr,
-            Boolean(adhanBells[item.key])
-          );
-        }
-      }
-    };
     const timer = setTimeout(() => {
-      void syncAllActivePrayerAlarms();
-    }, 600);
+      const globalOn = (() => {
+        try { return localStorage.getItem('noor_guest_notif_enabled') !== 'false'; } catch { return true; }
+      })();
+      void syncAllPrayerAdhanNativeAlarms(globalOn, {
+        bells: adhanBells,
+        lang: lang as 'fa' | 'en' | 'es',
+      });
+    }, 500);
     return () => clearTimeout(timer);
   }, [effectiveLat, effectiveLng, activeTimezone, adhanBells, calcMethod, adhanConfigTick, lang]);
 
@@ -828,10 +788,17 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     setAdhanBells(nextState);
     try {
       localStorage.setItem('noor_adhan_bells_v1', JSON.stringify(nextState));
+      window.dispatchEvent(new CustomEvent(ADHAN_BELLS_CHANGED_EVENT, { detail: nextState }));
     } catch {}
 
-    await scheduleNativeLockscreenAdhanForPrayer(key, labelStr, timeStr, nextVal);
-    void rescheduleAll();
+    const globalOn = (() => {
+      try { return localStorage.getItem('noor_guest_notif_enabled') !== 'false'; } catch { return true; }
+    })();
+    await syncAllPrayerAdhanNativeAlarms(globalOn, {
+      bells: nextState,
+      lang: lang as 'fa' | 'en' | 'es',
+    });
+    void rescheduleAll(globalOn);
 
     if (nextVal) {
       const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
@@ -866,16 +833,16 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       : []),
   ];
 
-  const qSearch = citySearchQuery.trim().toLowerCase();
+  const qSearch = normalizeCitySearchText(citySearchQuery);
   const filteredCities = CITIES.filter(
     (c) =>
       !qSearch ||
-      c.nameFa.includes(qSearch) ||
-      c.countryFa.includes(qSearch) ||
-      c.name.toLowerCase().includes(qSearch) ||
-      c.country.toLowerCase().includes(qSearch) ||
-      (c.nameEs || '').toLowerCase().includes(qSearch) ||
-      (c.countryEs || '').toLowerCase().includes(qSearch)
+      normalizeCitySearchText(c.nameFa).includes(qSearch) ||
+      normalizeCitySearchText(c.countryFa).includes(qSearch) ||
+      normalizeCitySearchText(c.name).includes(qSearch) ||
+      normalizeCitySearchText(c.country).includes(qSearch) ||
+      normalizeCitySearchText(c.nameEs || '').includes(qSearch) ||
+      normalizeCitySearchText(c.countryEs || '').includes(qSearch)
   );
 
   return (
@@ -884,6 +851,62 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       style={{ background: theme.bg, color: theme.text }}
       dir={dir}
     >
+      {showLocationOffPrompt && (
+        <div
+          data-location-off-prompt="true"
+          className="fixed inset-0 z-[995] flex items-center justify-center p-4 animate-fade-in"
+          style={{ background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(6px)' }}
+          onClick={() => setShowLocationOffPrompt(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border p-5 space-y-3.5 shadow-2xl"
+            style={{ background: theme.surface, borderColor: theme.border }}
+          >
+            <h3 className="text-sm font-black text-app">
+              {lang === 'en'
+                ? 'Location Services Are Off'
+                : lang === 'es'
+                ? 'Ubicación desactivada'
+                : 'سرویس مکان‌یاب (Location) گوشی خاموش است'}
+            </h3>
+            <p className="text-xs text-muted leading-relaxed">
+              {lang === 'en'
+                ? 'Turn on device Location (GPS) so Sahar Time automatically detects your town or nearest city for exact prayer times.'
+                : lang === 'es'
+                ? 'Activa el GPS del teléfono para detectar automáticamente tu ciudad y calcular el horario exacto de oración.'
+                : 'برای تشخیص خودکار شهر شما (حتی شهرها و روستاهای کوچک) و محاسبهٔ دقیق اوقات شرعی، لطفاً مکان‌یاب گوشی را روشن کنید یا شهر خود را دستی انتخاب نمایید.'}
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                data-open-location-settings-btn="true"
+                onClick={() => {
+                  setShowLocationOffPrompt(false);
+                  void NoorAlarm.openLocationSettings?.();
+                }}
+                className="min-h-[40px] rounded-xl text-xs font-black px-3 py-2 active:scale-95"
+                style={{ background: theme.primary, color: theme.bg }}
+              >
+                {lang === 'en' ? 'Turn On GPS' : lang === 'es' ? 'Activar GPS' : 'روشن کردن مکان‌یاب'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLocationOffPrompt(false);
+                  setShowCityPicker(true);
+                }}
+                className="min-h-[40px] rounded-xl border text-xs font-bold px-3 py-2 text-app active:scale-95"
+                style={{ background: theme.bg, borderColor: theme.border }}
+              >
+                {lang === 'en' ? 'Choose City' : lang === 'es' ? 'Elegir ciudad' : 'انتخاب دستی شهر'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ۱. هدر بالای صفحه با تصویر افق ۳۰تایی کاملاً آفلاین */}
       <div className="relative">
         <DynamicShrineHorizonArt cityName={city.nameFa} themeId={theme.id} nextPrayerKey={nextPrayer.key} />

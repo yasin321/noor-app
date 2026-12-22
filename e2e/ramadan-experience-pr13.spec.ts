@@ -24,7 +24,7 @@ test.describe('PR #13 & #15 4-Phase Ramadan Sanctuary & Modular Home E2E (Deskto
       if (!sessionStorage.getItem('pr13_t1')) {
         sessionStorage.setItem('pr13_t1', '1');
         localStorage.setItem('noor_tutorial_seen_v1', '1');
-        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
         localStorage.setItem('noor_ramadan_preview_unlocked_v1', '1');
       }
@@ -88,7 +88,7 @@ test.describe('PR #13 & #15 4-Phase Ramadan Sanctuary & Modular Home E2E (Deskto
       if (!sessionStorage.getItem('pr15_t2')) {
         sessionStorage.setItem('pr15_t2', '1');
         localStorage.setItem('noor_tutorial_seen_v1', '1');
-        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       }
     });
