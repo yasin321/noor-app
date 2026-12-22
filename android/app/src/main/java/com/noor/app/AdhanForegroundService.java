@@ -312,32 +312,36 @@ public class AdhanForegroundService extends Service {
                 );
 
                 boolean loaded = false;
-                File downloadedDir = new File(getFilesDir(), "adhans");
-                File[] localCandidates = new File[] {
-                        new File(downloadedDir, adhanId + ".mp3"),
-                        new File(downloadedDir, adhanId + ".ogg"),
-                        new File(downloadedDir, adhanId + ".m4a")
-                };
-                for (File localFile : localCandidates) {
-                    if (localFile.exists() && localFile.length() > 1024) {
-                        try {
-                            mp.setDataSource(localFile.getAbsolutePath());
-                            loaded = true;
-                            break;
-                        } catch (Exception corrupt) {
-                            try { mp.reset(); } catch (Exception ignored) {}
-                            try {
-                                mp.setAudioAttributes(
-                                        new AudioAttributes.Builder()
-                                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                .build()
-                                );
-                            } catch (Exception ignored) {}
-                            //noinspection ResultOfMethodCallIgnored
-                            localFile.delete();
+                if (NoorAlarmPlugin.isUserStorageUnlocked(this)) {
+                    try {
+                        File downloadedDir = new File(getFilesDir(), "adhans");
+                        File[] localCandidates = new File[] {
+                                new File(downloadedDir, adhanId + ".mp3"),
+                                new File(downloadedDir, adhanId + ".ogg"),
+                                new File(downloadedDir, adhanId + ".m4a")
+                        };
+                        for (File localFile : localCandidates) {
+                            if (localFile.exists() && localFile.length() > 1024) {
+                                try {
+                                    mp.setDataSource(localFile.getAbsolutePath());
+                                    loaded = true;
+                                    break;
+                                } catch (Exception corrupt) {
+                                    try { mp.reset(); } catch (Exception ignored) {}
+                                    try {
+                                        mp.setAudioAttributes(
+                                                new AudioAttributes.Builder()
+                                                        .setUsage(AudioAttributes.USAGE_ALARM)
+                                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                        .build()
+                                        );
+                                    } catch (Exception ignored) {}
+                                    //noinspection ResultOfMethodCallIgnored
+                                    localFile.delete();
+                                }
+                            }
                         }
-                    }
+                    } catch (Exception ignored) {}
                 }
 
                 if (!loaded) {
@@ -550,7 +554,13 @@ public class AdhanForegroundService extends Service {
         if (assetId == null || remoteUrl == null) return;
         final String safeId = assetId.replaceAll("[^a-zA-Z0-9_-]", "");
         if (safeId.isEmpty() || !remoteUrl.startsWith("http")) return;
-        final File downloadedDir = new File(getFilesDir(), "adhans");
+        if (!NoorAlarmPlugin.isUserStorageUnlocked(this)) return;
+        final File downloadedDir;
+        try {
+            downloadedDir = new File(getFilesDir(), "adhans");
+        } catch (Exception ignored) {
+            return;
+        }
         final File targetFile = new File(downloadedDir, safeId + ".mp3");
         if (targetFile.exists() && targetFile.length() > 16384L) return;
 

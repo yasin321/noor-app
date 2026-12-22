@@ -828,6 +828,67 @@ export async function syncAllPrayerAdhanNativeAlarms(
   return { scheduled, cancelled };
 }
 
+let faslNoorSyncTicket = 0;
+let faslNoorSyncChain: Promise<void> = Promise.resolve();
+
+export async function syncFaslNoorNativeAlarms(globalNotifEnabled = true): Promise<void> {
+  if (Capacitor.getPlatform() !== 'android') return;
+  const myTicket = ++faslNoorSyncTicket;
+
+  faslNoorSyncChain = faslNoorSyncChain
+    .catch(() => {})
+    .then(async () => {
+      if (myTicket !== faslNoorSyncTicket) return;
+      const activeIds = new Set<number>();
+      const faslCfg = loadFaslNoorConfig();
+
+      if (globalNotifEnabled && faslCfg.masterEnabled) {
+        try {
+          const city = getCityById(getGuestCityId());
+          const exactGps = getCustomGpsCoords();
+          const lat = exactGps?.lat ?? city.lat;
+          const lng = exactGps?.lng ?? city.lng;
+          const method = localStorage.getItem('noor_guest_calc_method') || 'tehran';
+          const items = buildFaslNoorScheduledOccurrences(
+            new Date(),
+            (d) => {
+              const pt = calculatePrayerTimes(d, lat, lng, city.timezone, method);
+              return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
+            },
+            faslCfg
+          );
+          for (const item of items) {
+            if (myTicket !== faslNoorSyncTicket) return;
+            await NoorAlarm.scheduleNativeAlarm({
+              id: item.alarmId,
+              triggerAtMillis: item.triggerAtMillis,
+              title: item.title,
+              body: item.body,
+              soundType: item.soundType,
+              adhanId: item.adhanId,
+              durationSeconds: item.durationSeconds,
+              fadeOutEnabled: false,
+              volumePercent: item.volumePercent,
+              playbackRate: 1.0,
+            }).catch(() => {});
+            activeIds.add(item.alarmId);
+          }
+        } catch {}
+      }
+
+      const cancelFn = (NoorAlarm as unknown as { cancelNativeAlarm?: (o: { id: number }) => Promise<void> }).cancelNativeAlarm;
+      if (typeof cancelFn === 'function') {
+        for (let id = FASL_ALARM_ID_START; id <= FASL_ALARM_ID_MAX; id++) {
+          if (myTicket !== faslNoorSyncTicket) return;
+          if (activeIds.has(id)) continue;
+          try { await cancelFn({ id }); } catch {}
+        }
+      }
+    });
+
+  await faslNoorSyncChain;
+}
+
 export async function rescheduleAllReminders(
   globalNotifEnabled = true
 ): Promise<{ total: number; succeeded: number; failed: string[] }> {
@@ -846,47 +907,8 @@ export async function rescheduleAllReminders(
     }
   }
 
-  // Schedule optional Fasl-e-Noor (Rajab / Shaban / Ramadan) post-Adhan Duas when user enabled it
-  if (Capacitor.getPlatform() === 'android') {
-    const cancelFn = (NoorAlarm as unknown as { cancelNativeAlarm?: (o: { id: number }) => Promise<void> }).cancelNativeAlarm;
-    if (typeof cancelFn === 'function') {
-      for (let id = FASL_ALARM_ID_START; id <= FASL_ALARM_ID_MAX; id++) {
-        try { await cancelFn({ id }); } catch {}
-      }
-    }
-    const faslCfg = loadFaslNoorConfig();
-    if (globalNotifEnabled && faslCfg.masterEnabled) {
-      try {
-        const city = getCityById(getGuestCityId());
-        const exactGps = getCustomGpsCoords();
-        const lat = exactGps?.lat ?? city.lat;
-        const lng = exactGps?.lng ?? city.lng;
-        const method = localStorage.getItem('noor_guest_calc_method') || 'tehran';
-        const items = buildFaslNoorScheduledOccurrences(
-          new Date(),
-          (d) => {
-            const pt = calculatePrayerTimes(d, lat, lng, city.timezone, method);
-            return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
-          },
-          faslCfg
-        );
-        for (const item of items) {
-          await NoorAlarm.scheduleNativeAlarm({
-            id: item.alarmId,
-            triggerAtMillis: item.triggerAtMillis,
-            title: item.title,
-            body: item.body,
-            soundType: item.soundType,
-            adhanId: item.adhanId,
-            durationSeconds: item.durationSeconds,
-            fadeOutEnabled: false,
-            volumePercent: item.volumePercent,
-            playbackRate: 1.0,
-          });
-        }
-      } catch {}
-    }
-  }
+  // Schedule Fasl-e-Noor (Rajab / Shaban / Ramadan) atomically via serialized queue (zero race condition)
+  await syncFaslNoorNativeAlarms(globalNotifEnabled).catch(() => {});
 
   return { total: reminders.length, succeeded, failed };
 }

@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 
@@ -88,10 +91,20 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             serviceIntent.putExtra("playbackRate", intent.getFloatExtra("playbackRate", 1.0f));
             serviceIntent.putExtra("volumePercent", intent.getIntExtra("volumePercent", 100));
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent);
-            } else {
-                context.startService(serviceIntent);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(serviceIntent);
+                } else {
+                    context.startService(serviceIntent);
+                }
+            } catch (Exception fgsError) {
+                NoorAlarmPlugin.recordAlarmExecutionEvent(context, alarmId, intent.getStringExtra("title"), "fgs_start_fallback");
+                postEmergencyAlarmNotification(
+                        context,
+                        alarmId > 0 ? alarmId : 88009,
+                        intent.getStringExtra("title"),
+                        intent.getStringExtra("body")
+                );
             }
         }
     }
@@ -133,6 +146,63 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                     .setAutoCancel(true)
                     .setContentIntent(pi);
+
+            nm.notify(notifId, builder.build());
+        } catch (Exception ignored) {}
+    }
+
+    private void postEmergencyAlarmNotification(Context context, int notifId, String title, String body) {
+        try {
+            String channelId = "noor_emergency_alarm_fallback_v1";
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if (alarmSound == null) alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(
+                        channelId,
+                        NoorNativeStrings.channelName(context),
+                        NotificationManager.IMPORTANCE_HIGH
+                );
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build();
+                ch.setSound(alarmSound, attrs);
+                ch.enableVibration(true);
+                ch.setBypassDnd(true);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+
+            int smallIcon = context.getResources().getIdentifier("ic_stat_noor", "drawable", context.getPackageName());
+            if (smallIcon == 0) smallIcon = android.R.drawable.ic_lock_idle_alarm;
+
+            String safeTitle = (title != null && !title.isEmpty()) ? title : NoorNativeStrings.defaultAlarmTitle(context);
+            String safeBody = (body != null && !body.isEmpty()) ? body : NoorNativeStrings.defaultAlarmBody(context);
+
+            Intent fsIntent = new Intent(context, AdhanAlarmActivity.class);
+            fsIntent.putExtra("title", safeTitle);
+            fsIntent.putExtra("body", safeBody);
+            fsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent fsPi = PendingIntent.getActivity(
+                    context,
+                    notifId,
+                    fsIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+            );
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(smallIcon)
+                    .setContentTitle(safeTitle)
+                    .setContentText(safeBody)
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setSound(alarmSound)
+                    .setFullScreenIntent(fsPi, true)
+                    .setContentIntent(fsPi)
+                    .setAutoCancel(true);
 
             nm.notify(notifId, builder.build());
         } catch (Exception ignored) {}
