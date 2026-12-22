@@ -49,7 +49,7 @@ export function getDefaultFaslNoorConfig(): FaslNoorConfig {
     rajab: {
       enabled: true,
       prayers: ['maghrib'],
-      delayMinutes: 15,
+      delayMinutes: 30,
       deliveryMode: 'audio_and_text',
     },
     shaban: {

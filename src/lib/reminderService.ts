@@ -34,11 +34,13 @@ export interface NoorAlarmPluginInterface {
     volumePercent?: number;
     playbackRate?: number;
     audioUrl?: string;
+    repeatDaily?: boolean;
   }): Promise<{ scheduled: boolean }>;
   cancelNativeAlarm(options: { id: number }): Promise<void>;
   stopActiveAlarm(): Promise<void>;
   openBatteryOptimizationSettings(): Promise<void>;
-  requestAndGetLocation(): Promise<{ hasCoords: boolean; lat?: number; lng?: number; provider?: string; accuracy?: number; nativeAddress?: string }>;
+  requestAndGetLocation(): Promise<{ hasCoords: boolean; lat?: number; lng?: number; provider?: string; accuracy?: number; nativeAddress?: string; locationDisabled?: boolean; permissionDenied?: boolean }>;
+  openLocationSettings?(): Promise<void>;
   updatePrayerWidget(options: { nextPrayerText: string; subtitleText: string; titleText?: string; fajr?: string; sunrise?: string; dhuhr?: string; maghrib?: string; midnight?: string; lang?: string; dateText?: string }): Promise<void>;
   setAppLanguage?(options: { lang: 'fa' | 'en' | 'es' }): Promise<{ lang: string }>;
   configurePersistentHeaderNotification?(options: {
@@ -426,14 +428,14 @@ export async function scheduleReminder(
   reminder: LocalReminder,
   globalNotifEnabled = true
 ): Promise<{ success: boolean; scheduledCount: number; scheduledIds: number[]; error?: string }> {
-  await cancelReminder(reminder.id);
-
   if (isLegacyPrePostAdhanReminder(reminder)) {
+    await cancelReminder(reminder.id);
     deleteReminderFromStorage(reminder.id);
     return { success: true, scheduledCount: 0, scheduledIds: [] };
   }
 
   if (!reminder.enabled || !globalNotifEnabled) {
+    await cancelReminder(reminder.id);
     return { success: true, scheduledCount: 0, scheduledIds: [] };
   }
 
@@ -466,6 +468,7 @@ export async function scheduleReminder(
     }
   }
 
+  await cancelReminder(reminder.id);
   await ensureChannel();
   const body = buildNotificationBody(reminder);
   const isPrayerAdhan = reminder.id.startsWith('prayer_auto_') || reminder.title.includes('اذان');
@@ -534,6 +537,7 @@ export async function scheduleReminder(
   try {
     for (let idx = 0; idx < occurrences.length; idx++) {
       const atDate = computeDynamicPrayerDate(reminder, occurrences[idx]);
+      if (atDate.getTime() <= Date.now()) continue;
       const notifId = reminderIdToNotifId(reminder.id, idx);
       scheduledIds.push(notifId);
       if (!skipDuplicateLocalOnAndroid) {
@@ -578,10 +582,258 @@ export async function scheduleReminder(
   }
 }
 
+export const PRAYER_ADHAN_BASE_IDS: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', number> = {
+  fajr: 70101,
+  dhuhr: 70102,
+  asr: 70103,
+  maghrib: 70104,
+  isha: 70105,
+};
+
+export const PRAYER_ADHAN_HORIZON_DAYS = 7;
+
+export interface PlannedPrayerAdhanSlot {
+  alarmId: number;
+  prayerKey: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  daySlotIndex: number;
+  triggerAtMillis: number;
+  clockHHMM: string;
+  title: string;
+  body: string;
+  soundType: string;
+  adhanId: string;
+  audioUrl: string;
+  durationSeconds: number;
+  fadeOutEnabled: boolean;
+  volumePercent: number;
+  repeatDaily: boolean;
+}
+
+const PRAYER_LABELS_MAP: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', { fa: string; en: string; es: string }> = {
+  fajr: { fa: 'صبح', en: 'Fajr', es: 'Fajr' },
+  dhuhr: { fa: 'ظهر', en: 'Dhuhr', es: 'Dhuhr' },
+  asr: { fa: 'عصر', en: 'Asr', es: 'Asr' },
+  maghrib: { fa: 'مغرب', en: 'Maghrib', es: 'Maghrib' },
+  isha: { fa: 'عشاء', en: 'Isha', es: 'Isha' },
+};
+
+function readAdhanBellsForScheduling(): Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', boolean> {
+  const defaults = { fajr: true, dhuhr: true, asr: false, maghrib: true, isha: false };
+  try {
+    const raw = localStorage.getItem('noor_adhan_bells_v1');
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<typeof defaults>;
+      return {
+        fajr: p.fajr !== undefined ? Boolean(p.fajr) : defaults.fajr,
+        dhuhr: p.dhuhr !== undefined ? Boolean(p.dhuhr) : defaults.dhuhr,
+        asr: p.asr !== undefined ? Boolean(p.asr) : defaults.asr,
+        maghrib: p.maghrib !== undefined ? Boolean(p.maghrib) : defaults.maghrib,
+        isha: p.isha !== undefined ? Boolean(p.isha) : defaults.isha,
+      };
+    }
+  } catch {}
+  return defaults;
+}
+
+/**
+ * Pure 7-day exact astronomical planner for all 5 daily Adhan alarms:
+ * - Calculates exact prayer times separately for EACH day (0 minutes early/late drift).
+ * - Schedules 7 future occurrences per enabled prayer (IDs 70101..70165).
+ * - Marks the 7th slot with repeatDaily=true so Adhan never stops even if app stays closed for weeks.
+ */
+export function buildPrayerAdhan7DaySchedule(
+  now: Date = new Date(),
+  options?: {
+    globalNotifEnabled?: boolean;
+    bells?: Partial<Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', boolean>>;
+    lang?: 'fa' | 'en' | 'es';
+    horizonDays?: number;
+  }
+): {
+  toSchedule: PlannedPrayerAdhanSlot[];
+  toCancelIds: number[];
+} {
+  const globalOn = options?.globalNotifEnabled !== false;
+  const horizon = Math.max(1, Math.min(7, options?.horizonDays ?? PRAYER_ADHAN_HORIZON_DAYS));
+  const savedBells = readAdhanBellsForScheduling();
+  const bells: Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', boolean> = {
+    fajr: options?.bells?.fajr !== undefined ? Boolean(options.bells.fajr) : savedBells.fajr,
+    dhuhr: options?.bells?.dhuhr !== undefined ? Boolean(options.bells.dhuhr) : savedBells.dhuhr,
+    asr: options?.bells?.asr !== undefined ? Boolean(options.bells.asr) : savedBells.asr,
+    maghrib: options?.bells?.maghrib !== undefined ? Boolean(options.bells.maghrib) : savedBells.maghrib,
+    isha: options?.bells?.isha !== undefined ? Boolean(options.bells.isha) : savedBells.isha,
+  };
+
+  const lang: 'fa' | 'en' | 'es' =
+    options?.lang ||
+    (typeof document !== 'undefined' && (document.documentElement.lang === 'en' || document.documentElement.lang === 'es')
+      ? (document.documentElement.lang as 'en' | 'es')
+      : 'fa');
+
+  const city = getCityById(getGuestCityId());
+  const exactGps = getCustomGpsCoords();
+  const lat = exactGps ? exactGps.lat : city.lat;
+  const lng = exactGps ? exactGps.lng : city.lng;
+  const timezone = city.timezone || 'Asia/Tehran';
+  const method = (typeof localStorage !== 'undefined' && localStorage.getItem('noor_guest_calc_method')) || 'tehran';
+  const cityLabel = (
+    exactGps?.labelFa ||
+    (lang === 'fa' ? city.nameFa : lang === 'es' ? city.nameEs || city.name : city.name)
+  )
+    .replace('📍', '')
+    .trim();
+
+  const studio = loadAdhanStudio();
+  const prof = studio.profiles[studio.activeProfile];
+  const globalDurSec = getAdhanDurationSeconds(getAdhanDurationMode());
+  const fadeOutEnabled = getAdhanFadeOutEnabled();
+
+  const toSchedule: PlannedPrayerAdhanSlot[] = [];
+  const toCancelIds: number[] = [];
+  const nowMs = now.getTime();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
+  const prayerKeys: ('fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha')[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  for (const prayerKey of prayerKeys) {
+    const baseId = PRAYER_ADHAN_BASE_IDS[prayerKey];
+    for (let slot = 0; slot < PRAYER_ADHAN_HORIZON_DAYS; slot++) {
+      toCancelIds.push(baseId + slot * 10);
+    }
+
+    if (!globalOn || !bells[prayerKey]) continue;
+
+    const pCfg = prof?.prayers?.[prayerKey];
+    const mode = pCfg?.mode === 'short_10s' ? 'short_10s' : 'full_adhan';
+    const volumePercent = pCfg && pCfg.volumePercent > 0 ? pCfg.volumePercent : 100;
+    const durSec = mode === 'short_10s' ? 10 : globalDurSec;
+    const soundType = mode === 'short_10s' ? 'short_10s' : 'adhan';
+    const label = PRAYER_LABELS_MAP[prayerKey][lang];
+
+    let slotIdx = 0;
+    for (let offsetDay = 0; offsetDay <= horizon + 1 && slotIdx < horizon; offsetDay++) {
+      const dayDate = new Date(todayMidnight.getTime());
+      dayDate.setDate(todayMidnight.getDate() + offsetDay);
+      const dayTimes = calculatePrayerTimes(dayDate, lat, lng, timezone, method);
+      const clock = dayTimes[prayerKey];
+      if (!clock || !clock.includes(':')) continue;
+      const [hh, mm] = clock.split(':').map((n) => parseInt(n, 10));
+      if (isNaN(hh) || isNaN(mm)) continue;
+
+      const triggerDate = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hh, mm, 0, 0);
+      if (triggerDate.getTime() <= nowMs) continue;
+
+      const effectiveAdhan = resolveEffectiveAdhanForOccurrence(prayerKey, triggerDate);
+      const selectedAdhanId =
+        effectiveAdhan?.id ||
+        (typeof localStorage !== 'undefined' && localStorage.getItem('noor_guest_adhan_id')) ||
+        'ahlolbait_21';
+      const matchedAdhan = effectiveAdhan ?? adhans.find((a) => a.id === selectedAdhanId);
+
+      toSchedule.push({
+        alarmId: baseId + slotIdx * 10,
+        prayerKey,
+        daySlotIndex: slotIdx,
+        triggerAtMillis: triggerDate.getTime(),
+        clockHHMM: clock,
+        title:
+          lang === 'fa'
+            ? `🕌 اذان ${label} به افق ${cityLabel}`
+            : lang === 'es'
+            ? `🕌 Adhan ${label} · ${cityLabel}`
+            : `🕌 ${label} Adhan · ${cityLabel}`,
+        body:
+          lang === 'fa'
+            ? `حي على الصلاة — وقت نماز ${label} فرا رسیده است`
+            : lang === 'es'
+            ? `Hayya ala as-Salah — Hora de la oración ${label}`
+            : `Hayya ala as-Salah — Time for ${label} prayer`,
+        soundType,
+        adhanId: selectedAdhanId,
+        audioUrl: matchedAdhan?.audioUrl || '',
+        durationSeconds: durSec,
+        fadeOutEnabled,
+        volumePercent,
+        repeatDaily: slotIdx === horizon - 1,
+      });
+      slotIdx++;
+    }
+  }
+
+  return { toSchedule, toCancelIds };
+}
+
+let prayerAdhanSyncTicket = 0;
+let prayerAdhanSyncChain: Promise<void> = Promise.resolve();
+
+export async function syncAllPrayerAdhanNativeAlarms(
+  globalNotifEnabled = true,
+  options?: {
+    bells?: Partial<Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', boolean>>;
+    lang?: 'fa' | 'en' | 'es';
+  }
+): Promise<{ scheduled: number; cancelled: number }> {
+  if (!Capacitor.isNativePlatform()) {
+    return { scheduled: 0, cancelled: 0 };
+  }
+  const myTicket = ++prayerAdhanSyncTicket;
+  let scheduled = 0;
+  let cancelled = 0;
+
+  prayerAdhanSyncChain = prayerAdhanSyncChain
+    .catch(() => {})
+    .then(async () => {
+      if (myTicket !== prayerAdhanSyncTicket) return;
+      const plan = buildPrayerAdhan7DaySchedule(new Date(), {
+        globalNotifEnabled,
+        bells: options?.bells,
+        lang: options?.lang,
+      });
+
+      // ثبت اتمیک: ابتدا تمام اسلات‌های فعال ثبت/به‌روزرسانی می‌شوند تا حتی اگر اپ وسط کار بسته شود، هیچ اذانی پاک نماند
+      const activeIds = new Set<number>();
+      for (const slot of plan.toSchedule) {
+        if (myTicket !== prayerAdhanSyncTicket) return;
+        try {
+          await NoorAlarm.scheduleNativeAlarm({
+            id: slot.alarmId,
+            triggerAtMillis: slot.triggerAtMillis,
+            title: slot.title,
+            body: slot.body,
+            soundType: slot.soundType,
+            adhanId: slot.adhanId,
+            audioUrl: slot.audioUrl,
+            durationSeconds: slot.durationSeconds,
+            fadeOutEnabled: slot.fadeOutEnabled,
+            volumePercent: slot.volumePercent,
+            playbackRate: 1.0,
+            repeatDaily: slot.repeatDaily,
+          });
+          activeIds.add(slot.alarmId);
+          scheduled++;
+        } catch {}
+      }
+
+      // سپس فقط اسلات‌های غیرفعال یا خاموش‌شده لغو می‌شوند
+      for (const id of plan.toCancelIds) {
+        if (myTicket !== prayerAdhanSyncTicket) return;
+        if (activeIds.has(id)) continue;
+        try {
+          await NoorAlarm.cancelNativeAlarm({ id });
+          cancelled++;
+        } catch {}
+      }
+    });
+
+  await prayerAdhanSyncChain;
+  return { scheduled, cancelled };
+}
+
 export async function rescheduleAllReminders(
   globalNotifEnabled = true
 ): Promise<{ total: number; succeeded: number; failed: string[] }> {
   await purgeLegacyPrePostAdhanReminders();
+  // Always keep all 5 daily Prayer Adhans scheduled across a 7-day astronomical horizon
+  await syncAllPrayerAdhanNativeAlarms(globalNotifEnabled).catch(() => {});
   const reminders = loadReminders();
   let succeeded = 0;
   const failed: string[] = [];

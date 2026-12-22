@@ -473,6 +473,10 @@ public class NoorAlarmPlugin extends Plugin {
                 record.put("rotationIndex", 0);
             }
             SharedPreferences prefs = ctx.getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE);
+            Boolean repeatDailyObj = call.getBoolean("repeatDaily", false);
+            if (repeatDailyObj != null && repeatDailyObj) {
+                record.put("repeatDaily", true);
+            }
             prefs.edit()
                     .putString("alarm_" + alarmId, record.toString())
                     .putFloat("rate_" + alarmId, reqRate)
@@ -735,6 +739,31 @@ public class NoorAlarmPlugin extends Plugin {
         }
     }
 
+    private boolean isSystemLocationEnabled(Context ctx) {
+        try {
+            LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null) return true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return lm.isLocationEnabled();
+            }
+            return lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                    || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
+    @PluginMethod
+    public void openLocationSettings(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
     @PermissionCallback
     private void locationPermCallback(PluginCall call) {
         if (getPermissionState("location") == PermissionState.GRANTED) {
@@ -742,6 +771,8 @@ public class NoorAlarmPlugin extends Plugin {
         } else {
             JSObject ret = new JSObject();
             ret.put("hasCoords", false);
+            ret.put("permissionDenied", true);
+            ret.put("locationDisabled", false);
             call.resolve(ret);
         }
     }
@@ -790,6 +821,16 @@ public class NoorAlarmPlugin extends Plugin {
         if (!fine && !coarse) {
             JSObject ret = new JSObject();
             ret.put("hasCoords", false);
+            ret.put("permissionDenied", true);
+            ret.put("locationDisabled", false);
+            call.resolve(ret);
+            return;
+        }
+        if (!isSystemLocationEnabled(ctx)) {
+            JSObject ret = new JSObject();
+            ret.put("hasCoords", false);
+            ret.put("permissionDenied", false);
+            ret.put("locationDisabled", true);
             call.resolve(ret);
             return;
         }
@@ -857,18 +898,26 @@ public class NoorAlarmPlugin extends Plugin {
     }
 
     private void fallbackToAndroidGpsManager(PluginCall call, Context ctx) {
+        boolean locEnabled = isSystemLocationEnabled(ctx);
         try {
             LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
-            if (lm != null) {
+            if (lm != null && locEnabled) {
                 Location gps = lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) : null;
                 if (gps != null) {
                     resolveWithLocation(call, ctx, gps, "android_gps");
+                    return;
+                }
+                Location net = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) : null;
+                if (net != null) {
+                    resolveWithLocation(call, ctx, net, "android_network");
                     return;
                 }
             }
         } catch (Exception ignored) {}
         JSObject ret = new JSObject();
         ret.put("hasCoords", false);
+        ret.put("locationDisabled", !locEnabled);
+        ret.put("permissionDenied", false);
         call.resolve(ret);
     }
 

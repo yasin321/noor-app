@@ -24,7 +24,7 @@ test.describe('PR #8 Permanent Surah Vault UI & On-Device Badge E2E (Desktop & M
       if (!sessionStorage.getItem('pr8_vault_init')) {
         sessionStorage.setItem('pr8_vault_init', '1');
         localStorage.setItem('noor_tutorial_seen_v1', '1');
-        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
         localStorage.setItem(
           'noor_offline_audio_paths_v1',

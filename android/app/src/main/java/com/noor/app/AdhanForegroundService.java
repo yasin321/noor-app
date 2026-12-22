@@ -112,9 +112,12 @@ public class AdhanForegroundService extends Service {
                 : "adhan";
         String adhanId = intent != null && intent.getStringExtra("adhanId") != null
                 ? intent.getStringExtra("adhanId")
-                : "ahlolbait_30";
+                : "ahlolbait_21";
         int durationSeconds = intent != null ? intent.getIntExtra("durationSeconds", 0) : 0;
-        boolean savedFadePref = getSharedPreferences("noor_widget_prefs", Context.MODE_PRIVATE).getBoolean("adhan_fadeout_enabled", true);
+        boolean savedFadePref = true;
+        try {
+            savedFadePref = NoorAlarmPlugin.getReadablePrefs(this, "noor_widget_prefs").getBoolean("adhan_fadeout_enabled", true);
+        } catch (Exception ignored) {}
         activeFadeOutEnabled = (intent != null && intent.hasExtra("fadeOutEnabled"))
                 ? intent.getBooleanExtra("fadeOutEnabled", savedFadePref)
                 : savedFadePref;
@@ -241,7 +244,7 @@ public class AdhanForegroundService extends Service {
             return;
         }
         if (adhanId == null || adhanId.trim().isEmpty()) {
-            adhanId = "ahlolbait_30";
+            adhanId = "ahlolbait_21";
         }
         adhanId = adhanId
                 .replace("/adhans/", "")
@@ -293,6 +296,7 @@ public class AdhanForegroundService extends Service {
                 adhanId.startsWith("post_") ||
                 adhanId.startsWith("chant_") ||
                 adhanId.startsWith("surah_") ||
+                adhanId.startsWith("dua_") ||
                 "surah_chant".equals(soundType);
 
         synchronized (PLAYER_LOCK) {

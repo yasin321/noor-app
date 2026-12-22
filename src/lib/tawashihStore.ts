@@ -6,7 +6,7 @@ import { AUTO_ROTATE_ID, loadAudioRotationSettings, pickFromDynamicPool } from '
 import { getCachedOtaMediaCatalog } from '@/lib/globalSyncService';
 import { purgeLegacyPrePostAdhanReminders } from '@/lib/reminderService';
 import { calculatePrayerTimes } from '@/lib/prayerTimes';
-import { CITIES } from '@/lib/cities';
+import { CITIES, getCityById, getGuestCityId, getCustomGpsCoords } from '@/lib/cities';
 
 export interface NativeAlarmBridge {
   scheduleNativeAlarm(opts: {
@@ -20,6 +20,7 @@ export interface NativeAlarmBridge {
     durationSeconds?: number;
     volumePercent?: number;
     playbackRate?: number;
+    repeatDaily?: boolean;
   }): Promise<void>;
   cancelNativeAlarm(opts: { id: number }): Promise<void>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
@@ -484,14 +485,20 @@ export function addMinutesToTimeStr(timeStr: string, minutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-export function resolveEffectivePrayerTimes(passedTimes?: Record<string, string>): Record<string, string> {
+export function resolveEffectivePrayerTimes(
+  passedTimes?: Record<string, string>,
+  targetDate: Date = new Date()
+): Record<string, string> {
   if (passedTimes && passedTimes.fajr && passedTimes.dhuhr) {
     return passedTimes;
   }
   try {
-    const savedCityId = localStorage.getItem('noor_guest_city') || 'mashhad';
-    const foundCity = CITIES.find((c) => c.id === savedCityId || c.name === savedCityId) || CITIES[0];
-    return calculatePrayerTimes(new Date(), foundCity.lat, foundCity.lng) as unknown as Record<string, string>;
+    const city = getCityById(getGuestCityId());
+    const exactGps = getCustomGpsCoords();
+    const lat = exactGps ? exactGps.lat : city.lat;
+    const lng = exactGps ? exactGps.lng : city.lng;
+    const method = localStorage.getItem('noor_guest_calc_method') || 'tehran';
+    return calculatePrayerTimes(targetDate, lat, lng, city.timezone, method) as unknown as Record<string, string>;
   } catch {
     return { fajr: '04:52', dhuhr: '11:19', asr: '14:03', maghrib: '16:40', isha: '17:32' };
   }
@@ -504,7 +511,7 @@ let syncQueueChain: Promise<void> = Promise.resolve();
 export async function syncAllTawashihNativeAlarms(
   nextCfg: AllPrayersTawashihMap,
   passedTimes?: Record<string, string>,
-  cityNameFa: string = 'مشهد'
+  cityNameFa?: string
 ): Promise<void> {
   const myTicket = ++latestSyncTicket;
 
@@ -519,11 +526,13 @@ export async function syncAllTawashihNativeAlarms(
       if (!Capacitor.isNativePlatform()) return;
       if (myTicket !== latestSyncTicket) return;
 
-      try {
-        await LocalNotifications.requestPermissions();
-      } catch {}
+      const activeCity = getCityById(getGuestCityId());
+      const exactGps = getCustomGpsCoords();
+      const resolvedCityName = (cityNameFa || exactGps?.labelFa || activeCity.nameFa || 'تهران').replace('📍', '').trim();
+      const globalNotifOn = (() => {
+        try { return localStorage.getItem('noor_guest_notif_enabled') !== 'false'; } catch { return true; }
+      })();
 
-      const effectiveTimes = resolveEffectivePrayerTimes(passedTimes);
       const baseIds: Record<PrayerTabKey, { before: number; after: number }> = {
         fajr: { before: 72101, after: 72201 },
         dhuhr: { before: 72102, after: 72202 },
@@ -533,82 +542,101 @@ export async function syncAllTawashihNativeAlarms(
       };
 
       const HORIZON_DAYS = 7;
+      const nowMs = Date.now();
+      const todayBase = new Date(nowMs);
+      todayBase.setHours(0, 0, 0, 0);
+
       for (const pMeta of PRAYER_META) {
         if (myTicket !== latestSyncTicket) return;
         const pKey = pMeta.key;
-        const baseTime = toEnDigits(effectiveTimes[pKey] || '04:52');
         const pCfg = nextCfg[pKey];
         if (!pCfg) continue;
 
-        // الف) قبل از اذان: پاک‌سازی تمام ۷ روز قبلی و زمان‌بندی دقیق ۷ روز آینده (مقاوم در برابر ریستارت گوشی و چرخش چندروزه)
-        for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
-          await NoorAlarm.cancelNativeAlarm({ id: baseIds[pKey].before + dayIdx * 10 }).catch(() => {});
-        }
-        if (pCfg.before.enabled) {
-          const targetClock = addMinutesToTimeStr(baseTime, -pCfg.before.minutesOffset);
-          const [hh, mm] = targetClock.split(':').map((n) => parseInt(n, 10));
-          if (!isNaN(hh) && !isNaN(mm)) {
-            const firstDate = new Date();
-            firstDate.setHours(hh, mm, 0, 0);
-            if (firstDate.getTime() <= Date.now()) {
-              firstDate.setDate(firstDate.getDate() + 1);
-            }
-            for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
-              if (myTicket !== latestSyncTicket) return;
-              const occDate = new Date(firstDate.getTime());
-              occDate.setDate(firstDate.getDate() + dayIdx);
-              const track = resolveTawashihTrackForOccurrence(pCfg.before.trackId, false, pKey, occDate);
+        // الف) قبل از اذان: ثبت اتمیک ۷ روز نجومی اول، سپس پاک‌سازی شناسه‌های غیرفعال
+        const activeBeforeIds = new Set<number>();
+        if (globalNotifOn && pCfg.before.enabled) {
+          let scheduledSlot = 0;
+          for (let offsetDay = 0; offsetDay <= HORIZON_DAYS + 1 && scheduledSlot < HORIZON_DAYS; offsetDay++) {
+            if (myTicket !== latestSyncTicket) return;
+            const dayDate = new Date(todayBase.getTime());
+            dayDate.setDate(todayBase.getDate() + offsetDay);
+            const dayTimes = resolveEffectivePrayerTimes(offsetDay === 0 ? passedTimes : undefined, dayDate);
+            const baseTime = toEnDigits(dayTimes[pKey] || '04:52');
+            const targetClock = addMinutesToTimeStr(baseTime, -pCfg.before.minutesOffset);
+            const [hh, mm] = targetClock.split(':').map((n) => parseInt(n, 10));
+            if (isNaN(hh) || isNaN(mm)) continue;
 
-              await NoorAlarm.scheduleNativeAlarm({
-                id: baseIds[pKey].before + dayIdx * 10,
-                triggerAtMillis: occDate.getTime(),
-                title: `🌙 ${toFaDigits(pCfg.before.minutesOffset)} دقیقه تا ${pMeta.adhanTitleFa} (${cityNameFa})`,
-                body: pCfg.before.mode === 'notification_only'
-                  ? `یادآور پیش از ${pMeta.adhanTitleFa}`
-                  : `پخش ${track.titleFa} — ${track.subtitleFa}`,
-                soundType: pCfg.before.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
-                ...resolveTawashihNativeAlarmMedia(track),
-                durationSeconds: 0,
-                volumePercent: pCfg.before.mode === 'notification_only' ? 0 : 100,
-                playbackRate: pCfg.before.speed || 1.0,
-              }).catch(() => {});
-            }
+            const occDate = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hh, mm, 0, 0);
+            if (occDate.getTime() <= nowMs) continue;
+
+            const alarmId = baseIds[pKey].before + scheduledSlot * 10;
+            const track = resolveTawashihTrackForOccurrence(pCfg.before.trackId, false, pKey, occDate);
+            await NoorAlarm.scheduleNativeAlarm({
+              id: alarmId,
+              triggerAtMillis: occDate.getTime(),
+              title: `🌙 ${toFaDigits(pCfg.before.minutesOffset)} دقیقه تا ${pMeta.adhanTitleFa} (${resolvedCityName})`,
+              body: pCfg.before.mode === 'notification_only'
+                ? `یادآور پیش از ${pMeta.adhanTitleFa}`
+                : `پخش ${track.titleFa} — ${track.subtitleFa}`,
+              soundType: pCfg.before.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
+              ...resolveTawashihNativeAlarmMedia(track),
+              durationSeconds: 0,
+              volumePercent: pCfg.before.mode === 'notification_only' ? 0 : 100,
+              playbackRate: pCfg.before.speed || 1.0,
+              repeatDaily: scheduledSlot === HORIZON_DAYS - 1,
+            }).catch(() => {});
+            activeBeforeIds.add(alarmId);
+            scheduledSlot++;
+          }
+        }
+        for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
+          const cid = baseIds[pKey].before + dayIdx * 10;
+          if (!activeBeforeIds.has(cid)) {
+            await NoorAlarm.cancelNativeAlarm({ id: cid }).catch(() => {});
           }
         }
 
-        // ب) بعد از اذان: پاک‌سازی تمام ۷ روز قبلی و زمان‌بندی دقیق ۷ روز آینده با چرخش هوشمند
-        for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
-          await NoorAlarm.cancelNativeAlarm({ id: baseIds[pKey].after + dayIdx * 10 }).catch(() => {});
-        }
-        if (pCfg.after.enabled) {
-          const targetClock = addMinutesToTimeStr(baseTime, pCfg.after.minutesOffset);
-          const [hh, mm] = targetClock.split(':').map((n) => parseInt(n, 10));
-          if (!isNaN(hh) && !isNaN(mm)) {
-            const firstDate = new Date();
-            firstDate.setHours(hh, mm, 0, 0);
-            if (firstDate.getTime() <= Date.now()) {
-              firstDate.setDate(firstDate.getDate() + 1);
-            }
-            for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
-              if (myTicket !== latestSyncTicket) return;
-              const occDate = new Date(firstDate.getTime());
-              occDate.setDate(firstDate.getDate() + dayIdx);
-              const track = resolveTawashihTrackForOccurrence(pCfg.after.trackId, true, pKey, occDate);
+        // ب) بعد از اذان: ثبت اتمیک ۷ روز نجومی اول، سپس پاک‌سازی شناسه‌های غیرفعال
+        const activeAfterIds = new Set<number>();
+        if (globalNotifOn && pCfg.after.enabled) {
+          let scheduledSlot = 0;
+          for (let offsetDay = 0; offsetDay <= HORIZON_DAYS + 1 && scheduledSlot < HORIZON_DAYS; offsetDay++) {
+            if (myTicket !== latestSyncTicket) return;
+            const dayDate = new Date(todayBase.getTime());
+            dayDate.setDate(todayBase.getDate() + offsetDay);
+            const dayTimes = resolveEffectivePrayerTimes(offsetDay === 0 ? passedTimes : undefined, dayDate);
+            const baseTime = toEnDigits(dayTimes[pKey] || '04:52');
+            const targetClock = addMinutesToTimeStr(baseTime, pCfg.after.minutesOffset);
+            const [hh, mm] = targetClock.split(':').map((n) => parseInt(n, 10));
+            if (isNaN(hh) || isNaN(mm)) continue;
 
-              await NoorAlarm.scheduleNativeAlarm({
-                id: baseIds[pKey].after + dayIdx * 10,
-                triggerAtMillis: occDate.getTime(),
-                title: `📖 ${pMeta.adhanTitleFa} — ${track.titleFa}`,
-                body: pCfg.after.mode === 'notification_only'
-                  ? `یادآور تعقیبات ${pMeta.adhanTitleFa}`
-                  : `${track.subtitleFa} · سرعت ${toFaDigits(pCfg.after.speed || 1)}x`,
-                soundType: pCfg.after.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
-                ...resolveTawashihNativeAlarmMedia(track),
-                durationSeconds: 0,
-                volumePercent: pCfg.after.mode === 'notification_only' ? 0 : 100,
-                playbackRate: pCfg.after.speed || 1.0,
-              }).catch(() => {});
-            }
+            const occDate = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hh, mm, 0, 0);
+            if (occDate.getTime() <= nowMs) continue;
+
+            const alarmId = baseIds[pKey].after + scheduledSlot * 10;
+            const track = resolveTawashihTrackForOccurrence(pCfg.after.trackId, true, pKey, occDate);
+            await NoorAlarm.scheduleNativeAlarm({
+              id: alarmId,
+              triggerAtMillis: occDate.getTime(),
+              title: `📖 ${pMeta.adhanTitleFa} — ${track.titleFa}`,
+              body: pCfg.after.mode === 'notification_only'
+                ? `یادآور تعقیبات ${pMeta.adhanTitleFa}`
+                : `${track.subtitleFa} · سرعت ${toFaDigits(pCfg.after.speed || 1)}x`,
+              soundType: pCfg.after.mode === 'notification_only' ? 'notification_only' : 'surah_chant',
+              ...resolveTawashihNativeAlarmMedia(track),
+              durationSeconds: 0,
+              volumePercent: pCfg.after.mode === 'notification_only' ? 0 : 100,
+              playbackRate: pCfg.after.speed || 1.0,
+              repeatDaily: scheduledSlot === HORIZON_DAYS - 1,
+            }).catch(() => {});
+            activeAfterIds.add(alarmId);
+            scheduledSlot++;
+          }
+        }
+        for (let dayIdx = 0; dayIdx < HORIZON_DAYS; dayIdx++) {
+          const cid = baseIds[pKey].after + dayIdx * 10;
+          if (!activeAfterIds.has(cid)) {
+            await NoorAlarm.cancelNativeAlarm({ id: cid }).catch(() => {});
           }
         }
       }
@@ -638,7 +666,7 @@ export function applyExternalTawashihSelection(
     },
   };
   saveTawashihConfig(nextCfg);
-  void syncAllTawashihNativeAlarms(nextCfg, undefined, cityNameFa || 'مشهد');
+  void syncAllTawashihNativeAlarms(nextCfg, undefined, cityNameFa);
   return nextCfg;
 }
 

@@ -39,7 +39,7 @@ describe('PR #22 Default Ustad Omran Adhan, Rajab Maghrib +15m & Settings Polish
     expect(def.masterEnabled).toBe(true);
     expect(def.rajab.enabled).toBe(true);
     expect(def.rajab.prayers).toEqual(['maghrib']);
-    expect(def.rajab.delayMinutes).toBe(15);
+    expect(def.rajab.delayMinutes).toBe(30);
 
     const times = () => ({ fajr: '05:00', dhuhr: '12:00', asr: '15:00', maghrib: '17:20', isha: '18:40' });
     // 1 Rajab 1448 (11 Dec 2026)
@@ -49,7 +49,7 @@ describe('PR #22 Default Ustad Omran Adhan, Rajab Maghrib +15m & Settings Polish
     expect(rajabOccs[0].prayerKey).toBe('maghrib');
     expect(rajabOccs[0].adhanId).toBe('dua_rajab_mousavi');
     expect(new Date(rajabOccs[0].triggerAtMillis).getHours()).toBe(17);
-    expect(new Date(rajabOccs[0].triggerAtMillis).getMinutes()).toBe(35);
+    expect(new Date(rajabOccs[0].triggerAtMillis).getMinutes()).toBe(50);
   });
 
   it('uses compact empty-state hint for 0-dhikr guests in SettingsScreen', () => {

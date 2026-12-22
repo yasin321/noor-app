@@ -33,7 +33,7 @@ test.describe('PR #7 Global E2E: WhatsNew Update Modal, Curated-Only Surahs & Au
     await page.goto('/');
     const modal = page.locator('[data-whats-new-modal="true"]');
     await expect(modal).toBeVisible();
-    await expect(modal).toContainText('تازه‌های نسخه ۳.۰.۰');
+    await expect(modal).toContainText('تازه‌های نسخه جدید');
     await assertNoOverflow(page);
 
     await modal.locator('[data-whats-new-cta="true"]').click();
@@ -52,7 +52,7 @@ test.describe('PR #7 Global E2E: WhatsNew Update Modal, Curated-Only Surahs & Au
       if (!sessionStorage.getItem('pr7_audio_init')) {
         sessionStorage.setItem('pr7_audio_init', '1');
         localStorage.setItem('noor_tutorial_seen_v1', '1');
-        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       }
     });

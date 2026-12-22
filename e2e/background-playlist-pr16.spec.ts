@@ -24,7 +24,7 @@ test.describe('PR #16 Persistent Background Playlist Mini-Player/Orb & Quiet Ram
       if (!sessionStorage.getItem('pr16_t1')) {
         sessionStorage.setItem('pr16_t1', '1');
         localStorage.setItem('noor_tutorial_seen_v1', '1');
-        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.0');
+        localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
         localStorage.setItem('noor_notif_onboarding_prompted_v1', 'true');
       }
     });

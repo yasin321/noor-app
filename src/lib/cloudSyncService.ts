@@ -625,6 +625,7 @@ const AUTO_SYNC_EVENTS = [
   'noor-surah-alarm-changed',
   'noor-reminders-changed',
   'noor-chilleh-progress-changed',
+  'noor-fasl-noor-changed',
   'noor-theme-changed',
   'noor-quran-continuity-changed',
   AUDIO_ROTATION_CHANGED_EVENT,
