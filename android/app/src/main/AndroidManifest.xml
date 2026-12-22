@@ -42,12 +42,14 @@
             android:showOnLockScreen="true"
             android:turnScreenOn="true"
             android:showWhenLocked="true"
+            android:directBootAware="true"
             android:theme="@style/AppTheme.NoActionBar" />
 
         <service
             android:name=".AdhanForegroundService"
             android:enabled="true"
             android:exported="false"
+            android:directBootAware="true"
             android:foregroundServiceType="mediaPlayback" />
 
         <service
@@ -106,7 +108,8 @@
         <receiver
             android:name=".NoorHeaderNotificationReceiver"
             android:enabled="true"
-            android:exported="false">
+            android:exported="false"
+            android:directBootAware="true">
             <intent-filter>
                 <action android:name="com.noor.app.ACTION_HEADER_NOTIF_REFRESH" />
                 <action android:name="android.intent.action.TIME_SET" />

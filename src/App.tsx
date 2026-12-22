@@ -200,6 +200,42 @@ function AppContent() {
     }
   }, [loading, user?.id, notifEnabled]);
 
+  // باززمان‌بندی کامل تمام لایه‌های اذان/قبل و بعد/سوره/رجب هنگام تغییر شهر، روش محاسبه یا بازگشت از پس‌زمینه
+  useEffect(() => {
+    if (loading || !Capacitor.isNativePlatform()) return;
+    let debounceTimer: number | null = null;
+    let lastResumeSyncAt = Date.now();
+
+    const triggerFullPipelineSync = () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        void syncAllTawashihNativeAlarms(loadTawashihConfig());
+        void syncAllSurahNativeAlarms();
+        void rescheduleAll(notifEnabled);
+      }, 450);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) return;
+      const nowMs = Date.now();
+      if (nowMs - lastResumeSyncAt < 15 * 60 * 1000) return;
+      lastResumeSyncAt = nowMs;
+      triggerFullPipelineSync();
+    };
+
+    window.addEventListener('noor-city-changed', triggerFullPipelineSync);
+    window.addEventListener('noor-calc-method-changed', triggerFullPipelineSync);
+    window.addEventListener('noor-adhan-config-changed', triggerFullPipelineSync);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      window.removeEventListener('noor-city-changed', triggerFullPipelineSync);
+      window.removeEventListener('noor-calc-method-changed', triggerFullPipelineSync);
+      window.removeEventListener('noor-adhan-config-changed', triggerFullPipelineSync);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [loading, notifEnabled]);
+
   // همگام‌سازی غیربلاکه و سبک با سرور (سینک گلوبال محتوا/نسخه + بکاپ ابری کاربر)
   useEffect(() => {
     if (loading) return;

@@ -1,6 +1,9 @@
 package com.noor.app;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 
 import android.Manifest;
@@ -64,6 +67,18 @@ public class MainActivity extends BridgeActivity {
         try {
             WebView wv = getBridge() != null ? getBridge().getWebView() : null;
             if (wv != null && wv.getSettings() != null) {
+                // On APK version upgrade, clear stale WebView HTTP cache once (localStorage & user data stay 100% intact)
+                try {
+                    PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    long currentVer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                            ? pInfo.getLongVersionCode()
+                            : (long) pInfo.versionCode;
+                    SharedPreferences metaPrefs = getSharedPreferences("noor_webview_meta", Context.MODE_PRIVATE);
+                    if (metaPrefs.getLong("last_version_code", -1L) != currentVer) {
+                        wv.clearCache(true);
+                        metaPrefs.edit().putLong("last_version_code", currentVer).apply();
+                    }
+                } catch (Exception ignored) {}
                 wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
                 // قفل کردن زوم فونت سیستم در WebView تا تنظیمات فونت گوشی چیدمان برنامه را به‌هم نریزد
                 wv.getSettings().setTextZoom(100);
