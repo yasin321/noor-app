@@ -241,6 +241,15 @@ export function FaslNoorHomeStrip({
       ? 'کوک سحر و افطار، ذخیره آفلاین سوره‌ها و پلی‌لیست قرآن'
       : `ایستگاه امروز: ${journey.hijriFormattedFa} · تمرین روزانه با ۱ آیه نور`;
 
+  const horizonBadgeLabel =
+    phaseCtx.phase === 'qadr'
+      ? '🌌 شب قدر'
+      : phaseCtx.phase === 'ramadan'
+      ? `دعای روز ${toFaDigits(phaseCtx.ramadanDay)}`
+      : phaseCtx.daysUntilRamadan > 0
+      ? `${toFaDigits(phaseCtx.daysUntilRamadan)} روز تا رمضان`
+      : journey.badgeFa;
+
   const openSanctuary = (tab: SanctuaryTab = 'today') => {
     setModalTab(tab);
     setShowModal(true);
@@ -352,7 +361,7 @@ export function FaslNoorHomeStrip({
                 color: '#FEF08A',
               }}
             >
-              <span>{journey.badgeFa}</span>
+              <span>{horizonBadgeLabel}</span>
               <ChevronLeft size={13} />
             </span>
           </div>

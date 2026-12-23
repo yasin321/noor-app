@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import {
   downloadAudioToVault,
   getOfflineAudioPath,
+  getOfflineAudioPathsMap,
   getOfflineAudioPlayableUrl,
   getWebCachedBlobUrl,
   syncOfflineAudioVault,
@@ -35,6 +36,19 @@ export function getSavedCuratedSurahNumbers(): number[] {
   return CURATED_PLAYLIST_SURAH_NUMBERS.filter((n) => isSurahSavedOnDevice(n));
 }
 
+export function getAllSavedSurahNumbers(): number[] {
+  const map = getOfflineAudioPathsMap();
+  const saved = new Set<number>();
+  for (const key of Object.keys(map)) {
+    const match = /^full_surah_(\d{3})$/.exec(key);
+    if (match) {
+      const n = Number(match[1]);
+      if (n >= 1 && n <= 114) saved.add(n);
+    }
+  }
+  return Array.from(saved).sort((a, b) => a - b);
+}
+
 /**
  * Synchronous playable URL lookup (preserves Android WebView / iOS Safari user gesture unlock).
  * - On Native Android: returns Capacitor.convertFileSrc(<filesDir>/adhans/full_surah_XXX.mp3) -> 0ms offline play.
@@ -53,8 +67,11 @@ export function getSavedSurahPlayableUrl(surahNumber: number): string | null {
 export async function syncSurahOfflineVault(): Promise<number[]> {
   await syncOfflineAudioVault();
   if (!Capacitor.isNativePlatform()) {
+    const allToHydrate = Array.from(
+      new Set<number>([...CURATED_PLAYLIST_SURAH_NUMBERS, ...getAllSavedSurahNumbers()])
+    );
     await Promise.all(
-      CURATED_PLAYLIST_SURAH_NUMBERS.map(async (num) => {
+      allToHydrate.map(async (num) => {
         if (hydratedSurahWebBlobs.has(num)) return;
         const storedUrl = getOfflineAudioPath(getSurahVaultAssetId(num));
         if (!storedUrl) return;
@@ -109,15 +126,25 @@ export async function downloadSurahToDeviceVault(
   return promise;
 }
 
-export async function downloadAllCuratedSurahsToVault(
+export async function downloadPlaylistSurahsToVault(
+  surahNumbers: number[],
   reciterId: QuranReciterId = 'afasy',
   onProgress?: (done: number, total: number, currentSurah: number) => void
 ): Promise<{ saved: number; failed: number; total: number }> {
-  const total = CURATED_PLAYLIST_SURAH_NUMBERS.length;
+  const uniqueSurahs: number[] = [];
+  const seen = new Set<number>();
+  for (const raw of surahNumbers) {
+    const n = Math.floor(Number(raw));
+    if (n >= 1 && n <= 114 && !seen.has(n)) {
+      seen.add(n);
+      uniqueSurahs.push(n);
+    }
+  }
+  const total = uniqueSurahs.length;
   let saved = 0;
   let failed = 0;
   for (let i = 0; i < total; i++) {
-    const num = CURATED_PLAYLIST_SURAH_NUMBERS[i];
+    const num = uniqueSurahs[i];
     onProgress?.(i, total, num);
     const res = await downloadSurahToDeviceVault(num, reciterId);
     if (res.ok) saved += 1;
@@ -125,6 +152,13 @@ export async function downloadAllCuratedSurahsToVault(
     onProgress?.(i + 1, total, num);
   }
   return { saved, failed, total };
+}
+
+export async function downloadAllCuratedSurahsToVault(
+  reciterId: QuranReciterId = 'afasy',
+  onProgress?: (done: number, total: number, currentSurah: number) => void
+): Promise<{ saved: number; failed: number; total: number }> {
+  return downloadPlaylistSurahsToVault([...CURATED_PLAYLIST_SURAH_NUMBERS], reciterId, onProgress);
 }
 
 /**
