@@ -37,20 +37,35 @@ test.describe('PR #8 Permanent Surah Vault UI & On-Device Badge E2E (Desktop & M
     await page.goto('/');
     await page.locator('button').filter({ hasText: /قرآن/ }).first().click();
 
-    await page.getByRole('button', { name: /واقعه/ }).first().click();
-    await expect(page.getByText(/ذخیره دائمی روی گوشی \(پخش آفلاین آماده\)/)).toBeVisible();
+    const quranModal = page
+      .locator('[role="dialog"], .fixed.inset-0')
+      .filter({ has: page.locator('[data-quran-tab="playlist"]') })
+      .last();
 
-    await page.getByText(/نمایش همه ۱۱ سوره/).click();
-    await page.getByRole('button', { name: /نوح/ }).first().click();
-    await expect(page.locator('[data-save-single-surah="true"]')).toBeVisible();
+    await quranModal.getByRole('button', { name: /واقعه/ }).first().click();
+    await expect(quranModal.getByText(/ذخیره دائمی روی گوشی \(پخش آفلاین آماده\)/)).toBeVisible();
+
+    await quranModal.getByText(/نمایش همه ۱۱ سوره/).click();
+    await quranModal.getByRole('button', { name: /نوح/ }).first().click();
+    await expect(quranModal.locator('[data-save-single-surah="true"]')).toBeVisible();
     await assertNoOverflow(page);
 
-    await page.locator('[data-quran-tab="playlist"]').click();
-    const vaultBar = page.locator('[data-surah-vault-bar="true"]');
+    await quranModal.locator('[data-quran-tab="playlist"]').click();
+    const vaultBar = quranModal.locator('[data-surah-vault-bar="true"]');
     await expect(vaultBar).toBeVisible();
     await expect(vaultBar).toContainText('۱ از ۱۱');
-    await expect(page.locator('[data-surah-vault-save-all="true"]')).toBeVisible();
-    await expect(page.locator('[data-playlist-item-surah="56"]').first()).toContainText('پخش آنی آفلاین');
+    await expect(quranModal.locator('[data-surah-vault-save-all="true"]')).toBeVisible();
+    await expect(quranModal.locator('[data-playlist-item-surah="56"]').first()).toContainText('پخش آنی آفلاین');
+
+    // Verify ready-made Waqiah -> Muzzammil -> Inshirah -> Duha playlist & permanent offline download bar
+    await quranModal.locator('[data-playlist-pill="preset_rizq_peace_pack"]').click();
+    await expect(quranModal.locator('[data-active-playlist-download-bar="true"]')).toBeVisible();
+    await expect(quranModal.locator('[data-active-playlist-download-btn="true"]')).toBeVisible();
+    const order = await quranModal
+      .locator('[data-playlist-item-surah]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-playlist-item-surah')));
+    expect(order).toEqual(['56', '73', '94', '93']);
+    await expect(quranModal.locator('[data-save-track-surah="73"]')).toBeVisible();
     await assertNoOverflow(page);
     expect(pageErrors).toEqual([]);
   });

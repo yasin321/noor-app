@@ -233,10 +233,14 @@ export function resolveRamadanPhaseContext(
   const maghribMin = parseClockMinutes(maghribClock);
   const isAfterMaghrib =
     maghribMin !== null && date.getHours() * 60 + date.getMinutes() >= maghribMin;
-  const effectiveDate = isAfterMaghrib
+  const dayHp = getHijriParts(date, offsetDays);
+  const nextDayDate = isAfterMaghrib
     ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1, date.getHours(), date.getMinutes(), date.getSeconds())
     : date;
-  const hp = getHijriParts(effectiveDate, offsetDays);
+  const afterMaghribHp = isAfterMaghrib ? getHijriParts(nextDayDate, offsetDays) : dayHp;
+  // شروع شب قمری پس از مغرب فقط برای ورود به ماه رمضان و لیالی قدر (شب ۱۹/۲۱/۲۳) اعمال می‌شود
+  // تا در رجب و شعبان عدد شمارش معکوس با تاریخ روز و نشانگر کارت ۱ روز اختلاف پیدا نکند.
+  const hp = afterMaghribHp.hm === 9 ? afterMaghribHp : dayHp;
   if (hp.hm === 9) {
     const rDay = Math.min(30, Math.max(1, hp.hd));
     const isQadr = rDay === 19 || rDay === 21 || rDay === 23;

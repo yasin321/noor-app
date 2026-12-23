@@ -114,6 +114,21 @@ export const SURAH_NATIVE_AUDIO_MAP: Record<number, SurahAudioDescriptor> = {
     remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/97.mp3',
     fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/097.mp3',
   },
+  73: {
+    adhanId: 'full_surah_073',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/73.mp3',
+    fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/073.mp3',
+  },
+  94: {
+    adhanId: 'full_surah_094',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/94.mp3',
+    fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/094.mp3',
+  },
+  93: {
+    adhanId: 'full_surah_093',
+    remoteUrl: 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/93.mp3',
+    fallbackUrl: 'https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/093.mp3',
+  },
   115: {
     adhanId: 'post_zarrab_esfahani',
     bundledPath: '/adhans/post_zarrab_esfahani.mp3',

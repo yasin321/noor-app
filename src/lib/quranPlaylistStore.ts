@@ -3,6 +3,8 @@ import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 export const QURAN_PLAYLISTS_STORAGE_KEY = 'noor_quran_playlists_v1';
 export const QURAN_PLAYLISTS_CHANGED_EVENT = 'noor-quran-playlists-changed';
 export const CURATED_PLAYLIST_SURAH_NUMBERS = [56, 36, 67, 55, 51, 37, 59, 71, 91, 92, 97] as const;
+export const EXTRA_PLAYLIST_SURAH_NUMBERS = [73, 94, 93] as const;
+export const RIZQ_PEACE_PLAYLIST_ID = 'preset_rizq_peace_pack';
 
 export type QuranReciterId = 'afasy' | 'abdulbasit' | 'minshawi' | 'husary' | 'qatami';
 export type PlaylistPlaybackSpeed = 0.75 | 1 | 1.25 | 1.5 | 1.75 | 2;
@@ -290,6 +292,22 @@ export function createDefaultQuranPlaylists(): QuranPlaylist[] {
       updatedAt: now,
     },
     {
+      id: RIZQ_PEACE_PLAYLIST_ID,
+      name: '🌟 واقعه، مزمل، انشراح و ضحی',
+      description: 'پلی‌لیست آماده و قابل دانلود دائمی برای برکت رزق، آرامش قلب و گشایش امور (به ترتیب: واقعه، مزمل، انشراح، ضحی)',
+      surahNumbers: [56, 73, 94, 93],
+      reciterId: 'afasy',
+      speed: 1,
+      repeatEachSurah: 1,
+      gapSeconds: 2,
+      endBehavior: 'stop',
+      sleepTimerMinutes: 0,
+      dailyAlarmEnabled: false,
+      dailyAlarmTime: '21:00',
+      dailyAlarmMode: 'single_first',
+      updatedAt: now,
+    },
+    {
       id: 'preset_offline_pack',
       name: '⚡ بسته ۱۰۰٪ آفلاین',
       description: 'دعای رجب، صلوات شعبانیه، آیةالکرسی و سوره ضحی — بدون نیاز به اینترنت',
@@ -413,7 +431,7 @@ export function loadQuranPlaylists(): QuranPlaylist[] {
     if (!Array.isArray(parsed) || parsed.length === 0) return createDefaultQuranPlaylists();
     const list = parsed.map((item, idx) => sanitizePlaylist(item as Partial<QuranPlaylist>, idx));
     const defaults = createDefaultQuranPlaylists();
-    for (const presetId of ['preset_offline_pack', 'preset_shams_layl_waqiah']) {
+    for (const presetId of ['preset_shams_layl_waqiah', 'preset_offline_pack', RIZQ_PEACE_PLAYLIST_ID]) {
       if (!list.some((p) => p.id === presetId)) {
         const preset = defaults.find((p) => p.id === presetId);
         if (preset) list.splice(1, 0, preset);
@@ -520,6 +538,7 @@ export function getPlaylistNativeAlarmId(playlistId: string): number {
     preset_shams_layl_waqiah: 86502,
     preset_night_peace: 86503,
     preset_short_morning: 86504,
+    preset_rizq_peace_pack: 86505,
   };
   if (playlistId in presets) return presets[playlistId];
   let hash = 0;
