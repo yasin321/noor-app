@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useState, useEffect } from 'react';
 import { Bell, X, Check, ShieldCheck } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
@@ -119,7 +120,7 @@ export function NotificationPermissionModal({ onGranted }: Props) {
 
   if (!visible) return null;
 
-  return (
+  const modalPortalNode = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-5 animate-fade-in"
       style={{ background: 'rgba(0, 0, 0, 0.72)', backdropFilter: 'blur(5px)' }}
@@ -216,4 +217,5 @@ export function NotificationPermissionModal({ onGranted }: Props) {
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(modalPortalNode, document.body) : modalPortalNode;
 }

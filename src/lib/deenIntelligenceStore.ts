@@ -108,7 +108,7 @@ export const PRE_ADHAN_CHANT_OPTIONS: PreAdhanChantOption[] = [
     categoryFa: 'تلاوت استاد عبدالباسط',
     arabicText: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ❀ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
     translationFa: 'به نام خداوند بخشنده مهربان؛ ستایش مخصوص خدایی است که پروردگار جهانیان است',
-    audioUrl: '/adhans/chant_fatiha.mp3',
+    audioUrl: '/adhans/rabbana.mp3',
     fallbackAudioUrl: 'https://cdn.islamic.network/quran/audio/128/ar.abdulbasitmurattal/2.mp3',
     audioAdhanId: 'chant_fatiha',
     durationSec: 14,

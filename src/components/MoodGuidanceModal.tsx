@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
@@ -384,7 +385,7 @@ export function MoodGuidanceModal({
     [history]
   );
 
-  return (
+  const modalPortalNode = (
     <div
       dir={dir}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-md"
@@ -722,6 +723,7 @@ export function MoodGuidanceModal({
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(modalPortalNode, document.body) : modalPortalNode;
 }
 
 export default MoodGuidanceModal;

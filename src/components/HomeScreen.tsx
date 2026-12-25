@@ -885,7 +885,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       style={{ background: theme.bg, color: theme.text }}
       dir={dir}
     >
-      {showLocationOffPrompt && (
+      {showLocationOffPrompt && typeof document !== 'undefined' && createPortal(
         <div
           data-location-off-prompt="true"
           className="fixed inset-0 z-[995] flex items-center justify-center p-4 animate-fade-in"
@@ -939,7 +939,8 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {/* ۱. هدر بالای صفحه با تصویر افق ۳۰تایی کاملاً آفلاین */}
       <div className="relative">
