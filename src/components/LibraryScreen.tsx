@@ -50,7 +50,7 @@ import {
   type PrayerSlotKey,
 } from '@/data/prayerAdhkarAndChilleh';
 
-type MacroGroupKey = 'all' | 'prayers' | 'chilleh' | 'favorites' | 'bookmarks' | 'scholars' | 'quran' | 'mafatih' | 'daily';
+type MacroGroupKey = 'all' | 'prayers' | 'chilleh' | 'favorites' | 'bookmarks' | 'qubur' | 'scholars' | 'quran' | 'mafatih' | 'daily';
 
 const MACRO_GROUPS: Array<{
   key: MacroGroupKey;
@@ -60,6 +60,14 @@ const MACRO_GROUPS: Array<{
   icon: typeof Sparkles;
   match: (cat: string) => boolean;
 }> = [
+  {
+    key: 'qubur',
+    title: 'زیارت اهل قبور و مزار والدین',
+    shortTitle: 'اهل قبور و والدین',
+    subtitle: 'زیارت امیرالمؤمنین (ع)، ۷ قدر، ۱۱ توحید و دعای والدین',
+    icon: HeartHandshake,
+    match: (c) => c === 'qubur',
+  },
   {
     key: 'scholars',
     title: 'توصیه بزرگان',

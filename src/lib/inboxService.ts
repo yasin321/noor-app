@@ -302,28 +302,28 @@ export async function fetchInboxMessages(displayName?: string | null): Promise<{
 }
 
 export function subscribeLiveInbox(onLiveMessage: (msg: InboxMessage) => void): () => void {
-  if (!isSupabaseConfigured) return () => {};
+  // بهینه‌سازی زیرساخت Supabase: به‌جای باز نگه‌داشتن سوکت دائمی Realtime برای اعلان‌های عمومی،
+  // هنگام بازگشت کاربر به برنامه (حداکثر هر ۱۵ دقیقه) پیام‌ها دریافت می‌شوند تا سهمیه کانکشن برای حلقه ختم آزاد بماند.
+  if (!isSupabaseConfigured || typeof window === 'undefined') return () => {};
 
-  const channel = supabase
-    .channel('noor-inbox-live')
-    .on(
-      'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'app_notifications' },
-      (payload) => {
-        const rec = payload.new as InboxMessage | undefined;
-        if (!rec || !rec.id || !rec.title_fa) return;
-        const current = getCachedInboxMessages().filter((m) => !m.id.startsWith('birthday_'));
-        if (!current.some((m) => m.id === rec.id)) {
-          saveInboxCache([rec, ...current]);
-        }
-        void showLocalSystemNotifIfNative(rec);
-        onLiveMessage(rec);
-        window.dispatchEvent(new CustomEvent(INBOX_LIVE_POPUP_EVENT, { detail: rec }));
+  let lastCheckMs = Date.now();
+  const pollIfDue = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (Date.now() - lastCheckMs < 15 * 60 * 1000) return;
+    lastCheckMs = Date.now();
+    void fetchInboxMessages().then(({ pendingPopup }) => {
+      if (pendingPopup) {
+        onLiveMessage(pendingPopup);
+        window.dispatchEvent(new CustomEvent(INBOX_LIVE_POPUP_EVENT, { detail: pendingPopup }));
       }
-    )
-    .subscribe();
+    });
+  };
 
+  document.addEventListener('visibilitychange', pollIfDue);
+  window.addEventListener('online', pollIfDue);
   return () => {
-    void supabase.removeChannel(channel);
+    document.removeEventListener('visibilitychange', pollIfDue);
+    window.removeEventListener('online', pollIfDue);
   };
 }

@@ -145,6 +145,14 @@ export const PRE_ADHAN_TRACKS: TrackOption[] = [
     audioFile: '/adhans/post_quran_rahman_26.mp3',
     audioAdhanId: 'post_quran_rahman_26',
   },
+  {
+    id: 'pre_ayat_kursi_majlesi',
+    titleFa: 'تلاوت مجلسی آیةالکرسی شریف',
+    subtitleFa: 'تلاوت کوتاه مجلسی پیش از اذان · آفلاین',
+    durationFa: '۰:۴۵',
+    audioFile: '/adhans/post_kursi.mp3',
+    audioAdhanId: 'post_kursi',
+  },
 ];
 
 export const POST_ADHAN_TRACKS: TrackOption[] = [
@@ -235,6 +243,30 @@ export const POST_ADHAN_TRACKS: TrackOption[] = [
     durationFa: 'سوره کامل',
     audioFile: '/adhans/post_waqiah.mp3',
     audioAdhanId: 'full_surah_092',
+  },
+  {
+    id: 'surah_muzzammil',
+    titleFa: 'سوره مبارکه مزمل (کامل)',
+    subtitleFa: 'صفای زندگی، گشایش روزی و آرامش دل',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_073',
+  },
+  {
+    id: 'surah_inshirah',
+    titleFa: 'سوره مبارکه انشراح (کامل)',
+    subtitleFa: 'شرح صدر، آرامش قلب و آسانی کارها',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_094',
+  },
+  {
+    id: 'surah_duha',
+    titleFa: 'سوره مبارکه ضحی (کامل)',
+    subtitleFa: 'امید، آرامش قلب و رفع اندوه',
+    durationFa: 'سوره کامل',
+    audioFile: '/adhans/post_waqiah.mp3',
+    audioAdhanId: 'full_surah_093',
   },
   {
     id: 'ayat_kursi',

@@ -692,6 +692,15 @@ public class NoorAlarmPlugin extends Plugin {
         if (hijriOffObj != null) ed.putInt("hijri_offset_days", Math.max(-1, Math.min(1, hijriOffObj)));
         if (call.getString("cityName") != null) ed.putString("city_plain", call.getString("cityName"));
         if (call.getString("weatherBadge") != null) ed.putString("weather_badge", call.getString("weatherBadge"));
+        Double wUpdatedObj = call.getDouble("weatherUpdatedAt");
+        if (wUpdatedObj != null && wUpdatedObj > 0) ed.putLong("weather_updated_at", wUpdatedObj.longValue());
+        Double hLatObj = call.getDouble("lat");
+        Double hLngObj = call.getDouble("lng");
+        if (hLatObj != null && hLngObj != null) {
+            ed.putString("header_lat", String.valueOf(hLatObj));
+            ed.putString("header_lng", String.valueOf(hLngObj));
+        }
+        if (call.getString("tempUnit") != null) ed.putString("header_temp_unit", call.getString("tempUnit"));
         if (call.getString("hijriText") != null) ed.putString("hijri_text", call.getString("hijriText"));
         if (call.getString("fajr") != null) ed.putString("fajr", call.getString("fajr"));
         if (call.getString("sunrise") != null) ed.putString("sunrise", call.getString("sunrise"));
@@ -1028,7 +1037,7 @@ public class NoorAlarmPlugin extends Plugin {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
-                conn.setReadTimeout(45000);
+                conn.setReadTimeout(60000);
                 conn.setRequestProperty("User-Agent", "NoorApp-Android/3.0");
                 conn.setRequestProperty("Accept", "*/*");
                 conn.connect();
@@ -1049,6 +1058,13 @@ public class NoorAlarmPlugin extends Plugin {
                 break;
             }
             if (conn == null || conn.getResponseCode() != HttpURLConnection.HTTP_OK) return false;
+            String contentType = conn.getContentType();
+            if (contentType != null) {
+                String ctLow = contentType.toLowerCase(java.util.Locale.US);
+                if (ctLow.contains("text/html") || ctLow.contains("application/xhtml")) {
+                    return false;
+                }
+            }
 
             long expectedLen = -1L;
             try {

@@ -1,7 +1,28 @@
 import { ALL_114_SURAHS } from '@/lib/quranCatalog';
 
 export const QURAN_PLAYLISTS_STORAGE_KEY = 'noor_quran_playlists_v1';
+export const QURAN_DISMISSED_PRESETS_KEY = 'noor_dismissed_playlist_presets_v1';
 export const QURAN_PLAYLISTS_CHANGED_EVENT = 'noor-quran-playlists-changed';
+
+function getDismissedPresetIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(QURAN_DISMISSED_PRESETS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function markPresetDismissed(id: string): void {
+  if (!id.startsWith('preset_')) return;
+  try {
+    const set = getDismissedPresetIds();
+    set.add(id);
+    localStorage.setItem(QURAN_DISMISSED_PRESETS_KEY, JSON.stringify(Array.from(set)));
+  } catch {}
+}
 export const CURATED_PLAYLIST_SURAH_NUMBERS = [56, 36, 67, 55, 51, 37, 59, 71, 91, 92, 97] as const;
 export const EXTRA_PLAYLIST_SURAH_NUMBERS = [73, 94, 93] as const;
 export const RIZQ_PEACE_PLAYLIST_ID = 'preset_rizq_peace_pack';
@@ -431,8 +452,9 @@ export function loadQuranPlaylists(): QuranPlaylist[] {
     if (!Array.isArray(parsed) || parsed.length === 0) return createDefaultQuranPlaylists();
     const list = parsed.map((item, idx) => sanitizePlaylist(item as Partial<QuranPlaylist>, idx));
     const defaults = createDefaultQuranPlaylists();
+    const dismissed = getDismissedPresetIds();
     for (const presetId of ['preset_shams_layl_waqiah', 'preset_offline_pack', RIZQ_PEACE_PLAYLIST_ID]) {
-      if (!list.some((p) => p.id === presetId)) {
+      if (!dismissed.has(presetId) && !list.some((p) => p.id === presetId)) {
         const preset = defaults.find((p) => p.id === presetId);
         if (preset) list.splice(1, 0, preset);
       }
@@ -503,6 +525,7 @@ export function addTrackToFirstPlaylist(trackId: number): { playlistName: string
 }
 
 export function deleteQuranPlaylist(id: string): QuranPlaylist[] {
+  markPresetDismissed(id);
   const remaining = loadQuranPlaylists().filter((pl) => pl.id !== id);
   return saveQuranPlaylists(remaining);
 }

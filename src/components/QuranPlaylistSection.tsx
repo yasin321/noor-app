@@ -181,21 +181,23 @@ export function QuranPlaylistSection() {
 
   useEffect(() => {
     const onSync = () => setPlaylists(loadQuranPlaylists());
+    const activeRec = activePlaylist?.reciterId || 'afasy';
     const onVault = () => {
-      setSavedSurahNums(getSavedCuratedSurahNumbers());
-      setAllSavedSurahNums(getAllSavedSurahNumbers());
+      setSavedSurahNums(getSavedCuratedSurahNumbers('afasy'));
+      setAllSavedSurahNums(getAllSavedSurahNumbers(activeRec));
     };
+    setAllSavedSurahNums(getAllSavedSurahNumbers(activeRec));
     window.addEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
     window.addEventListener(SURAH_VAULT_UPDATED_EVENT, onVault);
     void syncSurahOfflineVault().then((nums) => {
       setSavedSurahNums(nums);
-      setAllSavedSurahNums(getAllSavedSurahNumbers());
+      setAllSavedSurahNums(getAllSavedSurahNumbers(activeRec));
     });
     return () => {
       window.removeEventListener(QURAN_PLAYLISTS_CHANGED_EVENT, onSync);
       window.removeEventListener(SURAH_VAULT_UPDATED_EVENT, onVault);
     };
-  }, []);
+  }, [activePlaylist?.reciterId]);
 
   useEffect(() => {
     if (activePlaylist && engineSnap.isPlaying && engineSnap.playlistId === activePlaylist.id) {
@@ -420,8 +422,8 @@ export function QuranPlaylistSection() {
           setPlaylistSaving({ active: true, done, total, currentSurah });
         }
       );
-      const nextCurated = getSavedCuratedSurahNumbers();
-      const nextAll = getAllSavedSurahNumbers();
+      const nextCurated = getSavedCuratedSurahNumbers('afasy');
+      const nextAll = getAllSavedSurahNumbers(activePlaylist.reciterId || 'afasy');
       setSavedSurahNums(nextCurated);
       setAllSavedSurahNums(nextAll);
       const nowSaved = activeDownloadableSurahs.filter((n) => nextAll.includes(n)).length;
@@ -446,8 +448,8 @@ export function QuranPlaylistSection() {
     setStatusMessage(`در حال ذخیره دائمی ${label} روی گوشی...`);
     try {
       const res = await downloadSurahToDeviceVault(surahNum, activePlaylist.reciterId || 'afasy');
-      setSavedSurahNums(getSavedCuratedSurahNumbers());
-      setAllSavedSurahNums(getAllSavedSurahNumbers());
+      setSavedSurahNums(getSavedCuratedSurahNumbers('afasy'));
+      setAllSavedSurahNums(getAllSavedSurahNumbers(activePlaylist.reciterId || 'afasy'));
       if (res.ok) {
         setStatusMessage(`✅ ${label} برای همیشه روی گوشی ذخیره شد و بدون اینترنت پخش می‌شود.`);
       } else {

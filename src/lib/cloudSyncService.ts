@@ -578,6 +578,7 @@ export async function pullCloudStateToLocal(userId: string | null | undefined): 
       window.dispatchEvent(new Event('noor-tawashih-config-synced'));
       window.dispatchEvent(new Event('noor-reminders-changed'));
       window.dispatchEvent(new Event('noor-chilleh-progress-changed'));
+      window.dispatchEvent(new Event('noor-quran-playlists-changed'));
     }
 
     saveCloudSyncStatus({
@@ -628,6 +629,7 @@ const AUTO_SYNC_EVENTS = [
   'noor-fasl-noor-changed',
   'noor-theme-changed',
   'noor-quran-continuity-changed',
+  'noor-quran-playlists-changed',
   AUDIO_ROTATION_CHANGED_EVENT,
   ADHAN_BELLS_CHANGED_EVENT,
   HEADER_NOTIF_CHANGED_EVENT,

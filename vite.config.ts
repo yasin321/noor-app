@@ -36,6 +36,12 @@ export default defineConfig({
           if (id.includes('/src/i18n/') || id.includes('\\src\\i18n\\')) {
             return 'i18n-locales';
           }
+          if (
+            id.includes('quranCatalog.ts') ||
+            id.includes('cities.ts')
+          ) {
+            return 'data-catalogs';
+          }
         },
       },
     },

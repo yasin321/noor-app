@@ -123,10 +123,12 @@ async function cacheUrlInWebStorage(url: string): Promise<boolean> {
     return false;
   }
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 15000) : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 45000) : null;
   try {
     const res = await fetch(url, { mode: 'cors', signal: controller?.signal });
     if (!res.ok) return false;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html') || ct.includes('application/xhtml')) return false;
     if ('caches' in window) {
       const cache = await window.caches.open(WEB_OFFLINE_CACHE_NAME);
       await cache.put(url, res.clone());

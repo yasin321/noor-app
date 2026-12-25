@@ -25,6 +25,8 @@ export interface LiveWeatherData {
 
 const UNIT_STORAGE_KEY = 'noor_weather_temp_unit_v1';
 const WEATHER_CACHE_KEY = 'noor_live_weather_cache_v1';
+export const WEATHER_UPDATED_EVENT = 'noor-weather-updated';
+export const WEATHER_STALE_MS = 4 * 60 * 60 * 1000; // 4 hours max freshness before expiring stale temp
 
 export function getTemperatureUnit(): TempUnit {
   try {
@@ -114,21 +116,87 @@ function buildFallbackWeather(lat: number): LiveWeatherData {
   };
 }
 
-export async function fetchLiveWeather(lat: number, lng: number): Promise<LiveWeatherData> {
+export function readCachedLiveWeather(lat: number, lng: number): LiveWeatherData | null {
   const cacheKey = `${WEATHER_CACHE_KEY}_${lat.toFixed(2)}_${lng.toFixed(2)}`;
   try {
     const raw = localStorage.getItem(cacheKey);
-    if (raw) {
-      const parsed: LiveWeatherData = JSON.parse(raw);
-      if (Date.now() - parsed.updatedAt < 20 * 60 * 1000 && Array.isArray(parsed.daily) && parsed.daily.length > 0) {
-        return parsed;
-      }
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LiveWeatherData;
+    if (typeof parsed?.tempC !== 'number' || !Number.isFinite(parsed.tempC)) return null;
+    if (typeof parsed.updatedAt === 'number' && parsed.updatedAt > 1_000_000_000_000) {
+      if (Date.now() - parsed.updatedAt > WEATHER_STALE_MS) return null;
     }
-  } catch {}
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchWttrFallbackWeather(lat: number, lng: number): Promise<LiveWeatherData | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    const url = `https://wttr.in/${lat.toFixed(3)},${lng.toFixed(3)}?format=j1`;
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const cur = Array.isArray(data?.current_condition) ? data.current_condition[0] : null;
+    if (!cur || cur.temp_C === undefined) return null;
+    const tempC = Math.round(Number(cur.temp_C));
+    if (!Number.isFinite(tempC)) return null;
+    const windKmh = Math.round(Number(cur.windspeedKmph ?? 8));
+    const hour = new Date().getHours();
+    const isDay = hour >= 6 && hour < 19;
+    const wCodeRaw = Number(cur.weatherCode ?? 113);
+    const wmoApprox =
+      wCodeRaw >= 386 ? 95 : wCodeRaw >= 320 ? 71 : wCodeRaw >= 263 ? 61 : wCodeRaw >= 119 ? 3 : wCodeRaw === 116 ? 2 : 0;
+    const mapped = mapWmoCodeToCondition(wmoApprox, isDay, windKmh);
+    const daysRaw: Array<{ date?: string; maxtempC?: string; mintempC?: string }> = Array.isArray(data?.weather) ? data.weather : [];
+    const daily: DailyWeatherForecast[] = daysRaw.length > 0
+      ? daysRaw.map((d) => ({
+          dateIso: String(d.date || new Date().toLocaleDateString('en-CA')),
+          weatherCode: wmoApprox,
+          condition: mapped.condition,
+          labelFa: mapped.labelFa,
+          tempMaxC: Math.round(Number(d.maxtempC ?? tempC + 3)),
+          tempMinC: Math.round(Number(d.mintempC ?? tempC - 4)),
+        }))
+      : buildFallbackWeather(lat).daily;
+    return {
+      tempC,
+      tempMinC: daily[0]?.tempMinC ?? tempC - 4,
+      tempMaxC: daily[0]?.tempMaxC ?? tempC + 3,
+      windSpeedKmh: windKmh,
+      weatherCode: wmoApprox,
+      isDay,
+      condition: mapped.condition,
+      labelFa: mapped.labelFa,
+      daily,
+      updatedAt: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLiveWeather(lat: number, lng: number, forceRefresh = false): Promise<LiveWeatherData> {
+  const cacheKey = `${WEATHER_CACHE_KEY}_${lat.toFixed(2)}_${lng.toFixed(2)}`;
+  if (!forceRefresh) {
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed: LiveWeatherData = JSON.parse(raw);
+        if (Date.now() - parsed.updatedAt < 10 * 60 * 1000 && Array.isArray(parsed.daily) && parsed.daily.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {}
+  }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4200);
+    const timer = setTimeout(() => controller.abort(), 8000);
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7`;
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
@@ -176,9 +244,24 @@ export async function fetchLiveWeather(lat: number, lng: number): Promise<LiveWe
 
     try {
       localStorage.setItem(cacheKey, JSON.stringify(result));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(WEATHER_UPDATED_EVENT, { detail: { lat, lng, data: result } }));
+      }
     } catch {}
     return result;
   } catch {
+    const wttr = await fetchWttrFallbackWeather(lat, lng);
+    if (wttr) {
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(wttr));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(WEATHER_UPDATED_EVENT, { detail: { lat, lng, data: wttr } }));
+        }
+      } catch {}
+      return wttr;
+    }
+    const recentCached = readCachedLiveWeather(lat, lng);
+    if (recentCached) return recentCached;
     return buildFallbackWeather(lat);
   }
 }

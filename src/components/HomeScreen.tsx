@@ -8,7 +8,9 @@ import { CompactHeaderWeatherPill } from '@/components/WeatherCuteCard';
 import { NastaliqMahdiCrown, ThemePatternWatermark, DynamicShrineHorizonArt, VerticalJalaliDayCounterCard } from '@/components/FigmaLuxuryElements';
 import { NoorLivingSkyCard } from '@/components/NoorLivingSkyCard';
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
-import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, Bell, BellOff, Compass, Sparkles, LocateFixed, Navigation, BookOpen, Sliders, Calendar } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { MapPin, Clock, Sunrise, Sunset, Moon, Sun, CloudSun, ArrowLeft, Hand, Bell, BellOff, BellRing, Compass, Sparkles, LocateFixed, Navigation, BookOpen, Sliders, Calendar } from 'lucide-react';
+import { fetchLiveWeather, WEATHER_UPDATED_EVENT } from '@/lib/weatherService';
 import { useTheme } from '@/hooks/useTheme';
 import { HomeActiveKhatmStrip } from '@/components/KhatmEntryCards';
 import { HomeMoodStrip } from '@/components/HomeMoodStrip';
@@ -46,7 +48,11 @@ import {
   ADHAN_BELLS_CHANGED_EVENT,
   HEADER_NOTIF_CHANGED_EVENT,
   loadSavedAdhanBells,
+  loadPrayerAlertModes,
+  setPrayerAlertMode,
   syncPersistentHeaderNotificationFromStorage,
+  type PrayerBellKey,
+  type PrayerAlertMode,
 } from '@/lib/persistentHeaderNotification';
 
 export interface HomeModulesVisibility {
@@ -530,16 +536,14 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     void rescheduleAll();
   };
 
-  const [adhanBells, setAdhanBells] = useState<Record<string, boolean>>(() => {
-    try {
-      const raw = localStorage.getItem('noor_adhan_bells_v1');
-      if (raw) return JSON.parse(raw);
-    } catch {}
-    return { fajr: true, dhuhr: true, asr: false, maghrib: true, isha: false };
-  });
+  const [adhanBells, setAdhanBells] = useState<Record<string, boolean>>(() => loadSavedAdhanBells());
+  const [prayerAlertModes, setPrayerAlertModes] = useState<Record<PrayerBellKey, PrayerAlertMode>>(() => loadPrayerAlertModes());
 
   useEffect(() => {
-    const onBellsExternal = () => setAdhanBells(loadSavedAdhanBells());
+    const onBellsExternal = () => {
+      setAdhanBells(loadSavedAdhanBells());
+      setPrayerAlertModes(loadPrayerAlertModes());
+    };
     window.addEventListener(ADHAN_BELLS_CHANGED_EVENT, onBellsExternal);
     return () => window.removeEventListener(ADHAN_BELLS_CHANGED_EVENT, onBellsExternal);
   }, []);
@@ -759,11 +763,32 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
         times: times || undefined,
       });
     };
+    const refreshLiveWeatherAndHeader = (force = false) => {
+      if (import.meta.env.VITE_E2E_OFFLINE) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      void fetchLiveWeather(effectiveLat, effectiveLng, force).then(() => refreshHeader());
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshLiveWeatherAndHeader(true);
+    };
+    const onOnline = () => refreshLiveWeatherAndHeader(true);
+    refreshLiveWeatherAndHeader(false);
+    const weatherPollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshLiveWeatherAndHeader(true);
+    }, 20 * 60 * 1000);
+
     window.addEventListener(HEADER_NOTIF_CHANGED_EVENT, refreshHeader);
     window.addEventListener('noor-weather-unit-changed', refreshHeader);
+    window.addEventListener(WEATHER_UPDATED_EVENT, refreshHeader);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
+      window.clearInterval(weatherPollTimer);
       window.removeEventListener(HEADER_NOTIF_CHANGED_EVENT, refreshHeader);
       window.removeEventListener('noor-weather-unit-changed', refreshHeader);
+      window.removeEventListener(WEATHER_UPDATED_EVENT, refreshHeader);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [cityDisplayLabel, lang, effectiveLat, effectiveLng, times]);
 
@@ -782,29 +807,32 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
   }, [effectiveLat, effectiveLng, activeTimezone, adhanBells, calcMethod, adhanConfigTick, lang]);
 
   const togglePrayerBell = async (key: string, labelStr: string, timeStr: string) => {
-    const currentVal = Boolean(adhanBells[key]);
-    const nextVal = !currentVal;
-    const nextState = { ...adhanBells, [key]: nextVal };
-    setAdhanBells(nextState);
-    try {
-      localStorage.setItem('noor_adhan_bells_v1', JSON.stringify(nextState));
-      window.dispatchEvent(new CustomEvent(ADHAN_BELLS_CHANGED_EVENT, { detail: nextState }));
-    } catch {}
+    const pKey = key as PrayerBellKey;
+    const currentMode: PrayerAlertMode = prayerAlertModes[pKey] ?? (adhanBells[key] ? 'adhan' : 'off');
+    // چرخه استاندارد ۳حالته: پخش اذان -> فقط اعلان متنی (بدون صوت) -> خاموش -> پخش اذان
+    const nextMode: PrayerAlertMode =
+      currentMode === 'adhan' ? 'notif_only' : currentMode === 'notif_only' ? 'off' : 'adhan';
+    const { modes, bells } = setPrayerAlertMode(pKey, nextMode);
+    setPrayerAlertModes(modes);
+    setAdhanBells(bells);
 
     const globalOn = (() => {
       try { return localStorage.getItem('noor_guest_notif_enabled') !== 'false'; } catch { return true; }
     })();
     await syncAllPrayerAdhanNativeAlarms(globalOn, {
-      bells: nextState,
+      bells,
       lang: lang as 'fa' | 'en' | 'es',
     });
     void rescheduleAll(globalOn);
 
-    if (nextVal) {
+    if (nextMode === 'adhan') {
       const selectedAdhanId = localStorage.getItem('noor_guest_adhan_id') || 'ahlolbait_21';
       void playAdhanPreview(adhans.find((a) => a.id === selectedAdhanId) || adhans[0]);
       setTimeout(() => stopAdhanPreview(), 7000);
-      showQuickToast(t('home.toastBellOn') + ' ' + labelStr + ' (' + formatDigits(timeStr) + ')');
+      showQuickToast(`🔔 پخش اذان ${labelStr} فعال شد (${formatDigits(timeStr)})`);
+    } else if (nextMode === 'notif_only') {
+      stopAdhanPreview();
+      showQuickToast(`📩 حالت «فقط اعلان متنی» برای ${labelStr} فعال شد (بدون پخش صدا)`);
     } else {
       stopAdhanPreview();
       showQuickToast(t('home.toastBellOff') + ' ' + labelStr);
@@ -1141,7 +1169,9 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
           >
             {prayerColumns.map((p) => {
               const isNext = nextPrayer.key === p.key;
-              const isBellOn = Boolean(adhanBells[p.key]);
+              const alertMode: PrayerAlertMode = p.hasAdhan
+                ? (prayerAlertModes[p.key as PrayerBellKey] ?? (adhanBells[p.key] ? 'adhan' : 'off'))
+                : 'off';
               const Icon = p.icon;
               const compactCols = prayerColumns.length >= 7;
               return (
@@ -1179,18 +1209,51 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
                   {p.hasAdhan ? (
                     <button
                       type="button"
+                      data-prayer-bell-mode={alertMode}
                       onClick={() => void togglePrayerBell(p.key, p.nameLabel, p.time)}
-                      title={p.nameLabel}
-                      className="mt-0.5 w-7 h-7 rounded-xl border flex items-center justify-center transition-transform active:scale-90"
+                      title={
+                        alertMode === 'adhan'
+                          ? `${p.nameLabel}: پخش اذان`
+                          : alertMode === 'notif_only'
+                          ? `${p.nameLabel}: فقط اعلان متنی`
+                          : `${p.nameLabel}: خاموش`
+                      }
+                      className="mt-0.5 w-7 h-7 rounded-xl border flex items-center justify-center transition-transform active:scale-90 relative"
                       style={{
-                        background: isBellOn
-                          ? 'color-mix(in srgb, ' + theme.accent + ' 24%, transparent)'
-                          : 'rgba(255,255,255,0.04)',
-                        borderColor: isBellOn ? theme.accent : 'rgba(255,255,255,0.1)',
-                        color: isBellOn ? theme.accent : theme.textMuted,
+                        background:
+                          alertMode === 'adhan'
+                            ? 'color-mix(in srgb, ' + theme.accent + ' 24%, transparent)'
+                            : alertMode === 'notif_only'
+                            ? 'rgba(56, 189, 248, 0.20)'
+                            : 'rgba(255,255,255,0.04)',
+                        borderColor:
+                          alertMode === 'adhan'
+                            ? theme.accent
+                            : alertMode === 'notif_only'
+                            ? '#38BDF8'
+                            : 'rgba(255,255,255,0.1)',
+                        color:
+                          alertMode === 'adhan'
+                            ? theme.accent
+                            : alertMode === 'notif_only'
+                            ? '#7DD3FC'
+                            : theme.textMuted,
                       }}
                     >
-                      {isBellOn ? <Bell size={13} /> : <BellOff size={13} />}
+                      {alertMode === 'adhan' ? (
+                        <BellRing size={13} />
+                      ) : alertMode === 'notif_only' ? (
+                        <Bell size={12} />
+                      ) : (
+                        <BellOff size={13} />
+                      )}
+                      {alertMode === 'notif_only' && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full"
+                          style={{ background: '#38BDF8' }}
+                        />
+                      )}
                     </button>
                   ) : p.isMidnight ? (
                     <span
@@ -1349,16 +1412,19 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
         )}
       </div>
 
-      {/* مودال انتخاب شهر جهانی + GPS */}
-      {showCityPicker && (
+      {/* مودال انتخاب شهر جهانی + GPS (با Portal برای مرکزچین قطعی روی تمام گوشی‌ها) */}
+      {showCityPicker && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          data-city-picker-modal="true"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[999] flex items-center justify-center p-4"
           style={{ background: 'rgba(0,0,0,0.82)', backdropFilter: 'blur(6px)' }}
           dir={dir}
           onClick={() => setShowCityPicker(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl p-5 border max-h-[82vh] flex flex-col space-y-3"
+            className="w-full max-w-md rounded-3xl p-5 border max-h-[82dvh] flex flex-col space-y-3 shadow-2xl"
             style={{ background: theme.surface, borderColor: theme.border }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1422,7 +1488,8 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {showQibla && (

@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { MapPin, CalendarDays } from 'lucide-react';
 import {
   fetchLiveWeather,
+  readCachedLiveWeather,
   getTemperatureUnit,
   formatTempValue,
+  WEATHER_UPDATED_EVENT,
   type LiveWeatherData,
   type TempUnit,
   type WeatherConditionType,
@@ -146,14 +148,37 @@ export function WeatherCuteHeaderWidget({
 
   useEffect(() => {
     let mounted = true;
-    fetchLiveWeather(lat, lng).then((w) => {
-      if (mounted) setWeather(w);
-    });
+    const cached = readCachedLiveWeather(lat, lng);
+    if (cached) setWeather(cached);
+    const loadFresh = (force = false) => {
+      void fetchLiveWeather(lat, lng, force).then((w) => {
+        if (mounted) setWeather(w);
+      });
+    };
+    loadFresh(false);
     const onUnitChange = () => setUnit(getTemperatureUnit());
+    const onWeatherUpdated = () => {
+      const fresh = readCachedLiveWeather(lat, lng);
+      if (mounted && fresh) setWeather(fresh);
+    };
+    const onOnline = () => loadFresh(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadFresh(true);
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) loadFresh(true);
+    }, 20 * 60 * 1000);
     window.addEventListener('noor-weather-unit-changed', onUnitChange);
+    window.addEventListener(WEATHER_UPDATED_EVENT, onWeatherUpdated);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       mounted = false;
+      window.clearInterval(timer);
       window.removeEventListener('noor-weather-unit-changed', onUnitChange);
+      window.removeEventListener(WEATHER_UPDATED_EVENT, onWeatherUpdated);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [lat, lng]);
 
@@ -270,14 +295,37 @@ export function CompactHeaderWeatherPill({
 
   useEffect(() => {
     let mounted = true;
-    fetchLiveWeather(lat, lng).then((w) => {
-      if (mounted) setWeather(w);
-    });
+    const cached = readCachedLiveWeather(lat, lng);
+    if (cached) setWeather(cached);
+    const loadFresh = (force = false) => {
+      void fetchLiveWeather(lat, lng, force).then((w) => {
+        if (mounted) setWeather(w);
+      });
+    };
+    loadFresh(false);
     const onUnitChange = () => setUnit(getTemperatureUnit());
+    const onWeatherUpdated = () => {
+      const fresh = readCachedLiveWeather(lat, lng);
+      if (mounted && fresh) setWeather(fresh);
+    };
+    const onOnline = () => loadFresh(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadFresh(true);
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) loadFresh(true);
+    }, 20 * 60 * 1000);
     window.addEventListener('noor-weather-unit-changed', onUnitChange);
+    window.addEventListener(WEATHER_UPDATED_EVENT, onWeatherUpdated);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       mounted = false;
+      window.clearInterval(timer);
       window.removeEventListener('noor-weather-unit-changed', onUnitChange);
+      window.removeEventListener(WEATHER_UPDATED_EVENT, onWeatherUpdated);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [lat, lng]);
 

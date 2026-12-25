@@ -71,6 +71,15 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             }
 
             String soundType = intent.getStringExtra("soundType");
+            if ("notif_only".equals(soundType) || "notification_only".equals(soundType)) {
+                postPrayerAlertOnlyNotification(
+                        context,
+                        alarmId > 0 ? alarmId : 88198,
+                        intent.getStringExtra("title"),
+                        intent.getStringExtra("body")
+                );
+                return;
+            }
             if ("silent".equals(soundType)) {
                 postQuietBigTextDuaNotification(
                         context,
@@ -107,6 +116,52 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                 );
             }
         }
+    }
+
+    private void postPrayerAlertOnlyNotification(Context context, int notifId, String title, String body) {
+        try {
+            String channelId = "noor_prayer_alert_v1";
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(
+                        channelId,
+                        "اعلان متنی وقت اذان (بدون پخش صوت)",
+                        NotificationManager.IMPORTANCE_HIGH
+                );
+                ch.setDescription("نمایش اعلان متنی هنگام ورود وقت نماز بدون پخش صوت اذان");
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+
+            int smallIcon = context.getResources().getIdentifier("ic_stat_noor", "drawable", context.getPackageName());
+            if (smallIcon == 0) smallIcon = context.getApplicationInfo().icon;
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                    context,
+                    notifId,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+            );
+
+            String safeTitle = (title != null && !title.isEmpty()) ? title : "🕌 وقت اذان فرا رسید";
+            String safeBody = (body != null && !body.isEmpty()) ? body : "حي على الصلاة";
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(smallIcon)
+                    .setContentTitle(safeTitle)
+                    .setContentText(safeBody)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+
+            nm.notify(notifId, builder.build());
+        } catch (Exception ignored) {}
     }
 
     private void postQuietBigTextDuaNotification(Context context, int notifId, String title, String body) {
