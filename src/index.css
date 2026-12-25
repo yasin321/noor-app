@@ -195,3 +195,29 @@ button, input, textarea, select { min-width: 0; }
   letter-spacing: 0;
   word-spacing: 2px;
 }
+
+/* کارت امضای ۶لایه «درباره وقت سحر» — هاله ورق طلا */
+@keyframes saharGoldSweep {
+  0%, 100% {
+    transform: translateX(130%) skewX(-18deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  42% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.sahar-gold-shimmer {
+  animation: saharGoldSweep 7.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sahar-gold-shimmer {
+    animation: none;
+    opacity: 0;
+  }
+}

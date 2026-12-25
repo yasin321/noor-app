@@ -125,23 +125,36 @@ export function QuranPlaylistSection() {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [savedSurahNums, setSavedSurahNums] = useState<number[]>(() => getSavedCuratedSurahNumbers());
   const [allSavedSurahNums, setAllSavedSurahNums] = useState<number[]>(() => getAllSavedSurahNumbers());
-  const [bulkSaving, setBulkSaving] = useState<{ active: boolean; done: number; total: number }>({
+  const [bulkSaving, setBulkSaving] = useState<{
+    active: boolean;
+    done: number;
+    total: number;
+    percent: number;
+    currentSurah: number | null;
+  }>({
     active: false,
     done: 0,
     total: CURATED_PLAYLIST_SURAH_NUMBERS.length,
+    percent: 0,
+    currentSurah: null,
   });
   const [playlistSaving, setPlaylistSaving] = useState<{
     active: boolean;
     done: number;
     total: number;
     currentSurah: number | null;
+    percent: number;
+    filePercent: number;
   }>({
     active: false,
     done: 0,
     total: 0,
     currentSurah: null,
+    percent: 0,
+    filePercent: 0,
   });
   const [singleSavingSurah, setSingleSavingSurah] = useState<number | null>(null);
+  const [singleSavingPercent, setSingleSavingPercent] = useState<number>(0);
 
   const engineSnap = useSyncExternalStore(
     subscribePlaylistEngine,
@@ -365,16 +378,36 @@ export function QuranPlaylistSection() {
 
   const handleBulkSaveAllSurahs = async () => {
     if (bulkSaving.active) return;
-    setBulkSaving({ active: true, done: savedSurahNums.length, total: CURATED_PLAYLIST_SURAH_NUMBERS.length });
+    const reciter = activePlaylist?.reciterId || 'afasy';
+    setBulkSaving({
+      active: true,
+      done: savedSurahNums.length,
+      total: CURATED_PLAYLIST_SURAH_NUMBERS.length,
+      percent: Math.round((savedSurahNums.length / CURATED_PLAYLIST_SURAH_NUMBERS.length) * 100),
+      currentSurah: CURATED_PLAYLIST_SURAH_NUMBERS[0] ?? null,
+    });
     setStatusMessage('در حال ذخیره دائمی ۱۱ سوره روی حافظه گوشی (بدون افزایش حجم اپ)...');
     const res = await downloadAllCuratedSurahsToVault(
-      activePlaylist?.reciterId || 'afasy',
-      (done, total) => setBulkSaving({ active: true, done, total })
+      reciter,
+      (done, total, currentSurah, overallPct) =>
+        setBulkSaving({
+          active: true,
+          done,
+          total,
+          percent: overallPct ?? (total > 0 ? Math.round((done / total) * 100) : 0),
+          currentSurah,
+        })
     );
-    const updated = getSavedCuratedSurahNumbers();
+    const updated = getSavedCuratedSurahNumbers(reciter);
     setSavedSurahNums(updated);
-    setAllSavedSurahNums(getAllSavedSurahNumbers());
-    setBulkSaving({ active: false, done: updated.length, total: CURATED_PLAYLIST_SURAH_NUMBERS.length });
+    setAllSavedSurahNums(getAllSavedSurahNumbers(reciter));
+    setBulkSaving({
+      active: false,
+      done: updated.length,
+      total: CURATED_PLAYLIST_SURAH_NUMBERS.length,
+      percent: res.failed === 0 ? 100 : Math.round((updated.length / CURATED_PLAYLIST_SURAH_NUMBERS.length) * 100),
+      currentSurah: null,
+    });
     if (res.failed === 0) {
       setStatusMessage('✅ همه ۱۱ سوره برای همیشه روی گوشی ذخیره شدند؛ از این به بعد فوری و بدون اینترنت پخش می‌شوند.');
     } else {
@@ -405,11 +438,14 @@ export function QuranPlaylistSection() {
 
   const handleSaveActivePlaylistOffline = async () => {
     if (!activePlaylist || playlistSaving.active || activeDownloadableSurahs.length === 0) return;
+    const initPct = Math.round((activeSavedCount / activeDownloadableSurahs.length) * 100);
     setPlaylistSaving({
       active: true,
       done: activeSavedCount,
       total: activeDownloadableSurahs.length,
       currentSurah: activeDownloadableSurahs[0] ?? null,
+      percent: initPct,
+      filePercent: 0,
     });
     setStatusMessage(
       `در حال دانلود و ذخیره دائمی «${activePlaylist.name}» (${toFaDigits(activeDownloadableSurahs.length)} سوره) روی حافظه گوشی...`
@@ -418,11 +454,18 @@ export function QuranPlaylistSection() {
       const res = await downloadPlaylistSurahsToVault(
         activeDownloadableSurahs,
         activePlaylist.reciterId || 'afasy',
-        (done, total, currentSurah) => {
-          setPlaylistSaving({ active: true, done, total, currentSurah });
+        (done, total, currentSurah, overallPct, filePct) => {
+          setPlaylistSaving({
+            active: true,
+            done,
+            total,
+            currentSurah,
+            percent: overallPct ?? (total > 0 ? Math.round((done / total) * 100) : 0),
+            filePercent: filePct ?? 0,
+          });
         }
       );
-      const nextCurated = getSavedCuratedSurahNumbers('afasy');
+      const nextCurated = getSavedCuratedSurahNumbers(activePlaylist.reciterId || 'afasy');
       const nextAll = getAllSavedSurahNumbers(activePlaylist.reciterId || 'afasy');
       setSavedSurahNums(nextCurated);
       setAllSavedSurahNums(nextAll);
@@ -437,26 +480,33 @@ export function QuranPlaylistSection() {
         );
       }
     } finally {
-      setPlaylistSaving({ active: false, done: 0, total: 0, currentSurah: null });
+      setPlaylistSaving({ active: false, done: 0, total: 0, currentSurah: null, percent: 0, filePercent: 0 });
     }
   };
 
   const handleSaveSingleSurahOffline = async (surahNum: number) => {
     if (!activePlaylist || singleSavingSurah !== null || playlistSaving.active) return;
     setSingleSavingSurah(surahNum);
+    setSingleSavingPercent(1);
     const label = getPlaylistTrackLabel(surahNum).titleFa;
-    setStatusMessage(`در حال ذخیره دائمی ${label} روی گوشی...`);
+    setStatusMessage(`در حال دانلود ${label} (۱٪)...`);
     try {
-      const res = await downloadSurahToDeviceVault(surahNum, activePlaylist.reciterId || 'afasy');
-      setSavedSurahNums(getSavedCuratedSurahNumbers('afasy'));
-      setAllSavedSurahNums(getAllSavedSurahNumbers(activePlaylist.reciterId || 'afasy'));
+      const reciter = activePlaylist.reciterId || 'afasy';
+      const res = await downloadSurahToDeviceVault(surahNum, reciter, (pct) => {
+        setSingleSavingPercent(pct);
+        setStatusMessage(`در حال دانلود ${label} (${toFaDigits(pct)}٪)...`);
+      });
+      setSavedSurahNums(getSavedCuratedSurahNumbers(reciter));
+      setAllSavedSurahNums(getAllSavedSurahNumbers(reciter));
       if (res.ok) {
-        setStatusMessage(`✅ ${label} برای همیشه روی گوشی ذخیره شد و بدون اینترنت پخش می‌شود.`);
+        setSingleSavingPercent(100);
+        setStatusMessage(`✅ ${label} (۱۰۰٪) برای همیشه روی گوشی ذخیره شد و بدون اینترنت پخش می‌شود.`);
       } else {
         setStatusMessage(res.error || 'دانلود کامل نشد؛ اتصال اینترنت را بررسی کنید.');
       }
     } finally {
       setSingleSavingSurah(null);
+      setSingleSavingPercent(0);
     }
   };
 
@@ -466,44 +516,62 @@ export function QuranPlaylistSection() {
     <div data-quran-playlist-view="true" className="space-y-3.5 pb-6" dir="rtl">
       <div
         data-surah-vault-bar="true"
-        className="px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2"
+        className="px-3 py-2.5 rounded-2xl border space-y-2"
         style={{
           background: allCuratedSaved ? 'rgba(16, 185, 129, 0.14)' : 'rgba(251, 191, 36, 0.1)',
           borderColor: allCuratedSaved ? 'rgba(52, 211, 153, 0.42)' : 'rgba(251, 191, 36, 0.35)',
         }}
       >
-        <div className="min-w-0">
-          <p className="text-[11px] font-black text-app flex items-center gap-1 truncate">
-            {allCuratedSaved ? (
-              <SavedVaultIcon size={13} color="#34D399" />
-            ) : (
-              <DownloadVaultIcon size={13} color="#FBBF24" />
-            )}
-            <span>
-              حافظه دائمی گوشی: {toFaDigits(savedSurahNums.length)} از {toFaDigits(CURATED_PLAYLIST_SURAH_NUMBERS.length)} سوره
-            </span>
-          </p>
-          <p className="text-[9.5px] text-muted truncate">
-            {bulkSaving.active
-              ? `در حال ذخیره دائمی (${toFaDigits(bulkSaving.done)} از ${toFaDigits(bulkSaving.total)})...`
-              : allCuratedSaved
-              ? 'پخش فوری و بدون نیاز به اینترنت فعال است'
-              : 'یک‌بار ذخیره کنید تا هرگز دوباره دانلود نشود'}
-          </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-black text-app flex items-center gap-1 truncate">
+              {allCuratedSaved ? (
+                <SavedVaultIcon size={13} color="#34D399" />
+              ) : (
+                <DownloadVaultIcon size={13} color="#FBBF24" />
+              )}
+              <span>
+                حافظه دائمی گوشی: {toFaDigits(savedSurahNums.length)} از {toFaDigits(CURATED_PLAYLIST_SURAH_NUMBERS.length)} سوره
+              </span>
+            </p>
+            <p className="text-[9.5px] text-muted truncate">
+              {bulkSaving.active
+                ? `در حال دانلود ${
+                    bulkSaving.currentSurah ? getPlaylistTrackLabel(bulkSaving.currentSurah).titleFa : ''
+                  } · ${toFaDigits(bulkSaving.percent)}٪ (${toFaDigits(bulkSaving.done)} از ${toFaDigits(bulkSaving.total)})`
+                : allCuratedSaved
+                ? 'پخش فوری و بدون نیاز به اینترنت فعال است'
+                : 'یک‌بار ذخیره کنید تا هرگز دوباره دانلود نشود'}
+            </p>
+          </div>
+
+          {!allCuratedSaved && (
+            <button
+              type="button"
+              data-surah-vault-save-all="true"
+              disabled={bulkSaving.active}
+              onClick={() => void handleBulkSaveAllSurahs()}
+              className="px-2.5 py-1.5 rounded-xl text-[10px] font-black shrink-0 flex items-center gap-1 disabled:opacity-75 active:scale-95"
+              style={{ background: '#FBBF24', color: '#041512' }}
+            >
+              <DownloadVaultIcon size={12} />
+              <span>{bulkSaving.active ? `${toFaDigits(bulkSaving.percent)}٪` : 'ذخیره ۱۱ سوره'}</span>
+            </button>
+          )}
         </div>
 
-        {!allCuratedSaved && (
-          <button
-            type="button"
-            data-surah-vault-save-all="true"
-            disabled={bulkSaving.active}
-            onClick={() => void handleBulkSaveAllSurahs()}
-            className="px-2.5 py-1.5 rounded-xl text-[10px] font-black shrink-0 flex items-center gap-1 disabled:opacity-60 active:scale-95"
-            style={{ background: '#FBBF24', color: '#041512' }}
-          >
-            <DownloadVaultIcon size={12} />
-            <span>{bulkSaving.active ? `${toFaDigits(bulkSaving.done)}/${toFaDigits(bulkSaving.total)}` : 'ذخیره ۱۱ سوره'}</span>
-          </button>
+        {bulkSaving.active && (
+          <div className="space-y-1" data-bulk-download-progress="true">
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.12)' }}>
+              <div
+                className="h-full rounded-full transition-[width] duration-200"
+                style={{
+                  width: `${Math.max(4, Math.min(100, bulkSaving.percent))}%`,
+                  background: 'linear-gradient(90deg, #FBBF24 0%, #34D399 100%)',
+                }}
+              />
+            </div>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -622,51 +690,81 @@ export function QuranPlaylistSection() {
           {activeDownloadableSurahs.length > 0 && (
             <div
               data-active-playlist-download-bar="true"
-              className="px-3 py-2 rounded-2xl border flex items-center justify-between gap-2"
+              className="px-3 py-2.5 rounded-2xl border space-y-2"
               style={{
                 background: isActivePlaylistFullySaved ? 'rgba(16, 185, 129, 0.16)' : 'rgba(251, 191, 36, 0.12)',
                 borderColor: isActivePlaylistFullySaved ? 'rgba(52, 211, 153, 0.45)' : 'rgba(251, 191, 36, 0.38)',
               }}
             >
-              <div className="min-w-0">
-                <p className="text-[11px] font-black text-white flex items-center gap-1 truncate">
-                  {isActivePlaylistFullySaved ? (
-                    <SavedVaultIcon size={13} color="#34D399" />
-                  ) : (
-                    <DownloadVaultIcon size={13} color="#FBBF24" />
-                  )}
-                  <span className="truncate">
-                    {isActivePlaylistFullySaved
-                      ? 'ذخیره دائمی انجام شد · پخش ۱۰۰٪ آفلاین'
-                      : `ذخیره دائمی این لیست (${toFaDigits(activeSavedCount)} از ${toFaDigits(activeDownloadableSurahs.length)} سوره)`}
-                  </span>
-                </p>
-                <p className="text-[9.5px] truncate" style={{ color: '#A7F3D0' }}>
-                  {playlistSaving.active
-                    ? `در حال دانلود ${
-                        playlistSaving.currentSurah ? getPlaylistTrackLabel(playlistSaving.currentSurah).titleFa : ''
-                      } (${toFaDigits(playlistSaving.done)} از ${toFaDigits(playlistSaving.total)})...`
-                    : isActivePlaylistFullySaved
-                    ? 'همه سوره‌های این پلی‌لیست همیشه بدون اینترنت روی گوشی آماده‌اند'
-                    : 'یک‌بار دانلود کنید تا برای همیشه بدون اینترنت پخش شود'}
-                </p>
-              </div>
-              {!isActivePlaylistFullySaved && (
-                <button
-                  type="button"
-                  data-active-playlist-download-btn="true"
-                  disabled={playlistSaving.active}
-                  onClick={() => void handleSaveActivePlaylistOffline()}
-                  className="px-2.5 py-1.5 rounded-xl text-[10px] font-black shrink-0 flex items-center gap-1 disabled:opacity-60 active:scale-95"
-                  style={{ background: '#FBBF24', color: '#041512' }}
-                >
-                  <DownloadVaultIcon size={12} />
-                  <span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-black text-white flex items-center gap-1 truncate">
+                    {isActivePlaylistFullySaved ? (
+                      <SavedVaultIcon size={13} color="#34D399" />
+                    ) : (
+                      <DownloadVaultIcon size={13} color="#FBBF24" />
+                    )}
+                    <span className="truncate">
+                      {isActivePlaylistFullySaved
+                        ? 'ذخیره دائمی انجام شد · پخش ۱۰۰٪ آفلاین'
+                        : `ذخیره دائمی این لیست (${toFaDigits(activeSavedCount)} از ${toFaDigits(activeDownloadableSurahs.length)} سوره)`}
+                    </span>
+                  </p>
+                  <p className="text-[9.5px] truncate" style={{ color: '#A7F3D0' }}>
                     {playlistSaving.active
-                      ? `${toFaDigits(playlistSaving.done)}/${toFaDigits(playlistSaving.total)}`
-                      : 'دانلود این لیست'}
-                  </span>
-                </button>
+                      ? `در حال دانلود ${
+                          playlistSaving.currentSurah ? getPlaylistTrackLabel(playlistSaving.currentSurah).titleFa : ''
+                        } · ${toFaDigits(playlistSaving.percent)}٪ (${toFaDigits(playlistSaving.done)} از ${toFaDigits(playlistSaving.total)})`
+                      : singleSavingSurah !== null
+                      ? `در حال دانلود ${getPlaylistTrackLabel(singleSavingSurah).titleFa} · ${toFaDigits(singleSavingPercent)}٪`
+                      : isActivePlaylistFullySaved
+                      ? 'همه سوره‌های این پلی‌لیست همیشه بدون اینترنت روی گوشی آماده‌اند'
+                      : 'یک‌بار دانلود کنید تا برای همیشه بدون اینترنت پخش شود'}
+                  </p>
+                </div>
+                {!isActivePlaylistFullySaved && (
+                  <button
+                    type="button"
+                    data-active-playlist-download-btn="true"
+                    disabled={playlistSaving.active || singleSavingSurah !== null}
+                    onClick={() => void handleSaveActivePlaylistOffline()}
+                    className="px-2.5 py-1.5 rounded-xl text-[10px] font-black shrink-0 flex items-center gap-1 disabled:opacity-75 active:scale-95"
+                    style={{ background: '#FBBF24', color: '#041512' }}
+                  >
+                    <DownloadVaultIcon size={12} />
+                    <span>
+                      {playlistSaving.active
+                        ? `${toFaDigits(playlistSaving.percent)}٪`
+                        : singleSavingSurah !== null
+                        ? `${toFaDigits(singleSavingPercent)}٪`
+                        : 'دانلود این لیست'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {(playlistSaving.active || singleSavingSurah !== null) && (
+                <div className="space-y-1" data-playlist-download-progress="true">
+                  <div className="flex items-center justify-between text-[9.5px] font-black" style={{ color: '#FEF08A' }}>
+                    <span>
+                      {playlistSaving.active
+                        ? `پیشرفت کل لیست (${toFaDigits(playlistSaving.done)}/${toFaDigits(playlistSaving.total)})`
+                        : 'پیشرفت دانلود سوره'}
+                    </span>
+                    <span>
+                      {toFaDigits(playlistSaving.active ? playlistSaving.percent : singleSavingPercent)}٪
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.14)' }}>
+                    <div
+                      className="h-full rounded-full transition-[width] duration-200"
+                      style={{
+                        width: `${Math.max(4, Math.min(100, playlistSaving.active ? playlistSaving.percent : singleSavingPercent))}%`,
+                        background: 'linear-gradient(90deg, #FBBF24 0%, #34D399 100%)',
+                      }}
+                    />
+                  </div>
+                </div>
               )}
             </div>
           )}

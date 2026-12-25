@@ -6,6 +6,7 @@ import {
   getOfflineAudioPlayableUrl,
   getWebCachedBlobUrl,
   syncOfflineAudioVault,
+  subscribeDownloadProgress,
   OFFLINE_MEDIA_UPDATED_EVENT,
 } from '@/lib/offlineMediaVault';
 import {
@@ -86,9 +87,26 @@ export async function syncSurahOfflineVault(): Promise<number[]> {
   return getSavedCuratedSurahNumbers();
 }
 
+/**
+ * Iran-verified mirror priority for direct vault downloads:
+ * download.quranicaudio.com (~493ms, CORS=*) & mp3quran.net (~757ms, CORS=*) first,
+ * followed by cdn.alislam.ru (~537ms, native) and cdn.islamic.network (~2149ms, no-CORS).
+ */
+export function prioritizeIranFastDownloadUrls(urls: string[]): string[] {
+  const rank = (u: string): number => {
+    if (u.includes('download.quranicaudio.com')) return 0;
+    if (u.includes('mp3quran.net')) return 1;
+    if (u.includes('cdn.alislam.ru')) return Capacitor.isNativePlatform() ? 2 : 3;
+    if (u.includes('cdn.islamic.network')) return 4;
+    return 2;
+  };
+  return Array.from(new Set(urls.filter(Boolean))).sort((a, b) => rank(a) - rank(b));
+}
+
 export async function downloadSurahToDeviceVault(
   surahNumber: number,
-  reciterId: QuranReciterId = 'afasy'
+  reciterId: QuranReciterId = 'afasy',
+  onPercent?: (percent: number) => void
 ): Promise<{ ok: boolean; error?: string }> {
   const cleanNum = Math.max(1, Math.min(114, Math.floor(surahNumber)));
   const assetId = getSurahVaultAssetId(cleanNum, reciterId);
@@ -100,13 +118,21 @@ export async function downloadSurahToDeviceVault(
         if (blob) hydratedSurahWebBlobs.set(assetId, blob);
       }
     }
+    onPercent?.(100);
     return { ok: true };
   }
 
+  const unsub = onPercent ? subscribeDownloadProgress(assetId, (info) => onPercent(info.percent)) : null;
   const existing = inFlightSurahSaves.get(assetId);
-  if (existing) return existing;
+  if (existing) {
+    try {
+      return await existing;
+    } finally {
+      unsub?.();
+    }
+  }
 
-  const urls = getReciterSurahUrls(reciterId, cleanNum).filter(Boolean);
+  const urls = prioritizeIranFastDownloadUrls(getReciterSurahUrls(reciterId, cleanNum));
 
   const promise = (async (): Promise<{ ok: boolean; error?: string }> => {
     try {
@@ -121,6 +147,7 @@ export async function downloadSurahToDeviceVault(
             const blob = await getWebCachedBlobUrl(res.path || primary);
             if (blob) hydratedSurahWebBlobs.set(assetId, blob);
           }
+          onPercent?.(100);
           return { ok: true };
         }
         lastErr = res.error;
@@ -130,6 +157,7 @@ export async function downloadSurahToDeviceVault(
       return { ok: false, error: 'ذخیره‌سازی صوت روی گوشی انجام نشد.' };
     } finally {
       inFlightSurahSaves.delete(assetId);
+      unsub?.();
     }
   })();
 
@@ -140,7 +168,13 @@ export async function downloadSurahToDeviceVault(
 export async function downloadPlaylistSurahsToVault(
   surahNumbers: number[],
   reciterId: QuranReciterId = 'afasy',
-  onProgress?: (done: number, total: number, currentSurah: number) => void
+  onProgress?: (
+    done: number,
+    total: number,
+    currentSurah: number,
+    overallPercent?: number,
+    currentFilePercent?: number
+  ) => void
 ): Promise<{ saved: number; failed: number; total: number }> {
   const uniqueSurahs: number[] = [];
   const seen = new Set<number>();
@@ -156,18 +190,30 @@ export async function downloadPlaylistSurahsToVault(
   let failed = 0;
   for (let i = 0; i < total; i++) {
     const num = uniqueSurahs[i];
-    onProgress?.(i, total, num);
-    const res = await downloadSurahToDeviceVault(num, reciterId);
+    const basePct = total > 0 ? Math.round((i / total) * 100) : 0;
+    onProgress?.(i, total, num, basePct, 0);
+    const res = await downloadSurahToDeviceVault(num, reciterId, (filePct) => {
+      const clampedFile = Math.max(0, Math.min(100, Math.round(filePct)));
+      const overall = total > 0 ? Math.min(100, Math.round(((i + clampedFile / 100) / total) * 100)) : clampedFile;
+      onProgress?.(i, total, num, overall, clampedFile);
+    });
     if (res.ok) saved += 1;
     else failed += 1;
-    onProgress?.(i + 1, total, num);
+    const afterPct = total > 0 ? Math.min(100, Math.round(((i + 1) / total) * 100)) : 100;
+    onProgress?.(i + 1, total, num, afterPct, 100);
   }
   return { saved, failed, total };
 }
 
 export async function downloadAllCuratedSurahsToVault(
   reciterId: QuranReciterId = 'afasy',
-  onProgress?: (done: number, total: number, currentSurah: number) => void
+  onProgress?: (
+    done: number,
+    total: number,
+    currentSurah: number,
+    overallPercent?: number,
+    currentFilePercent?: number
+  ) => void
 ): Promise<{ saved: number; failed: number; total: number }> {
   return downloadPlaylistSurahsToVault([...CURATED_PLAYLIST_SURAH_NUMBERS], reciterId, onProgress);
 }

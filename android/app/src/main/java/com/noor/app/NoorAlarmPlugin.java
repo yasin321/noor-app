@@ -996,11 +996,11 @@ public class NoorAlarmPlugin extends Plugin {
             File dir = getOfflineVaultDir(isImage);
             String ext = detectAssetExtension(primaryUrl.trim(), isImage);
             File outFile = new File(dir, assetId + ext);
-            boolean ok = downloadFileUrlAtomic(primaryUrl.trim(), outFile);
+            boolean ok = downloadFileUrlAtomic(primaryUrl.trim(), outFile, assetId);
             if (!ok && fallbackUrl != null && !fallbackUrl.trim().isEmpty() && !fallbackUrl.trim().equals(primaryUrl.trim())) {
                 String fbExt = detectAssetExtension(fallbackUrl.trim(), isImage);
                 outFile = new File(dir, assetId + fbExt);
-                ok = downloadFileUrlAtomic(fallbackUrl.trim(), outFile);
+                ok = downloadFileUrlAtomic(fallbackUrl.trim(), outFile, assetId);
             }
             JSObject ret = new JSObject();
             ret.put("downloaded", ok);
@@ -1014,7 +1014,23 @@ public class NoorAlarmPlugin extends Plugin {
         }).start();
     }
 
+    private void emitDownloadProgress(String assetId, int percent, long receivedBytes, long totalBytes) {
+        if (assetId == null || assetId.isEmpty()) return;
+        try {
+            JSObject prog = new JSObject();
+            prog.put("assetId", assetId);
+            prog.put("percent", Math.max(0, Math.min(100, percent)));
+            prog.put("receivedBytes", receivedBytes);
+            prog.put("totalBytes", totalBytes);
+            notifyListeners("downloadProgress", prog);
+        } catch (Exception ignored) {}
+    }
+
     private boolean downloadFileUrlAtomic(String urlStr, File dest) {
+        return downloadFileUrlAtomic(urlStr, dest, null);
+    }
+
+    private boolean downloadFileUrlAtomic(String urlStr, File dest, String progressAssetId) {
         File parent = dest.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         File tmpFile = new File(parent, dest.getName() + ".tmp");
@@ -1027,16 +1043,18 @@ public class NoorAlarmPlugin extends Plugin {
         FileOutputStream fos = null;
         boolean success = false;
         try {
+            emitDownloadProgress(progressAssetId, 1, 0L, -1L);
             String currentUrl = urlStr;
             int redirects = 0;
             while (redirects < 5) {
                 URL url = new URL(currentUrl);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(60000);
-                conn.setRequestProperty("User-Agent", "NoorApp-Android/3.0");
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(45000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36");
                 conn.setRequestProperty("Accept", "*/*");
+                conn.setRequestProperty("Accept-Encoding", "identity");
                 conn.connect();
                 int code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_MOVED_PERM
@@ -1076,9 +1094,25 @@ public class NoorAlarmPlugin extends Plugin {
             byte[] buf = new byte[16384];
             int len;
             long totalWritten = 0L;
+            int lastPct = 1;
+            long lastEmitMs = android.os.SystemClock.elapsedRealtime();
             while ((len = is.read(buf)) > 0) {
                 fos.write(buf, 0, len);
                 totalWritten += len;
+                if (progressAssetId != null) {
+                    int pct;
+                    if (expectedLen > 0L) {
+                        pct = (int) Math.min(99L, Math.max(1L, (totalWritten * 100L) / expectedLen));
+                    } else {
+                        pct = (int) Math.min(92L, Math.max(2L, 10L + (totalWritten / 32768L)));
+                    }
+                    long nowMs = android.os.SystemClock.elapsedRealtime();
+                    if (pct >= lastPct + 2 || (nowMs - lastEmitMs) >= 180L) {
+                        lastPct = pct;
+                        lastEmitMs = nowMs;
+                        emitDownloadProgress(progressAssetId, pct, totalWritten, expectedLen);
+                    }
+                }
             }
             fos.flush();
             try {
@@ -1097,6 +1131,7 @@ public class NoorAlarmPlugin extends Plugin {
                 dest.delete();
             }
             if (tmpFile.renameTo(dest) && dest.exists() && dest.length() > 1024L) {
+                emitDownloadProgress(progressAssetId, 100, totalWritten, expectedLen > 0L ? expectedLen : totalWritten);
                 success = true;
                 return true;
             }

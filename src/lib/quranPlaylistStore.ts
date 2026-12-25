@@ -203,8 +203,8 @@ export const QURAN_RECITERS: QuranReciterOption[] = [
       return [
         `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
         `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
-        `https://server6.mp3quran.net/qtm/${p}.mp3`,
         `https://server8.mp3quran.net/afs/${p}.mp3`,
+        `https://cdn.alislam.ru/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
       ];
     },
   },
@@ -229,8 +229,8 @@ export const QURAN_RECITERS: QuranReciterOption[] = [
       const n = Number(p);
       return [
         `https://server10.mp3quran.net/minsh/${p}.mp3`,
+        `https://download.quranicaudio.com/quran/muhammad_siddeeq_al-minshaawee/${p}.mp3`,
         `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
-        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
       ];
     },
   },
@@ -242,8 +242,8 @@ export const QURAN_RECITERS: QuranReciterOption[] = [
       const n = Number(p);
       return [
         `https://server7.mp3quran.net/basit/${p}.mp3`,
+        `https://download.quranicaudio.com/quran/abdul_basit_murattal/${p}.mp3`,
         `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
-        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
       ];
     },
   },
@@ -255,8 +255,8 @@ export const QURAN_RECITERS: QuranReciterOption[] = [
       const n = Number(p);
       return [
         `https://server13.mp3quran.net/husr/${p}.mp3`,
+        `https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/${p}.mp3`,
         `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
-        `https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee/${p}.mp3`,
       ];
     },
   },
