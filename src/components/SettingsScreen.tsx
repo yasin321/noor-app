@@ -3154,24 +3154,34 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         className="rounded-[28px] relative overflow-hidden border shadow-xl"
         style={{
           background:
-            'radial-gradient(ellipse 90% 65% at 18% 14%, rgba(20, 128, 108, 0.34) 0%, transparent 62%), radial-gradient(ellipse 75% 60% at 85% 88%, rgba(212, 168, 83, 0.16) 0%, transparent 62%), linear-gradient(162deg, #041915 0%, #06211B 48%, #03120F 100%)',
-          borderColor: 'rgba(232, 198, 122, 0.38)',
-          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(254, 240, 138, 0.18)',
+            'radial-gradient(ellipse 95% 68% at 18% 14%, rgba(20, 138, 118, 0.36) 0%, transparent 62%), radial-gradient(ellipse 80% 60% at 86% 86%, rgba(212, 168, 83, 0.16) 0%, transparent 64%), linear-gradient(162deg, #031512 0%, #051F1A 48%, #020E0C 100%)',
+          borderColor: 'rgba(232, 198, 122, 0.4)',
+          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(254, 240, 138, 0.2)',
         }}
       >
-        {/* لایه ۱ و ۲ و ۳: کهکشان راه‌شیری، کاشی‌کاری هندسی حرم و معماری گنبد و مناره (تمام‌برداری بدون حجم اضافه) */}
+        {/* لایه ۱، ۲، ۳ و ۵: کهکشان راه‌شیری زنده، ستاره‌های چشمک‌زن، کاشی‌کاری حرم، سیلوئت لطیف حرم و قاب محرابی */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 360 270"
+          viewBox="0 0 360 280"
           preserveAspectRatio="xMidYMid slice"
           className="absolute inset-0 w-full h-full pointer-events-none select-none"
         >
           <defs>
-            <linearGradient id="saharMilkyWay" x1="0%" y1="15%" x2="100%" y2="85%">
-              <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0" />
-              <stop offset="32%" stopColor="#14B8A6" stopOpacity="0.16" />
-              <stop offset="56%" stopColor="#FDE68A" stopOpacity="0.11" />
+            <filter id="saharNebulaBlur" x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="14" />
+            </filter>
+            <linearGradient id="saharMilkyWayOuter" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stopColor="#0D9488" stopOpacity="0" />
+              <stop offset="26%" stopColor="#2DD4BF" stopOpacity="0.26" />
+              <stop offset="52%" stopColor="#99F6E4" stopOpacity="0.22" />
+              <stop offset="76%" stopColor="#FDE68A" stopOpacity="0.18" />
               <stop offset="100%" stopColor="#0F766E" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="saharMilkyWayCore" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stopColor="#FEF3C7" stopOpacity="0" />
+              <stop offset="38%" stopColor="#FEF3C7" stopOpacity="0.24" />
+              <stop offset="62%" stopColor="#5EEAD4" stopOpacity="0.26" />
+              <stop offset="100%" stopColor="#FEF3C7" stopOpacity="0" />
             </linearGradient>
             <pattern id="saharShrineTile" width="36" height="36" patternUnits="userSpaceOnUse">
               <path
@@ -3179,102 +3189,181 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
                 fill="none"
                 stroke="#E7C873"
                 strokeWidth="0.65"
-                strokeOpacity="0.32"
+                strokeOpacity="0.26"
               />
               <path
                 d="M0 0 L9 9 M36 0 L27 9 M0 36 L9 27 M36 36 L27 27"
                 stroke="#2DD4BF"
                 strokeWidth="0.55"
-                strokeOpacity="0.28"
+                strokeOpacity="0.22"
               />
-              <circle cx="18" cy="18" r="2.2" fill="none" stroke="#FDE68A" strokeWidth="0.5" strokeOpacity="0.35" />
+              <circle cx="18" cy="18" r="2.2" fill="none" stroke="#FDE68A" strokeWidth="0.5" strokeOpacity="0.3" />
             </pattern>
-            <radialGradient id="saharTileFade" cx="50%" cy="54%" r="62%">
-              <stop offset="0%" stopColor="#000" stopOpacity="0.12" />
-              <stop offset="62%" stopColor="#000" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#fff" stopOpacity="0.95" />
+            <radialGradient id="saharTileFade" cx="50%" cy="54%" r="64%">
+              <stop offset="0%" stopColor="#000" stopOpacity="0.06" />
+              <stop offset="65%" stopColor="#000" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0.88" />
             </radialGradient>
             <mask id="saharTileMask">
-              <rect width="360" height="270" fill="url(#saharTileFade)" />
+              <rect width="360" height="280" fill="url(#saharTileFade)" />
             </mask>
             <linearGradient id="saharDomeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.24" />
-              <stop offset="45%" stopColor="#14B8A6" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#041915" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.3" />
+              <stop offset="45%" stopColor="#14B8A6" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#031512" stopOpacity="0.02" />
             </linearGradient>
             <linearGradient id="saharGoldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.72" />
-              <stop offset="50%" stopColor="#D4A853" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="#FDE68A" stopOpacity="0.62" />
+              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.74" />
+              <stop offset="50%" stopColor="#D4A853" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#FDE68A" stopOpacity="0.64" />
             </linearGradient>
           </defs>
 
-          {/* کهکشان راه‌شیری و ستارگان آرام */}
-          <ellipse cx="165" cy="92" rx="195" ry="52" transform="rotate(-14 165 92)" fill="url(#saharMilkyWay)" />
-          <g fill="#FEF3C7">
-            <circle cx="38" cy="36" r="1.1" opacity="0.7" />
-            <circle cx="72" cy="24" r="0.8" opacity="0.55" />
-            <circle cx="106" cy="48" r="1.2" opacity="0.5" />
-            <circle cx="248" cy="34" r="0.9" opacity="0.65" />
-            <circle cx="294" cy="46" r="1.3" opacity="0.6" />
-            <circle cx="324" cy="28" r="0.8" opacity="0.5" />
-            <circle cx="52" cy="84" r="0.7" opacity="0.45" />
-            <circle cx="312" cy="96" r="0.9" opacity="0.4" />
-            <circle cx="212" cy="22" r="0.7" opacity="0.55" />
+          {/* لایه ۱: نوار کهکشان راه‌شیری (سحابی دولایه + غبار ستارگان در امتداد مورب) */}
+          <g data-sahar-milkyway="true">
+            <ellipse
+              cx="182"
+              cy="96"
+              rx="225"
+              ry="48"
+              transform="rotate(-17 182 96)"
+              fill="url(#saharMilkyWayOuter)"
+              filter="url(#saharNebulaBlur)"
+            />
+            <ellipse
+              cx="188"
+              cy="94"
+              rx="185"
+              ry="20"
+              transform="rotate(-17 188 94)"
+              fill="url(#saharMilkyWayCore)"
+              filter="url(#saharNebulaBlur)"
+            />
+            {/* غبار ریز و متراکم کهکشان راه‌شیری */}
+            <g fill="#E6FFFA" opacity="0.52">
+              <circle cx="24" cy="146" r="0.7" />
+              <circle cx="42" cy="136" r="0.8" />
+              <circle cx="58" cy="128" r="0.6" />
+              <circle cx="71" cy="134" r="0.75" />
+              <circle cx="88" cy="120" r="0.85" />
+              <circle cx="104" cy="115" r="0.65" />
+              <circle cx="118" cy="108" r="0.9" />
+              <circle cx="131" cy="116" r="0.6" />
+              <circle cx="145" cy="102" r="0.8" />
+              <circle cx="158" cy="96" r="0.65" />
+              <circle cx="174" cy="90" r="0.95" />
+              <circle cx="192" cy="86" r="0.7" />
+              <circle cx="206" cy="92" r="0.6" />
+              <circle cx="222" cy="78" r="0.85" />
+              <circle cx="238" cy="72" r="0.75" />
+              <circle cx="252" cy="80" r="0.65" />
+              <circle cx="268" cy="64" r="0.9" />
+              <circle cx="284" cy="58" r="0.7" />
+              <circle cx="298" cy="66" r="0.6" />
+              <circle cx="314" cy="52" r="0.85" />
+              <circle cx="332" cy="44" r="0.75" />
+              <circle cx="346" cy="38" r="0.65" />
+            </g>
           </g>
 
-          {/* کاشی‌کاری هندسی حرم در پس‌زمینه و حاشیه */}
-          <rect width="360" height="270" fill="url(#saharShrineTile)" mask="url(#saharTileMask)" opacity="0.75" />
+          {/* ستاره‌های چشمک‌زن در ۳ ریتم مستقل */}
+          <g fill="#FEF9C3" className="sahar-twinkle-a">
+            <circle cx="34" cy="34" r="1.25" />
+            <circle cx="96" cy="52" r="1.35" />
+            <circle cx="164" cy="40" r="1.1" />
+            <circle cx="242" cy="36" r="1.3" />
+            <circle cx="318" cy="48" r="1.4" />
+            <circle cx="64" cy="118" r="1.15" />
+            <circle cx="296" cy="106" r="1.2" />
+          </g>
+          <g fill="#A7F3D0" className="sahar-twinkle-b">
+            <circle cx="76" cy="28" r="1.1" />
+            <circle cx="134" cy="64" r="1.2" />
+            <circle cx="214" cy="24" r="1.15" />
+            <circle cx="274" cy="78" r="1.25" />
+            <circle cx="336" cy="74" r="1.1" />
+            <circle cx="44" cy="86" r="1.05" />
+            <circle cx="228" cy="112" r="1.15" />
+          </g>
+          <g fill="#FDE68A" className="sahar-twinkle-c">
+            <circle cx="114" cy="32" r="1.0" />
+            <circle cx="194" cy="58" r="1.2" />
+            <circle cx="262" cy="48" r="1.1" />
+            <circle cx="304" cy="28" r="1.25" />
+            <circle cx="84" cy="96" r="1.05" />
+            <circle cx="326" cy="126" r="1.1" />
+          </g>
+
+          {/* ستاره‌های چهارپرِ درخشان (Glint Stars) */}
+          <g fill="#FFFBEB" className="sahar-star-glint">
+            <path d="M108 66 L109.2 69.2 L112.5 70.5 L109.2 71.8 L108 75 L106.8 71.8 L103.5 70.5 L106.8 69.2 Z" />
+            <path d="M278 46 L279.1 48.9 L282 50 L279.1 51.1 L278 54 L276.9 51.1 L274 50 L276.9 48.9 Z" />
+            <path d="M322 86 L322.9 88.4 L325.3 89.3 L322.9 90.2 L322 92.6 L321.1 90.2 L318.7 89.3 L321.1 88.4 Z" />
+            <path d="M46 112 L46.9 114.3 L49.2 115.2 L46.9 116.1 L46 118.4 L45.1 116.1 L42.8 115.2 L45.1 114.3 Z" />
+          </g>
+
+          {/* لایه ۲: کاشی‌کاری هندسی حرم در حاشیه */}
+          <rect width="360" height="280" fill="url(#saharShrineTile)" mask="url(#saharTileMask)" opacity="0.68" />
 
           {/* هلال ماه در آسمان چپ بالا */}
           <path
             d="M54 34 A11 11 0 1 0 65 49 A8.8 8.8 0 1 1 54 34 Z"
             fill="#FDE68A"
-            opacity="0.72"
+            opacity="0.78"
           />
 
-          {/* سیلوئت معماری گنبد، مناره و رواق حرم در افق پایین */}
-          <g opacity="0.82">
+          {/* لایه ۳: سیلوئت لطیف و کمرنگ‌تر گنبد و مناره‌های حرم در افق پایین */}
+          <g data-sahar-shrine-layer="true" opacity="0.34">
             {/* مناره چپ */}
-            <path d="M52 270 L52 156 L58 148 L64 156 L64 270 Z" fill="url(#saharDomeGrad)" />
-            <rect x="49" y="164" width="18" height="3.5" rx="1" fill="#FDE68A" opacity="0.28" />
-            <line x1="58" y1="139" x2="58" y2="148" stroke="#FDE68A" strokeWidth="1" opacity="0.5" />
+            <path d="M52 280 L52 164 L58 156 L64 164 L64 280 Z" fill="url(#saharDomeGrad)" />
+            <rect x="49" y="172" width="18" height="3.2" rx="1" fill="#FDE68A" opacity="0.28" />
+            <line x1="58" y1="147" x2="58" y2="156" stroke="#FDE68A" strokeWidth="1" opacity="0.48" />
             {/* مناره راست */}
-            <path d="M296 270 L296 164 L301 157 L306 164 L306 270 Z" fill="url(#saharDomeGrad)" />
-            <rect x="293" y="171" width="16" height="3" rx="1" fill="#FDE68A" opacity="0.24" />
-            <line x1="301" y1="149" x2="301" y2="157" stroke="#FDE68A" strokeWidth="1" opacity="0.45" />
+            <path d="M296 280 L296 172 L301 165 L306 172 L306 280 Z" fill="url(#saharDomeGrad)" />
+            <rect x="293" y="179" width="16" height="2.8" rx="1" fill="#FDE68A" opacity="0.24" />
+            <line x1="301" y1="157" x2="301" y2="165" stroke="#FDE68A" strokeWidth="1" opacity="0.44" />
             {/* گنبد مرکزی */}
             <path
-              d="M126 270 L126 220 C126 184 152 162 180 144 C208 162 234 184 234 220 L234 270 Z"
+              d="M126 280 L126 226 C126 190 152 168 180 150 C208 168 234 190 234 226 L234 280 Z"
               fill="url(#saharDomeGrad)"
             />
-            <line x1="180" y1="130" x2="180" y2="145" stroke="#FDE68A" strokeWidth="1.2" opacity="0.55" />
-            <circle cx="180" cy="136" r="2.2" fill="#FDE68A" opacity="0.55" />
-            {/* خط طلایی ظریف قوس گنبد */}
+            <line x1="180" y1="136" x2="180" y2="151" stroke="#FDE68A" strokeWidth="1.1" opacity="0.52" />
+            <circle cx="180" cy="142" r="2" fill="#FDE68A" opacity="0.52" />
             <path
-              d="M128 218 C128 184 153 163 180 145 C207 163 232 184 232 218"
+              d="M128 224 C128 190 153 169 180 151 C207 169 232 190 232 224"
               fill="none"
               stroke="url(#saharGoldStroke)"
-              strokeWidth="0.9"
-              opacity="0.55"
+              strokeWidth="0.85"
+              opacity="0.5"
             />
           </g>
 
           {/* لایه ۵: قاب دوخطه محرابی طلایی */}
           <path
-            d="M24 258 L336 258 Q348 258 348 246 L348 34 Q348 22 336 22 L226 22 Q204 22 194 12 L180 4 L166 12 Q156 22 134 22 L24 22 Q12 22 12 34 L12 246 Q12 258 24 258 Z"
+            d="M24 268 L336 268 Q348 268 348 256 L348 34 Q348 22 336 22 L226 22 Q204 22 194 12 L180 4 L166 12 Q156 22 134 22 L24 22 Q12 22 12 34 L12 256 Q12 268 24 268 Z"
             fill="none"
             stroke="url(#saharGoldStroke)"
             strokeWidth="1.05"
           />
           <path
-            d="M28 253 L332 253 Q343 253 343 242 L343 38 Q343 27 332 27 L224 27 Q204 27 193 17 L180 9.5 L167 17 Q156 27 136 27 L28 27 Q17 27 17 38 L17 242 Q17 253 28 253 Z"
+            d="M28 263 L332 263 Q343 263 343 252 L343 38 Q343 27 332 27 L224 27 Q204 27 193 17 L180 9.5 L167 17 Q156 27 136 27 L28 27 Q17 27 17 38 L17 252 Q17 263 28 263 Z"
             fill="none"
             stroke="#E7C873"
             strokeOpacity="0.26"
             strokeWidth="0.65"
           />
         </svg>
+
+        {/* ستاره‌های دنباله‌دار متحرک (GPU-accelerated برای اندروید ۸ تا ۱۶) */}
+        <div
+          aria-hidden="true"
+          dir="ltr"
+          data-sahar-shooting-stars="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <span className="sahar-shooting-star sahar-shooting-star-1" />
+          <span className="sahar-shooting-star sahar-shooting-star-2" />
+        </div>
 
         {/* لایه ۴: هالهٔ برق‌زننده ورق طلا */}
         <div
