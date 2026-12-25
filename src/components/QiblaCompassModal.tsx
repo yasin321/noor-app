@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useState, useEffect, useRef } from 'react';
 import { Compass, X, Navigation, CheckCircle2 } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
@@ -92,7 +93,7 @@ export function QiblaCompassModal({ cityName, lat, lng, onClose }: Props) {
   const relativeRotation = smoothHeading !== null ? (qiblaAngle - smoothHeading + 360) % 360 : qiblaAngle;
   const isAligned = smoothHeading !== null && (relativeRotation <= 7 || relativeRotation >= 353);
 
-  return (
+  const modalPortalNode = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-5 animate-fade-in"
       style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(6px)' }}
@@ -187,4 +188,5 @@ export function QiblaCompassModal({ cityName, lat, lng, onClose }: Props) {
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(modalPortalNode, document.body) : modalPortalNode;
 }

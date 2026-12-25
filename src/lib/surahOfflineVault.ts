@@ -205,10 +205,17 @@ export async function hydrateAndCacheAyahUrl(remoteUrl: string): Promise<void> {
     const cache = await window.caches.open(AYAH_CACHE_NAME);
     let match = await cache.match(remoteUrl);
     if (!match && navigator.onLine !== false) {
-      const res = await fetch(remoteUrl, { mode: 'cors' });
-      if (res.ok) {
-        await cache.put(remoteUrl, res.clone());
-        match = res;
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? window.setTimeout(() => controller.abort(), 25_000) : null;
+      try {
+        const res = await fetch(remoteUrl, { mode: 'cors', signal: controller?.signal });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && !ct.includes('text/html') && !ct.includes('application/xhtml')) {
+          await cache.put(remoteUrl, res.clone());
+          match = res;
+        }
+      } finally {
+        if (timer !== null) window.clearTimeout(timer);
       }
     }
     if (match) {
