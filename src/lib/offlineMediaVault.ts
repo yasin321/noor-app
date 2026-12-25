@@ -2,6 +2,13 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type OfflineAssetCategory = 'audio' | 'image';
 
+export interface DownloadProgressInfo {
+  assetId: string;
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+}
+
 export interface NativeOfflineAssetBridge {
   downloadAdhanAudio(opts: {
     adhanId: string;
@@ -18,6 +25,10 @@ export interface NativeOfflineAssetBridge {
   listOfflineAssets(opts?: {
     category?: OfflineAssetCategory;
   }): Promise<{ ids: string[]; paths?: Record<string, string> }>;
+  addListener?(
+    eventName: 'downloadProgress',
+    listenerFunc: (event: DownloadProgressInfo) => void
+  ): Promise<{ remove: () => Promise<void> }>;
 }
 
 const NativeOfflinePlugin = registerPlugin<NativeOfflineAssetBridge>('NoorAlarm');
@@ -28,6 +39,58 @@ export const OFFLINE_MEDIA_UPDATED_EVENT = 'noor-offline-media-updated';
 const WEB_OFFLINE_CACHE_NAME = 'noor-ota-offline-v1';
 
 const inFlightDownloads = new Map<string, Promise<{ ok: boolean; path?: string; error?: string }>>();
+const progressSubscribers = new Map<string, Set<(info: DownloadProgressInfo) => void>>();
+let nativeProgressBridgeAttached = false;
+
+function dispatchProgress(info: DownloadProgressInfo): void {
+  const cleanId = sanitizeOfflineAssetId(info.assetId);
+  const clamped: DownloadProgressInfo = {
+    assetId: cleanId,
+    percent: Math.max(0, Math.min(100, Math.round(Number(info.percent) || 0))),
+    receivedBytes: Number(info.receivedBytes) || 0,
+    totalBytes: Number(info.totalBytes) || -1,
+  };
+  const set = progressSubscribers.get(cleanId);
+  if (set) {
+    set.forEach((cb) => {
+      try { cb(clamped); } catch {}
+    });
+  }
+}
+
+function ensureNativeProgressBridge(): void {
+  if (nativeProgressBridgeAttached || !Capacitor.isNativePlatform()) return;
+  nativeProgressBridgeAttached = true;
+  try {
+    void NativeOfflinePlugin.addListener?.('downloadProgress', (ev) => {
+      if (ev && typeof ev.assetId === 'string') {
+        dispatchProgress(ev);
+      }
+    });
+  } catch {
+    nativeProgressBridgeAttached = false;
+  }
+}
+
+export function subscribeDownloadProgress(
+  assetId: string,
+  callback: (info: DownloadProgressInfo) => void
+): () => void {
+  const cleanId = sanitizeOfflineAssetId(assetId);
+  ensureNativeProgressBridge();
+  let set = progressSubscribers.get(cleanId);
+  if (!set) {
+    set = new Set();
+    progressSubscribers.set(cleanId, set);
+  }
+  set.add(callback);
+  return () => {
+    const cur = progressSubscribers.get(cleanId);
+    if (!cur) return;
+    cur.delete(callback);
+    if (cur.size === 0) progressSubscribers.delete(cleanId);
+  };
+}
 
 export function sanitizeOfflineAssetId(rawId: string): string {
   return String(rawId || '')
@@ -108,13 +171,22 @@ export function resolveOfflineImageUrl(assetId: string, remoteUrl: string): stri
   return Capacitor.convertFileSrc(localPath);
 }
 
-async function cacheUrlInWebStorage(url: string): Promise<boolean> {
+async function cacheUrlInWebStorage(
+  url: string,
+  assetIdForProgress?: string,
+  onProgress?: (info: DownloadProgressInfo) => void
+): Promise<boolean> {
   if (typeof window === 'undefined' || !url || !/^https?:\/\//i.test(url)) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     if ('caches' in window) {
       try {
         const cache = await window.caches.open(WEB_OFFLINE_CACHE_NAME);
         const matched = await cache.match(url);
+        if (matched) {
+          const info: DownloadProgressInfo = { assetId: assetIdForProgress || '', percent: 100, receivedBytes: 0, totalBytes: 0 };
+          onProgress?.(info);
+          if (assetIdForProgress) dispatchProgress(info);
+        }
         return Boolean(matched);
       } catch {
         return false;
@@ -123,21 +195,88 @@ async function cacheUrlInWebStorage(url: string): Promise<boolean> {
     return false;
   }
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? window.setTimeout(() => controller.abort(), 45000) : null;
+  let stallTimer: number | null = null;
+  const resetStallTimer = () => {
+    if (!controller) return;
+    if (stallTimer !== null) window.clearTimeout(stallTimer);
+    stallTimer = window.setTimeout(() => controller.abort(), 25_000);
+  };
+  resetStallTimer();
   try {
     const res = await fetch(url, { mode: 'cors', signal: controller?.signal });
     if (!res.ok) return false;
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     if (ct.includes('text/html') || ct.includes('application/xhtml')) return false;
+
+    const clHeader = res.headers.get('content-length');
+    const totalBytes = clHeader ? Number(clHeader) || -1 : -1;
+    const reader = res.body && typeof res.body.getReader === 'function' ? res.body.getReader() : null;
+
+    if (reader) {
+      const chunks: Uint8Array[] = [];
+      let receivedBytes = 0;
+      let lastPct = 1;
+      const emit = (pct: number) => {
+        const info: DownloadProgressInfo = {
+          assetId: assetIdForProgress || '',
+          percent: pct,
+          receivedBytes,
+          totalBytes,
+        };
+        onProgress?.(info);
+        if (assetIdForProgress) dispatchProgress(info);
+      };
+      emit(1);
+      while (true) {
+        resetStallTimer();
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          chunks.push(value);
+          receivedBytes += value.byteLength;
+          const pct =
+            totalBytes > 0
+              ? Math.min(99, Math.max(1, Math.round((receivedBytes / totalBytes) * 100)))
+              : Math.min(92, Math.max(2, Math.round(10 + receivedBytes / 32768)));
+          if (pct >= lastPct + 2) {
+            lastPct = pct;
+            emit(pct);
+          }
+        }
+      }
+      if (receivedBytes <= 512) return false;
+      const blob = new Blob(chunks as BlobPart[], { type: ct || 'audio/mpeg' });
+      if ('caches' in window) {
+        const cache = await window.caches.open(WEB_OFFLINE_CACHE_NAME);
+        await cache.put(
+          url,
+          new Response(blob, {
+            status: 200,
+            headers: { 'Content-Type': ct || 'audio/mpeg', 'Content-Length': String(blob.size) },
+          })
+        );
+      }
+      emit(100);
+      return true;
+    }
+
     if ('caches' in window) {
       const cache = await window.caches.open(WEB_OFFLINE_CACHE_NAME);
       await cache.put(url, res.clone());
     }
+    const doneInfo: DownloadProgressInfo = {
+      assetId: assetIdForProgress || '',
+      percent: 100,
+      receivedBytes: totalBytes > 0 ? totalBytes : 0,
+      totalBytes,
+    };
+    onProgress?.(doneInfo);
+    if (assetIdForProgress) dispatchProgress(doneInfo);
     return true;
   } catch {
     return false;
   } finally {
-    if (timeoutId !== null) window.clearTimeout(timeoutId);
+    if (stallTimer !== null) window.clearTimeout(stallTimer);
   }
 }
 
@@ -212,22 +351,34 @@ export async function syncOfflineImageVault(): Promise<{
 export async function downloadAudioToVault(
   assetId: string,
   audioUrl: string,
-  fallbackUrl = ''
+  fallbackUrl = '',
+  onProgress?: (info: DownloadProgressInfo) => void
 ): Promise<{ ok: boolean; path?: string; error?: string }> {
   const cleanId = sanitizeOfflineAssetId(assetId);
   if (!cleanId || !audioUrl) {
     return { ok: false, error: 'نشانی فایل صوتی معتبر نیست.' };
   }
 
+  const unsub = onProgress ? subscribeDownloadProgress(cleanId, onProgress) : null;
   const dedupeKey = `audio:${cleanId}`;
   const existingTask = inFlightDownloads.get(dedupeKey);
-  if (existingTask) return existingTask;
+  if (existingTask) {
+    try {
+      return await existingTask;
+    } finally {
+      unsub?.();
+    }
+  }
 
   const task = (async (): Promise<{ ok: boolean; path?: string; error?: string }> => {
     if (Capacitor.isNativePlatform()) {
+      ensureNativeProgressBridge();
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         const existingPath = getOfflineAudioPath(cleanId);
-        if (existingPath) return { ok: true, path: existingPath };
+        if (existingPath) {
+          dispatchProgress({ assetId: cleanId, percent: 100, receivedBytes: 0, totalBytes: 0 });
+          return { ok: true, path: existingPath };
+        }
         return {
           ok: false,
           error: 'اینترنت گوشی قطع است؛ برای دانلود و ذخیره آفلاین این نوا یک‌بار آنلاین شوید.',
@@ -240,6 +391,12 @@ export async function downloadAudioToVault(
           fallbackUrl,
         });
         if (res?.downloaded && res.path) {
+          dispatchProgress({
+            assetId: cleanId,
+            percent: 100,
+            receivedBytes: res.sizeBytes || 0,
+            totalBytes: res.sizeBytes || 0,
+          });
           const map = readPathMap(OFFLINE_AUDIO_PATHS_KEY);
           map[cleanId] = res.path;
           if (assetId !== cleanId) map[assetId] = res.path;
@@ -260,9 +417,9 @@ export async function downloadAudioToVault(
     }
 
     // محیط وب / PWA
-    const cached = await cacheUrlInWebStorage(audioUrl);
+    const cached = await cacheUrlInWebStorage(audioUrl, cleanId);
     if (!cached && fallbackUrl) {
-      const fbCached = await cacheUrlInWebStorage(fallbackUrl);
+      const fbCached = await cacheUrlInWebStorage(fallbackUrl, cleanId);
       if (fbCached) {
         const map = readPathMap(OFFLINE_AUDIO_PATHS_KEY);
         map[cleanId] = fallbackUrl;
@@ -289,6 +446,7 @@ export async function downloadAudioToVault(
     return await task;
   } finally {
     inFlightDownloads.delete(dedupeKey);
+    unsub?.();
   }
 }
 

@@ -3148,73 +3148,248 @@ export function SettingsScreen({ onExitGuest }: { onExitGuest?: () => void }) {
         </div>
       </div>
 
-      {/* کارت درباره «وقت سحر» + بیت حافظ و امضای استودیو یاسین */}
+      {/* کارت امضای ۶لایه «درباره وقت سحر» — کهکشان، کاشی‌کاری حرم، گنبد و مناره، هاله ورق طلا، بیت حافظ و امضای یاسین */}
       <section
         data-about-sahar-card="true"
-        className="rounded-3xl p-4 border relative overflow-hidden space-y-3"
+        className="rounded-[28px] relative overflow-hidden border shadow-xl"
         style={{
-          background: `linear-gradient(155deg, color-mix(in srgb, ${theme.primary} 12%, ${theme.surface}) 0%, color-mix(in srgb, ${theme.accent} 7%, ${theme.surface}) 60%, ${theme.surface} 100%)`,
-          borderColor: `color-mix(in srgb, ${theme.accent} 32%, ${theme.border})`,
+          background:
+            'radial-gradient(ellipse 90% 65% at 18% 14%, rgba(20, 128, 108, 0.34) 0%, transparent 62%), radial-gradient(ellipse 75% 60% at 85% 88%, rgba(212, 168, 83, 0.16) 0%, transparent 62%), linear-gradient(162deg, #041915 0%, #06211B 48%, #03120F 100%)',
+          borderColor: 'rgba(232, 198, 122, 0.38)',
+          boxShadow: '0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(254, 240, 138, 0.18)',
         }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-black text-app">
-              {dir === 'rtl' ? 'درباره «وقت سحر»' : 'About Sahar Time'}
-            </h3>
-            <p className="text-[11px] font-bold mt-0.5" style={{ color: theme.accent }}>
-              {dir === 'rtl' ? 'ساخته‌شده با عشق در استودیو یاسین' : 'Crafted with care by Yasin Studio'}
-            </p>
-          </div>
-          <button
-            type="button"
-            data-about-preview-unlock="true"
-            onClick={() => {
-              const nextCount = aboutTapCount + 1;
-              if (nextCount >= 5) {
-                const nextUnlocked = setRamadanPreviewUnlocked(!ramadanPreviewUnlocked);
-                setRamadanPreviewUnlockedState(nextUnlocked);
-                setAboutTapCount(0);
-              } else {
-                setAboutTapCount(nextCount);
-              }
-            }}
-            className="px-3 py-1 rounded-full text-[11px] font-black border shrink-0 active:scale-95"
-            style={{
-              background: ramadanPreviewUnlocked ? 'rgba(16, 185, 129, 0.24)' : 'rgba(251, 191, 36, 0.12)',
-              borderColor: ramadanPreviewUnlocked ? '#34D399' : 'rgba(251, 191, 36, 0.34)',
-              color: ramadanPreviewUnlocked ? '#A7F3D0' : '#FEF08A',
-            }}
-            dir="ltr"
-          >
-            {ramadanPreviewUnlocked ? 'Preview ON' : 'Yasin Studio'}
-          </button>
-        </div>
-
-        <blockquote
-          className="rounded-2xl px-4 py-3.5 border text-center space-y-1.5"
-          style={{
-            background: 'rgba(4, 21, 17, 0.48)',
-            borderColor: 'rgba(251, 191, 36, 0.24)',
-          }}
-          dir="rtl"
+        {/* لایه ۱ و ۲ و ۳: کهکشان راه‌شیری، کاشی‌کاری هندسی حرم و معماری گنبد و مناره (تمام‌برداری بدون حجم اضافه) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 360 270"
+          preserveAspectRatio="xMidYMid slice"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none"
         >
-          <p className="text-[13px] font-black leading-loose" style={{ color: '#FEF08A' }}>
-            دوش وقتِ سحر از غصه نجاتم دادند
-          </p>
-          <p className="text-[13px] font-black leading-loose" style={{ color: '#D1FAE5' }}>
-            واندر آن ظلمتِ شب آبِ حیاتم دادند
-          </p>
-          <footer className="text-[10px] font-bold pt-1" style={{ color: 'rgba(252, 211, 77, 0.8)' }}>
-            — لسان‌الغیب حافظ شیرازی
-          </footer>
-        </blockquote>
+          <defs>
+            <linearGradient id="saharMilkyWay" x1="0%" y1="15%" x2="100%" y2="85%">
+              <stop offset="0%" stopColor="#2DD4BF" stopOpacity="0" />
+              <stop offset="32%" stopColor="#14B8A6" stopOpacity="0.16" />
+              <stop offset="56%" stopColor="#FDE68A" stopOpacity="0.11" />
+              <stop offset="100%" stopColor="#0F766E" stopOpacity="0" />
+            </linearGradient>
+            <pattern id="saharShrineTile" width="36" height="36" patternUnits="userSpaceOnUse">
+              <path
+                d="M18 2 L22.5 13.5 L34 18 L22.5 22.5 L18 34 L13.5 22.5 L2 18 L13.5 13.5 Z"
+                fill="none"
+                stroke="#E7C873"
+                strokeWidth="0.65"
+                strokeOpacity="0.32"
+              />
+              <path
+                d="M0 0 L9 9 M36 0 L27 9 M0 36 L9 27 M36 36 L27 27"
+                stroke="#2DD4BF"
+                strokeWidth="0.55"
+                strokeOpacity="0.28"
+              />
+              <circle cx="18" cy="18" r="2.2" fill="none" stroke="#FDE68A" strokeWidth="0.5" strokeOpacity="0.35" />
+            </pattern>
+            <radialGradient id="saharTileFade" cx="50%" cy="54%" r="62%">
+              <stop offset="0%" stopColor="#000" stopOpacity="0.12" />
+              <stop offset="62%" stopColor="#000" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0.95" />
+            </radialGradient>
+            <mask id="saharTileMask">
+              <rect width="360" height="270" fill="url(#saharTileFade)" />
+            </mask>
+            <linearGradient id="saharDomeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.24" />
+              <stop offset="45%" stopColor="#14B8A6" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#041915" stopOpacity="0.02" />
+            </linearGradient>
+            <linearGradient id="saharGoldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.72" />
+              <stop offset="50%" stopColor="#D4A853" stopOpacity="0.32" />
+              <stop offset="100%" stopColor="#FDE68A" stopOpacity="0.62" />
+            </linearGradient>
+          </defs>
 
-        <p className="text-[11px] text-muted leading-relaxed">
-          {dir === 'rtl'
-            ? 'نام «وقت سحر» از همین بیت جاودانهٔ حافظ الهام گرفته شده است؛ به امید آنکه هر بار گوشی را برمی‌دارید، لحظه‌ای آرامش، رهایی از دغدغه و طراوت سحرگاهی همراهتان باشد.'
-            : '“Sahar Time” (Vaght-e Sahar) is inspired by Hafez’s timeless verse of dawn relief and renewal — designed by Yasin Studio to bring ad-free calm, accurate prayer times, and quiet spiritual companionship.'}
-        </p>
+          {/* کهکشان راه‌شیری و ستارگان آرام */}
+          <ellipse cx="165" cy="92" rx="195" ry="52" transform="rotate(-14 165 92)" fill="url(#saharMilkyWay)" />
+          <g fill="#FEF3C7">
+            <circle cx="38" cy="36" r="1.1" opacity="0.7" />
+            <circle cx="72" cy="24" r="0.8" opacity="0.55" />
+            <circle cx="106" cy="48" r="1.2" opacity="0.5" />
+            <circle cx="248" cy="34" r="0.9" opacity="0.65" />
+            <circle cx="294" cy="46" r="1.3" opacity="0.6" />
+            <circle cx="324" cy="28" r="0.8" opacity="0.5" />
+            <circle cx="52" cy="84" r="0.7" opacity="0.45" />
+            <circle cx="312" cy="96" r="0.9" opacity="0.4" />
+            <circle cx="212" cy="22" r="0.7" opacity="0.55" />
+          </g>
+
+          {/* کاشی‌کاری هندسی حرم در پس‌زمینه و حاشیه */}
+          <rect width="360" height="270" fill="url(#saharShrineTile)" mask="url(#saharTileMask)" opacity="0.75" />
+
+          {/* هلال ماه در آسمان چپ بالا */}
+          <path
+            d="M54 34 A11 11 0 1 0 65 49 A8.8 8.8 0 1 1 54 34 Z"
+            fill="#FDE68A"
+            opacity="0.72"
+          />
+
+          {/* سیلوئت معماری گنبد، مناره و رواق حرم در افق پایین */}
+          <g opacity="0.82">
+            {/* مناره چپ */}
+            <path d="M52 270 L52 156 L58 148 L64 156 L64 270 Z" fill="url(#saharDomeGrad)" />
+            <rect x="49" y="164" width="18" height="3.5" rx="1" fill="#FDE68A" opacity="0.28" />
+            <line x1="58" y1="139" x2="58" y2="148" stroke="#FDE68A" strokeWidth="1" opacity="0.5" />
+            {/* مناره راست */}
+            <path d="M296 270 L296 164 L301 157 L306 164 L306 270 Z" fill="url(#saharDomeGrad)" />
+            <rect x="293" y="171" width="16" height="3" rx="1" fill="#FDE68A" opacity="0.24" />
+            <line x1="301" y1="149" x2="301" y2="157" stroke="#FDE68A" strokeWidth="1" opacity="0.45" />
+            {/* گنبد مرکزی */}
+            <path
+              d="M126 270 L126 220 C126 184 152 162 180 144 C208 162 234 184 234 220 L234 270 Z"
+              fill="url(#saharDomeGrad)"
+            />
+            <line x1="180" y1="130" x2="180" y2="145" stroke="#FDE68A" strokeWidth="1.2" opacity="0.55" />
+            <circle cx="180" cy="136" r="2.2" fill="#FDE68A" opacity="0.55" />
+            {/* خط طلایی ظریف قوس گنبد */}
+            <path
+              d="M128 218 C128 184 153 163 180 145 C207 163 232 184 232 218"
+              fill="none"
+              stroke="url(#saharGoldStroke)"
+              strokeWidth="0.9"
+              opacity="0.55"
+            />
+          </g>
+
+          {/* لایه ۵: قاب دوخطه محرابی طلایی */}
+          <path
+            d="M24 258 L336 258 Q348 258 348 246 L348 34 Q348 22 336 22 L226 22 Q204 22 194 12 L180 4 L166 12 Q156 22 134 22 L24 22 Q12 22 12 34 L12 246 Q12 258 24 258 Z"
+            fill="none"
+            stroke="url(#saharGoldStroke)"
+            strokeWidth="1.05"
+          />
+          <path
+            d="M28 253 L332 253 Q343 253 343 242 L343 38 Q343 27 332 27 L224 27 Q204 27 193 17 L180 9.5 L167 17 Q156 27 136 27 L28 27 Q17 27 17 38 L17 242 Q17 253 28 253 Z"
+            fill="none"
+            stroke="#E7C873"
+            strokeOpacity="0.26"
+            strokeWidth="0.65"
+          />
+        </svg>
+
+        {/* لایه ۴: هالهٔ برق‌زننده ورق طلا */}
+        <div
+          aria-hidden="true"
+          className="sahar-gold-shimmer pointer-events-none absolute inset-y-0 -left-1/3 w-1/2"
+          style={{
+            background:
+              'linear-gradient(105deg, transparent 0%, rgba(254, 240, 138, 0.08) 42%, rgba(254, 240, 138, 0.22) 50%, rgba(45, 212, 191, 0.08) 58%, transparent 100%)',
+          }}
+        />
+
+        {/* لایه ۶: محتوا، تاج شمسه، بیت حافظ و امضای یاسین */}
+        <div className="relative z-10 px-5 pt-6 pb-5 text-center space-y-3" dir={dir}>
+          {/* شمسهٔ هشت‌پر و عنوان */}
+          <div className="flex flex-col items-center gap-1.5">
+            <svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">
+              <path
+                d="M14 2 L16.8 9.2 L24 12 L16.8 14.8 L14 22 L11.2 14.8 L4 12 L11.2 9.2 Z"
+                fill="rgba(253, 230, 138, 0.16)"
+                stroke="#FDE68A"
+                strokeWidth="1.1"
+              />
+              <rect
+                x="10"
+                y="8"
+                width="8"
+                height="8"
+                transform="rotate(45 14 12)"
+                fill="none"
+                stroke="#D4A853"
+                strokeWidth="0.9"
+              />
+              <circle cx="14" cy="12" r="1.7" fill="#FEF08A" />
+            </svg>
+            <h3 className="text-[15px] font-black tracking-tight text-white drop-shadow-sm">
+              {dir === 'rtl' ? 'درباره وقت سحر' : 'About Sahar Time'}
+            </h3>
+            <div className="flex items-center justify-center gap-2 w-40">
+              <span className="h-px flex-1" style={{ background: 'linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.55))' }} />
+              <span className="w-1.5 h-1.5 rotate-45 inline-block" style={{ background: '#FDE68A' }} />
+              <span className="h-px flex-1" style={{ background: 'linear-gradient(270deg, transparent, rgba(253, 230, 138, 0.55))' }} />
+            </div>
+          </div>
+
+          {/* بیت جاودانه حافظ با تایپوگرافی شاعرانه نستعلیق/گلزار */}
+          <blockquote className="py-2 space-y-2" dir="rtl">
+            <p
+              className="text-[17px] sm:text-[18px] leading-[2.05]"
+              style={{
+                fontFamily: "'Gulzar', 'Noto Nastaliq Urdu', 'Amiri Quran', serif",
+                color: '#FBE5A2',
+                textShadow: '0 2px 14px rgba(245, 193, 86, 0.32)',
+              }}
+            >
+              دوش وقتِ سحر از غصه نجاتم دادند
+            </p>
+            <p
+              className="text-[17px] sm:text-[18px] leading-[2.05]"
+              style={{
+                fontFamily: "'Gulzar', 'Noto Nastaliq Urdu', 'Amiri Quran', serif",
+                color: '#E6FAF3',
+                textShadow: '0 2px 12px rgba(45, 212, 191, 0.24)',
+              }}
+            >
+              واندر آن ظلمتِ شب آبِ حیاتم دادند
+            </p>
+            <footer className="text-[10.5px] font-bold pt-0.5 tracking-wide" style={{ color: 'rgba(253, 230, 138, 0.78)' }}>
+              — لسان‌الغیب حافظ شیرازی —
+            </footer>
+          </blockquote>
+
+          {/* خط جداکننده و امضای پایانی (دعا + یاسین) */}
+          <div className="pt-2 space-y-2.5">
+            <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.32), transparent)' }} />
+            <div className="flex flex-col items-center gap-2">
+              <p
+                className="text-[13px] font-bold leading-relaxed"
+                style={{
+                  fontFamily: "'Amiri Quran', 'Gulzar', 'Vazirmatn', serif",
+                  color: '#FEF08A',
+                  textShadow: '0 0 14px rgba(251, 191, 36, 0.28)',
+                }}
+                dir="rtl"
+              >
+                اللهم بارک لمولانا یا صاحب الزمان
+              </p>
+              <button
+                type="button"
+                data-about-preview-unlock="true"
+                onClick={() => {
+                  const nextCount = aboutTapCount + 1;
+                  if (nextCount >= 5) {
+                    const nextUnlocked = setRamadanPreviewUnlocked(!ramadanPreviewUnlocked);
+                    setRamadanPreviewUnlockedState(nextUnlocked);
+                    setAboutTapCount(0);
+                  } else {
+                    setAboutTapCount(nextCount);
+                  }
+                }}
+                className="px-4 py-1 rounded-full text-[11px] font-black border transition-transform active:scale-95"
+                style={{
+                  background: ramadanPreviewUnlocked
+                    ? 'rgba(16, 185, 129, 0.26)'
+                    : 'rgba(253, 230, 138, 0.09)',
+                  borderColor: ramadanPreviewUnlocked
+                    ? '#34D399'
+                    : 'rgba(253, 230, 138, 0.36)',
+                  color: ramadanPreviewUnlocked ? '#A7F3D0' : '#FBE5A2',
+                }}
+              >
+                {ramadanPreviewUnlocked ? 'Preview ON' : dir === 'rtl' ? 'یاسین' : 'Yasin Studio'}
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
 
       {showContactDeveloperModal && <ContactYasinModal onClose={() => setShowContactDeveloperModal(false)} />}
