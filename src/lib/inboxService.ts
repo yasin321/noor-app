@@ -21,6 +21,7 @@ export interface InboxMessage {
   action_label_es?: string | null;
   action_target: string;
   created_at: string;
+  expires_at?: string | null;
 }
 
 export function getLocalizedInboxMessage(
@@ -58,8 +59,70 @@ export interface UserBirthday {
 const INBOX_CACHE_KEY = 'noor_inbox_messages_v1';
 const INBOX_READ_IDS_KEY = 'noor_inbox_read_ids_v1';
 const INBOX_POPPED_IDS_KEY = 'noor_inbox_popped_ids_v1';
+const INBOX_INSTALLED_AT_KEY = 'noor_inbox_installed_at_v1';
 const USER_BIRTHDAY_KEY = 'noor_user_birthday_v1';
 const BIRTHDAY_CELEBRATED_YEAR_KEY = 'noor_birthday_celebrated_jy_v1';
+
+const OCCASION_AUTO_EXPIRY_MS = 72 * 60 * 60 * 1000; // 3 days max for seasonal occasion notices without expires_at
+const FRESH_INSTALL_GRACE_MS = 6 * 60 * 60 * 1000; // ignore broadcasts created >6h before fresh install
+const FRESH_INSTALL_MAX_HISTORY_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function ensureInboxInstallTimestamp(nowMs = Date.now()): {
+  installedAtMs: number;
+  isFreshInstall: boolean;
+} {
+  try {
+    const existing = localStorage.getItem(INBOX_INSTALLED_AT_KEY);
+    if (existing !== null) {
+      const parsed = Number(existing);
+      return { installedAtMs: Number.isFinite(parsed) ? parsed : 0, isFreshInstall: false };
+    }
+    const hadPriorInbox =
+      Boolean(localStorage.getItem(INBOX_CACHE_KEY)) ||
+      Boolean(localStorage.getItem(INBOX_READ_IDS_KEY)) ||
+      Boolean(localStorage.getItem(INBOX_POPPED_IDS_KEY));
+    if (hadPriorInbox) {
+      localStorage.setItem(INBOX_INSTALLED_AT_KEY, '0');
+      return { installedAtMs: 0, isFreshInstall: false };
+    }
+    localStorage.setItem(INBOX_INSTALLED_AT_KEY, String(nowMs));
+    return { installedAtMs: nowMs, isFreshInstall: true };
+  } catch {
+    return { installedAtMs: 0, isFreshInstall: false };
+  }
+}
+
+export function filterActiveInboxMessages(
+  messages: InboxMessage[],
+  nowMs = Date.now(),
+  installedAtMs = 0
+): InboxMessage[] {
+  return messages.filter((msg) => {
+    if (!msg || !msg.id) return false;
+    if (msg.category === 'birthday') return true;
+
+    if (msg.expires_at) {
+      const expMs = Date.parse(msg.expires_at);
+      if (Number.isFinite(expMs) && expMs < nowMs) return false;
+    }
+
+    const createdMs = Date.parse(msg.created_at);
+    if (Number.isFinite(createdMs)) {
+      if (msg.category === 'occasion' && !msg.expires_at && nowMs - createdMs > OCCASION_AUTO_EXPIRY_MS) {
+        return false;
+      }
+      if (installedAtMs > 0) {
+        if ((msg.category === 'occasion' || msg.category === 'update') && createdMs < installedAtMs - FRESH_INSTALL_GRACE_MS) {
+          return false;
+        }
+        if (createdMs < installedAtMs - FRESH_INSTALL_MAX_HISTORY_MS) {
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+}
 
 export const INBOX_UPDATED_EVENT = 'noor-inbox-updated';
 export const INBOX_LIVE_POPUP_EVENT = 'noor-inbox-live-popup';
@@ -228,6 +291,9 @@ export function getCachedInboxMessages(displayName?: string | null): InboxMessag
     }
   } catch {}
 
+  const { installedAtMs } = ensureInboxInstallTimestamp();
+  list = filterActiveInboxMessages(list, Date.now(), installedAtMs);
+
   const bMsg = buildBirthdayInboxMessage(displayName);
   if (bMsg && !list.some((m) => m.id === bMsg.id)) {
     return [bMsg, ...list];
@@ -287,13 +353,37 @@ export async function fetchInboxMessages(displayName?: string | null): Promise<{
       return { messages: cached, pendingPopup: null };
     }
 
-    const list = data as InboxMessage[];
+    const nowMs = Date.now();
+    const { installedAtMs } = ensureInboxInstallTimestamp(nowMs);
+    const list = filterActiveInboxMessages(data as InboxMessage[], nowMs, installedAtMs);
+
+    // پیام‌های قدیمیِ پیش از نصب تازه، نباید با برچسب «جدید» یا پاپ‌آپ کاربر تازه‌وارد را غافلگیر کنند
+    if (installedAtMs > 0) {
+      const preInstallIds = list
+        .filter((m) => {
+          const t = Date.parse(m.created_at);
+          return Number.isFinite(t) && t < installedAtMs - FRESH_INSTALL_GRACE_MS;
+        })
+        .map((m) => m.id);
+      if (preInstallIds.length > 0) {
+        markAllMessagesRead(preInstallIds);
+        preInstallIds.forEach((id) => markMessagePopped(id));
+      }
+    }
+
     saveInboxCache(list);
 
     const readSet = new Set(getReadMessageIds());
     const poppedSet = new Set(getPoppedMessageIds());
     const pendingPopup =
-      list.find((m) => m.show_popup && !readSet.has(m.id) && !poppedSet.has(m.id)) ?? null;
+      list.find((m) => {
+        if (!m.show_popup || readSet.has(m.id) || poppedSet.has(m.id)) return false;
+        if (installedAtMs > 0) {
+          const t = Date.parse(m.created_at);
+          if (Number.isFinite(t) && t < installedAtMs - FRESH_INSTALL_GRACE_MS) return false;
+        }
+        return true;
+      }) ?? null;
 
     return { messages: getCachedInboxMessages(displayName), pendingPopup };
   } catch {
