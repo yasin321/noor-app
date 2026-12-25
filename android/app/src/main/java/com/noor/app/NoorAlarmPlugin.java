@@ -165,7 +165,7 @@ public class NoorAlarmPlugin extends Plugin {
                     else if (v instanceof Float) ed.putFloat(k, (Float) v);
                 }
             }
-            ed.commit();
+            ed.apply();
         } catch (Exception ignored) {}
     }
 
@@ -437,12 +437,6 @@ public class NoorAlarmPlugin extends Plugin {
         }
         Float rateObj = call.getFloat("playbackRate", 1.0f);
         float reqRate = rateObj != null ? rateObj : 1.0f;
-        getContext().getSharedPreferences(ALARM_STORE_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putFloat("rate_" + alarmId, reqRate)
-            .putFloat("last_playback_rate", reqRate)
-            .putString("audioUrl_" + alarmId, audioUrl != null ? audioUrl : "")
-            .apply();
         Integer volumeObj = call.getInt("volumePercent", 100);
         int volumePercent = volumeObj != null ? volumeObj : 100;
 
@@ -479,10 +473,13 @@ public class NoorAlarmPlugin extends Plugin {
             prefs.edit()
                     .putString("alarm_" + alarmId, record.toString())
                     .putFloat("rate_" + alarmId, reqRate)
+                    .putFloat("last_playback_rate", reqRate)
                     .putString("audioUrl_" + alarmId, audioUrl != null ? audioUrl : "")
                     .commit();
             mirrorPrefsToDeviceProtected(ctx, ALARM_STORE_PREFS);
-            mirrorPrefsToDeviceProtected(ctx, "noor_widget_prefs");
+            if (fadeOutObj != null) {
+                mirrorPrefsToDeviceProtected(ctx, "noor_widget_prefs");
+            }
         } catch (Exception ignored) {}
 
         // ۲. ثبت در AlarmManager هسته اندروید با اکشن صریح ACTION_TRIGGER

@@ -254,6 +254,30 @@ public class AdhanForegroundService extends Service {
         }
     }
 
+    private int resolveEffectiveAudioUsage() {
+        try {
+            if (audioManager == null) {
+                audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            }
+            if (audioManager != null) {
+                int alarmVol = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
+                int mediaVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+                // اگر ولوم زنگ ساعت (Alarm) روی صفر باشد اما ولوم رسانه باز باشد، برای جلوگیری از اذان بی‌صدا روی کانال رسانه پخش می‌شود
+                if (alarmVol <= 0 && mediaVol > 0) {
+                    return AudioAttributes.USAGE_MEDIA;
+                }
+            }
+        } catch (Exception ignored) {}
+        return AudioAttributes.USAGE_ALARM;
+    }
+
+    private AudioAttributes buildEffectiveAlarmAudioAttributes() {
+        return new AudioAttributes.Builder()
+                .setUsage(resolveEffectiveAudioUsage())
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+    }
+
     private void startAudioPlayback(
             String soundType,
             String adhanId,
@@ -326,12 +350,7 @@ public class AdhanForegroundService extends Service {
                 MediaPlayer mp = new MediaPlayer();
                 activePlayer = mp;
                 mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
-                mp.setAudioAttributes(
-                        new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build()
-                );
+                mp.setAudioAttributes(buildEffectiveAlarmAudioAttributes());
 
                 boolean loaded = false;
                 if (NoorAlarmPlugin.isUserStorageUnlocked(this)) {
@@ -351,12 +370,7 @@ public class AdhanForegroundService extends Service {
                                 } catch (Exception corrupt) {
                                     try { mp.reset(); } catch (Exception ignored) {}
                                     try {
-                                        mp.setAudioAttributes(
-                                                new AudioAttributes.Builder()
-                                                        .setUsage(AudioAttributes.USAGE_ALARM)
-                                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                        .build()
-                                        );
+                                        mp.setAudioAttributes(buildEffectiveAlarmAudioAttributes());
                                     } catch (Exception ignored) {}
                                     //noinspection ResultOfMethodCallIgnored
                                     localFile.delete();
@@ -522,12 +536,7 @@ public class AdhanForegroundService extends Service {
                             streamHandled[0] = true;
                             try {
                                 mp.reset();
-                                mp.setAudioAttributes(
-                                        new AudioAttributes.Builder()
-                                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                                .build()
-                                );
+                                mp.setAudioAttributes(buildEffectiveAlarmAudioAttributes());
                                 mp.setVolume(safeVol, safeVol);
                                 mp.setLooping(false);
                                 mp.setOnCompletionListener(player -> stopAlarmAndCloseUi());
@@ -662,9 +671,10 @@ public class AdhanForegroundService extends Service {
                 audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             }
             if (audioManager == null) return;
+            int effectiveUsage = resolveEffectiveAudioUsage();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 AudioAttributes attrs = new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setUsage(effectiveUsage)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build();
                 audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -674,10 +684,13 @@ public class AdhanForegroundService extends Service {
                         .build();
                 audioManager.requestAudioFocus(audioFocusRequest);
             } else {
+                int legacyStream = (effectiveUsage == AudioAttributes.USAGE_MEDIA)
+                        ? AudioManager.STREAM_MUSIC
+                        : AudioManager.STREAM_ALARM;
                 //noinspection deprecation
                 audioManager.requestAudioFocus(
                         audioFocusChangeListener,
-                        AudioManager.STREAM_ALARM,
+                        legacyStream,
                         AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
                 );
             }
