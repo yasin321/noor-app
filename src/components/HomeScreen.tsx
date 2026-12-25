@@ -792,8 +792,14 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     };
   }, [cityDisplayLabel, lang, effectiveLat, effectiveLng, times]);
 
+  const didInitialNativeAdhanSyncRef = useRef(false);
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !times) return;
+    // در بدو ورود App.tsx همگام‌سازی کامل را انجام می‌دهد؛ از تکرار هم‌زمان روی گوشی‌های کم‌رم جلوگیری می‌کنیم
+    if (!didInitialNativeAdhanSyncRef.current) {
+      didInitialNativeAdhanSyncRef.current = true;
+      return;
+    }
     const timer = setTimeout(() => {
       const globalOn = (() => {
         try { return localStorage.getItem('noor_guest_notif_enabled') !== 'false'; } catch { return true; }

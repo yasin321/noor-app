@@ -44,10 +44,32 @@ public class AdhanForegroundService extends Service {
     private long alarmStartElapsedMs = 0L;
     private AudioManager audioManager = null;
     private AudioFocusRequest audioFocusRequest = null;
+    private boolean isPhoneCallActive() {
+        try {
+            if (audioManager == null) {
+                audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            }
+            if (audioManager == null) return false;
+            int mode = audioManager.getMode();
+            return mode == AudioManager.MODE_RINGTONE
+                    || mode == AudioManager.MODE_IN_CALL
+                    || mode == AudioManager.MODE_IN_COMMUNICATION;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focusChange -> {
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
-                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            stopAlarmAndCloseUi();
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+            long elapsed = SystemClock.elapsedRealtime() - alarmStartElapsedMs;
+            if (elapsed >= 2000L || isPhoneCallActive()) {
+                stopAlarmAndCloseUi();
+            }
+        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            // پیامک یا نوتیفیکیشن معمولی نباید اذان را وسط کار قطع کند؛ فقط تماس تلفنی واقعی متوقفش می‌کند
+            if (isPhoneCallActive()) {
+                stopAlarmAndCloseUi();
+            }
         }
     };
 

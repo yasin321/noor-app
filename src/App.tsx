@@ -226,12 +226,14 @@ function AppContent() {
     window.addEventListener('noor-city-changed', triggerFullPipelineSync);
     window.addEventListener('noor-calc-method-changed', triggerFullPipelineSync);
     window.addEventListener('noor-adhan-config-changed', triggerFullPipelineSync);
+    window.addEventListener('noor-hijri-offset-changed', triggerFullPipelineSync);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       window.removeEventListener('noor-city-changed', triggerFullPipelineSync);
       window.removeEventListener('noor-calc-method-changed', triggerFullPipelineSync);
       window.removeEventListener('noor-adhan-config-changed', triggerFullPipelineSync);
+      window.removeEventListener('noor-hijri-offset-changed', triggerFullPipelineSync);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [loading, notifEnabled]);
