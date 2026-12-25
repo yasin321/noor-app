@@ -702,11 +702,21 @@ export function buildPrayerAdhan7DaySchedule(
 
     if (!globalOn || !bells[prayerKey]) continue;
 
+    let prayerAlertMode: 'adhan' | 'notif_only' | 'off' = 'adhan';
+    try {
+      const rawModes = localStorage.getItem('noor_adhan_alert_modes_v1');
+      if (rawModes) {
+        const parsedModes = JSON.parse(rawModes) as Record<string, string>;
+        if (parsedModes[prayerKey] === 'notif_only') prayerAlertMode = 'notif_only';
+      }
+    } catch {}
+
     const pCfg = prof?.prayers?.[prayerKey];
     const mode = pCfg?.mode === 'short_10s' ? 'short_10s' : 'full_adhan';
-    const volumePercent = pCfg && pCfg.volumePercent > 0 ? pCfg.volumePercent : 100;
-    const durSec = mode === 'short_10s' ? 10 : globalDurSec;
-    const soundType = mode === 'short_10s' ? 'short_10s' : 'adhan';
+    const isNotifOnly = prayerAlertMode === 'notif_only';
+    const volumePercent = isNotifOnly ? 0 : (pCfg && pCfg.volumePercent > 0 ? pCfg.volumePercent : 100);
+    const durSec = isNotifOnly ? 0 : (mode === 'short_10s' ? 10 : globalDurSec);
+    const soundType = isNotifOnly ? 'notif_only' : (mode === 'short_10s' ? 'short_10s' : 'adhan');
     const label = PRAYER_LABELS_MAP[prayerKey][lang];
 
     let slotIdx = 0;
@@ -737,13 +747,13 @@ export function buildPrayerAdhan7DaySchedule(
         clockHHMM: clock,
         title:
           lang === 'fa'
-            ? `🕌 اذان ${label} به افق ${cityLabel}`
+            ? (isNotifOnly ? `🕌 اذان ${label} شد (${cityLabel})` : `🕌 اذان ${label} به افق ${cityLabel}`)
             : lang === 'es'
             ? `🕌 Adhan ${label} · ${cityLabel}`
             : `🕌 ${label} Adhan · ${cityLabel}`,
         body:
           lang === 'fa'
-            ? `حي على الصلاة — وقت نماز ${label} فرا رسیده است`
+            ? (isNotifOnly ? `وقت نماز ${label} به افق ${cityLabel} وارد شد (حالت فقط اعلان)` : `حي على الصلاة — وقت نماز ${label} فرا رسیده است`)
             : lang === 'es'
             ? `Hayya ala as-Salah — Hora de la oración ${label}`
             : `Hayya ala as-Salah — Time for ${label} prayer`,

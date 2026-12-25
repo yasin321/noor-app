@@ -384,11 +384,11 @@ export function playPlaylistTrack(
     const nativeAssetId = offTrack
       ? offTrack.adhanId
       : trackId >= 1 && trackId <= 114
-      ? getSurahVaultAssetId(trackId)
+      ? getSurahVaultAssetId(trackId, playlist.reciterId)
       : '';
     const fallbackUrl = urls[urlAttempt + 1] || '';
 
-    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId)) {
+    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, playlist.reciterId)) {
       void downloadSurahToDeviceVault(trackId, playlist.reciterId);
     }
 
@@ -448,8 +448,9 @@ function playViaWebAudio(
     emitSnapshot({ isBuffering: false, isPaused: false, isPlaying: true });
     const latest = getLatestPlaylist(playlist);
     applyWebRate(el, latest?.speed ?? playlist.speed);
-    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId)) {
-      void downloadSurahToDeviceVault(trackId, latest?.reciterId ?? playlist.reciterId);
+    const activeReciter = latest?.reciterId ?? playlist.reciterId;
+    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, activeReciter)) {
+      void downloadSurahToDeviceVault(trackId, activeReciter);
     }
   };
 

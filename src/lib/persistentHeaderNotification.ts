@@ -13,9 +13,12 @@ export const HEADER_NOTIF_CHANGED_EVENT = 'noor-header-notif-changed';
 export const HEADER_BADGE_MODE_KEY = 'noor_header_badge_mode_v1';
 export const ADHAN_BELLS_STORAGE_KEY = 'noor_adhan_bells_v1';
 export const ADHAN_BELLS_CHANGED_EVENT = 'noor-adhan-bells-changed';
+export const PRAYER_ALERT_MODES_STORAGE_KEY = 'noor_adhan_alert_modes_v1';
 
 export type PrayerBellKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+export type PrayerAlertMode = 'adhan' | 'notif_only' | 'off';
 export type AdhanBellsMap = Record<PrayerBellKey, boolean>;
+export type PrayerAlertModesMap = Record<PrayerBellKey, PrayerAlertMode>;
 export type HeaderStatusBadgeMode = 'jalali' | 'ramadan_smart' | 'hijri';
 
 export const DEFAULT_ADHAN_BELLS: AdhanBellsMap = {
@@ -105,6 +108,55 @@ export function loadSavedAdhanBells(): AdhanBellsMap {
   return { ...DEFAULT_ADHAN_BELLS };
 }
 
+export function loadPrayerAlertModes(): PrayerAlertModesMap {
+  const bells = loadSavedAdhanBells();
+  const base: PrayerAlertModesMap = {
+    fajr: bells.fajr ? 'adhan' : 'off',
+    dhuhr: bells.dhuhr ? 'adhan' : 'off',
+    asr: bells.asr ? 'adhan' : 'off',
+    maghrib: bells.maghrib ? 'adhan' : 'off',
+    isha: bells.isha ? 'adhan' : 'off',
+  };
+  try {
+    const raw = localStorage.getItem(PRAYER_ALERT_MODES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PrayerAlertModesMap>;
+      const valid = (v: unknown, fb: PrayerAlertMode): PrayerAlertMode =>
+        v === 'adhan' || v === 'notif_only' || v === 'off' ? v : fb;
+      return {
+        fajr: bells.fajr ? (valid(parsed.fajr, base.fajr) === 'off' ? 'adhan' : valid(parsed.fajr, base.fajr)) : 'off',
+        dhuhr: bells.dhuhr ? (valid(parsed.dhuhr, base.dhuhr) === 'off' ? 'adhan' : valid(parsed.dhuhr, base.dhuhr)) : 'off',
+        asr: bells.asr ? (valid(parsed.asr, base.asr) === 'off' ? 'adhan' : valid(parsed.asr, base.asr)) : 'off',
+        maghrib: bells.maghrib ? (valid(parsed.maghrib, base.maghrib) === 'off' ? 'adhan' : valid(parsed.maghrib, base.maghrib)) : 'off',
+        isha: bells.isha ? (valid(parsed.isha, base.isha) === 'off' ? 'adhan' : valid(parsed.isha, base.isha)) : 'off',
+      };
+    }
+  } catch {}
+  return base;
+}
+
+export function setPrayerAlertMode(
+  key: PrayerBellKey,
+  mode: PrayerAlertMode
+): { modes: PrayerAlertModesMap; bells: AdhanBellsMap } {
+  const modes = { ...loadPrayerAlertModes(), [key]: mode };
+  const bells: AdhanBellsMap = {
+    fajr: modes.fajr !== 'off',
+    dhuhr: modes.dhuhr !== 'off',
+    asr: modes.asr !== 'off',
+    maghrib: modes.maghrib !== 'off',
+    isha: modes.isha !== 'off',
+  };
+  try {
+    localStorage.setItem(PRAYER_ALERT_MODES_STORAGE_KEY, JSON.stringify(modes));
+    localStorage.setItem(ADHAN_BELLS_STORAGE_KEY, JSON.stringify(bells));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(ADHAN_BELLS_CHANGED_EVENT, { detail: bells }));
+    }
+  } catch {}
+  return { modes, bells };
+}
+
 export function applySelectedAdhanPrayers(bells: AdhanBellsMap): AdhanBellsMap {
   const clean: AdhanBellsMap = {
     fajr: Boolean(bells.fajr),
@@ -115,6 +167,15 @@ export function applySelectedAdhanPrayers(bells: AdhanBellsMap): AdhanBellsMap {
   };
   try {
     localStorage.setItem(ADHAN_BELLS_STORAGE_KEY, JSON.stringify(clean));
+    const prevModes = loadPrayerAlertModes();
+    const nextModes: PrayerAlertModesMap = {
+      fajr: clean.fajr ? (prevModes.fajr === 'notif_only' ? 'notif_only' : 'adhan') : 'off',
+      dhuhr: clean.dhuhr ? (prevModes.dhuhr === 'notif_only' ? 'notif_only' : 'adhan') : 'off',
+      asr: clean.asr ? (prevModes.asr === 'notif_only' ? 'notif_only' : 'adhan') : 'off',
+      maghrib: clean.maghrib ? (prevModes.maghrib === 'notif_only' ? 'notif_only' : 'adhan') : 'off',
+      isha: clean.isha ? (prevModes.isha === 'notif_only' ? 'notif_only' : 'adhan') : 'off',
+    };
+    localStorage.setItem(PRAYER_ALERT_MODES_STORAGE_KEY, JSON.stringify(nextModes));
     const studio = loadAdhanStudio();
     const prof = studio.profiles[studio.activeProfile];
     if (prof) {
@@ -177,6 +238,10 @@ export function getPassiveCachedWeatherBadge(
     if (!raw) return '';
     const parsed = JSON.parse(raw) as Partial<LiveWeatherData>;
     if (typeof parsed.tempC !== 'number' || !Number.isFinite(parsed.tempC)) return '';
+    // Expire stale real timestamps (> 6h) so yesterday's temperature is never shown in header notification
+    if (typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt) && parsed.updatedAt > 1_000_000_000_000) {
+      if (Date.now() - parsed.updatedAt > 6 * 60 * 60 * 1000) return '';
+    }
     const unit = getTemperatureUnit();
     const val = formatTempValue(parsed.tempC, unit);
     const numStr = lang === 'fa' ? toFaDigits(String(val)) : String(val);
@@ -234,10 +299,18 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
     }
 
     const weatherBadge = showWeather ? getPassiveCachedWeatherBadge(lat, lng, lang) : '';
+    let weatherUpdatedAt = 0;
+    try {
+      const rawW = localStorage.getItem(`noor_live_weather_cache_v1_${lat.toFixed(2)}_${lng.toFixed(2)}`);
+      if (rawW) {
+        const pw = JSON.parse(rawW) as Partial<LiveWeatherData>;
+        if (typeof pw.updatedAt === 'number' && Number.isFinite(pw.updatedAt)) weatherUpdatedAt = pw.updatedAt;
+      }
+    } catch {}
     const hijri = getHijriParts(new Date(), hijriOffsetDays);
     const hijriText = lang === 'fa' ? hijri.formattedFa : lang === 'es' ? hijri.formattedEs : hijri.formattedEn;
 
-    await NoorAlarm.configurePersistentHeaderNotification?.({
+    await (NoorAlarm.configurePersistentHeaderNotification as ((opts: Record<string, unknown>) => Promise<void>) | undefined)?.({
       enabled,
       showWeather,
       badgeMode,
@@ -245,6 +318,10 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
       hijriOffsetDays,
       cityName,
       weatherBadge,
+      weatherUpdatedAt,
+      lat,
+      lng,
+      tempUnit: getTemperatureUnit(),
       hijriText,
       lang,
       fajr: times.fajr || '',

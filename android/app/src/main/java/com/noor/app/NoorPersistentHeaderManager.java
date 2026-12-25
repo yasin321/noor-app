@@ -468,8 +468,19 @@ public final class NoorPersistentHeaderManager {
             }
 
             boolean showWeather = prefs.getBoolean("header_notif_weather_enabled", true);
-            String weatherRaw = showWeather ? prefs.getString("weather_badge", "").trim() : "";
+            long weatherUpdatedAt = prefs.getLong("weather_updated_at", 0L);
+            boolean weatherIsStale = (weatherUpdatedAt > 0L) && (nowMs - weatherUpdatedAt > 4L * 60L * 60L * 1000L);
+            String weatherRaw = (showWeather && !weatherIsStale) ? prefs.getString("weather_badge", "").trim() : "";
             String weatherBadge = weatherRaw.isEmpty() ? "" : ("\u2066" + weatherRaw + "\u2069");
+            if (showWeather && (weatherUpdatedAt == 0L || nowMs - weatherUpdatedAt > 30L * 60L * 1000L)) {
+                maybeRefreshNativeWeatherAsync(context.getApplicationContext(), prefs, lang, nowMs);
+            }
+            if (showWeather) {
+                long weatherNextRefresh = nowMs + 45L * 60L * 1000L;
+                if (nextRefreshAt <= nowMs || weatherNextRefresh < nextRefreshAt) {
+                    nextRefreshAt = weatherNextRefresh;
+                }
+            }
 
             String nextLabelPrefix = inArrivalWindow
                 ? NoorNativeStrings.pick(context, "✨ وقت رسید", "✨ Time Now", "✨ Es hora")
@@ -627,5 +638,78 @@ public final class NoorPersistentHeaderManager {
             nm.notify(NOTIF_ID, builder.build());
             scheduleSilentRefresh(context, nextRefreshAt);
         } catch (Exception ignored) {}
+    }
+
+    private static volatile long lastNativeWeatherAttemptMs = 0L;
+
+    private static void maybeRefreshNativeWeatherAsync(
+        final Context appCtx,
+        final SharedPreferences prefs,
+        final String lang,
+        final long nowMs
+    ) {
+        if (appCtx == null || prefs == null) return;
+        if (nowMs - lastNativeWeatherAttemptMs < 10L * 60L * 1000L) return;
+        final String latStr = prefs.getString("header_lat", "").trim();
+        final String lngStr = prefs.getString("header_lng", "").trim();
+        if (latStr.isEmpty() || lngStr.isEmpty()) return;
+        final String unit = prefs.getString("header_temp_unit", "C");
+        lastNativeWeatherAttemptMs = nowMs;
+
+        new Thread(() -> {
+            java.net.HttpURLConnection conn = null;
+            try {
+                String urlStr = "https://api.open-meteo.com/v1/forecast?latitude=" + latStr
+                    + "&longitude=" + lngStr
+                    + "&current=temperature_2m,weather_code,is_day&timezone=auto";
+                java.net.URL url = new java.net.URL(urlStr);
+                conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(7000);
+                conn.setRequestProperty("User-Agent", "SaharTime-Android/3.6");
+                if (conn.getResponseCode() != 200) return;
+
+                java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(conn.getInputStream(), "UTF-8")
+                );
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+
+                org.json.JSONObject root = new org.json.JSONObject(sb.toString());
+                org.json.JSONObject cur = root.optJSONObject("current");
+                if (cur == null || !cur.has("temperature_2m")) return;
+                double tempC = cur.getDouble("temperature_2m");
+                int code = cur.optInt("weather_code", 0);
+                boolean isDay = cur.optInt("is_day", 1) == 1;
+
+                int displayVal = "F".equals(unit)
+                    ? (int) Math.round((tempC * 9.0) / 5.0 + 32.0)
+                    : (int) Math.round(tempC);
+                String emoji;
+                if (code >= 95) emoji = "⛈️";
+                else if ((code >= 71 && code <= 77) || code == 85 || code == 86) emoji = "❄️";
+                else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) emoji = "🌧️";
+                else if (code == 3 || code == 45 || code == 48) emoji = "☁️";
+                else if (code == 1 || code == 2) emoji = isDay ? "⛅" : "🌙";
+                else emoji = isDay ? "☀️" : "🌙";
+
+                String numStr = "fa".equals(lang)
+                    ? NoorNativeStrings.toPersianDigits(String.valueOf(displayVal))
+                    : String.valueOf(displayVal);
+                String freshBadge = emoji + " " + numStr + "°";
+
+                SharedPreferences writable = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                writable.edit()
+                    .putString("weather_badge", freshBadge)
+                    .putLong("weather_updated_at", System.currentTimeMillis())
+                    .apply();
+                refreshHeaderNotification(appCtx);
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }, "NoorHeaderWeatherRefresh").start();
     }
 }
