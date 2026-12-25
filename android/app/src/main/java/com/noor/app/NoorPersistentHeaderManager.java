@@ -67,6 +67,7 @@ public final class NoorPersistentHeaderManager {
     };
 
     private static final String[] LABELS_FA_FULL = new String[] { "اذان صبح", "طلوع آفتاب", "اذان ظهر", "اذان مغرب", "نیمه‌شب شرعی" };
+    private static final String[] LABELS_FA_COMPACT = new String[] { "اذان صبح", "طلوع", "اذان ظهر", "اذان مغرب", "نیمه‌شب" };
     private static final String[] LABELS_FA_SHORT = new String[] { "صبح", "طلوع", "ظهر", "مغرب", "نیمه‌شب" };
     private static final String[] LABELS_EN_FULL = new String[] { "Fajr", "Sunrise", "Dhuhr", "Maghrib", "Midnight" };
     private static final String[] LABELS_ES_FULL = new String[] { "Fajr", "Alba", "Dhuhr", "Magrib", "Medianoche" };
@@ -459,6 +460,7 @@ public final class NoorPersistentHeaderManager {
             }
 
             String[] fullLabels = isFa ? LABELS_FA_FULL : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
+            String[] compactLabels = isFa ? LABELS_FA_COMPACT : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
             String[] shortLabels = isFa ? LABELS_FA_SHORT : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
 
             String cityPlain = prefs.getString("city_plain", "").trim();
@@ -496,10 +498,10 @@ public final class NoorPersistentHeaderManager {
 
             String collapsedTitle = (activeIdx >= 0)
                 ? (inArrivalWindow
-                    ? ("✨ " + fullLabels[activeIdx] + " · " + displayTimes[activeIdx])
+                    ? ("✨ " + compactLabels[activeIdx] + " · " + displayTimes[activeIdx])
                     : (isRamadanNow && activeIdx == 3
-                        ? (NoorNativeStrings.pick(context, "تا افطار · ", "Iftar · ", "Iftar · ") + displayTimes[activeIdx])
-                        : (NoorNativeStrings.pick(context, "تا ", "Next: ", "Próx: ") + fullLabels[activeIdx] + " · " + displayTimes[activeIdx])))
+                        ? (NoorNativeStrings.pick(context, "افطار · ", "Iftar · ", "Iftar · ") + displayTimes[activeIdx])
+                        : (compactLabels[activeIdx] + " · " + displayTimes[activeIdx])))
                 : NoorNativeStrings.appTitle(context);
 
             String collapsedSubtitle = (isRamadanNow && showHijriBadge)

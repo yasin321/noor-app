@@ -7,19 +7,19 @@
     android:gravity="center_vertical"
     android:layoutDirection="rtl"
     android:orientation="horizontal"
-    android:paddingLeft="9dp"
-    android:paddingTop="6dp"
-    android:paddingRight="9dp"
-    android:paddingBottom="6dp">
+    android:paddingLeft="6dp"
+    android:paddingTop="5dp"
+    android:paddingRight="6dp"
+    android:paddingBottom="5dp">
 
-    <!-- نشان جمع‌وجور روز و ماه شمسی -->
+    <!-- نشان جمع‌وجور روز و ماه شمسی (با واحد dp مقاوم در برابر بزرگ‌نمایی فونت در همه گوشی‌ها) -->
     <LinearLayout
-        android:layout_width="36dp"
-        android:layout_height="38dp"
+        android:layout_width="32dp"
+        android:layout_height="36dp"
         android:background="@drawable/noor_header_day_badge_bg"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="2dp">
+        android:padding="1dp">
 
         <TextView
             android:id="@+id/hn_col_day_num"
@@ -29,27 +29,28 @@
             android:maxLines="1"
             android:text="۱۸"
             android:textColor="#FEF08A"
-            android:textSize="14sp"
+            android:textSize="12dp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/hn_col_day_month"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="آذر"
+            android:text="دی"
             android:textColor="#A7F3D0"
-            android:textSize="8sp"
+            android:textSize="7.5dp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- عنوان اذان بعدی + روز هفته، شهر و کپسول دما (بدون تکرار تاریخ) -->
+    <!-- عنوان اذان بعدی + روز هفته، شهر و کپسول دما (بهینه برای عرض محدود One UI / MIUI / 320dp) -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="6dp"
+        android:layout_marginStart="5dp"
+        android:layout_marginEnd="5dp"
         android:layout_weight="1"
         android:gravity="start|center_vertical"
         android:orientation="vertical">
@@ -62,9 +63,9 @@
             android:gravity="start"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="تا اذان مغرب · ۱۷:۲۵"
+            android:text="اذان مغرب · ۱۷:۲۵"
             android:textColor="#FFFFFF"
-            android:textSize="12.5sp"
+            android:textSize="11dp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -83,27 +84,27 @@
                 android:gravity="start"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="چهارشنبه · مشهد"
+                android:text="جمعه · مشهد"
                 android:textColor="#A7F3D0"
-                android:textSize="10sp" />
+                android:textSize="9dp" />
 
             <TextView
                 android:id="@+id/hn_col_weather"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:background="@drawable/noor_header_weather_pill_bg"
                 android:includeFontPadding="false"
                 android:layoutDirection="ltr"
                 android:maxLines="1"
-                android:paddingLeft="6dp"
-                android:paddingTop="1.5dp"
-                android:paddingRight="6dp"
-                android:paddingBottom="1.5dp"
-                android:text="☀️ ۱۸°"
+                android:paddingLeft="4dp"
+                android:paddingTop="1dp"
+                android:paddingRight="4dp"
+                android:paddingBottom="1dp"
+                android:text="🌙 -۵°"
                 android:textColor="#FEF08A"
                 android:textDirection="ltr"
-                android:textSize="9.5sp"
+                android:textSize="8.5dp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -114,12 +115,12 @@
         android:layout_height="wrap_content"
         android:background="@drawable/noor_widget_countdown_pill_bg"
         android:gravity="center"
-        android:minWidth="64dp"
+        android:minWidth="54dp"
         android:orientation="vertical"
-        android:paddingLeft="8dp"
-        android:paddingTop="3dp"
-        android:paddingRight="8dp"
-        android:paddingBottom="3dp">
+        android:paddingLeft="5.5dp"
+        android:paddingTop="2.5dp"
+        android:paddingRight="5.5dp"
+        android:paddingBottom="2.5dp">
 
         <Chronometer
             android:id="@+id/hn_col_chrono"
@@ -130,7 +131,7 @@
             android:maxLines="1"
             android:textColor="#FEF08A"
             android:textDirection="ltr"
-            android:textSize="12.5sp"
+            android:textSize="11dp"
             android:textStyle="bold" />
 
         <TextView
@@ -141,7 +142,7 @@
             android:maxLines="1"
             android:text="مانده"
             android:textColor="#FDE68A"
-            android:textSize="8.5sp"
+            android:textSize="7.5dp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

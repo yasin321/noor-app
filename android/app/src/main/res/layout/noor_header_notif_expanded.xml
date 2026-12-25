@@ -6,10 +6,10 @@
     android:background="@drawable/noor_header_notif_bg"
     android:layoutDirection="rtl"
     android:orientation="vertical"
-    android:paddingLeft="11dp"
-    android:paddingTop="9dp"
-    android:paddingRight="11dp"
-    android:paddingBottom="9dp">
+    android:paddingLeft="9dp"
+    android:paddingTop="8dp"
+    android:paddingRight="9dp"
+    android:paddingBottom="8dp">
 
     <!-- ۱. نوار بالای کارت: تاریخ کامل شمسی و شهر + کپسول مینیمال آب‌وهوا -->
     <LinearLayout
@@ -25,29 +25,30 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:gravity="start"
+            android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="چهارشنبه ۱۸ آذر · مشهد"
+            android:text="جمعه ۴ دی · مشهد"
             android:textColor="#6EE7B7"
-            android:textSize="11sp"
+            android:textSize="10.5dp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/hn_exp_weather"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:background="@drawable/noor_header_weather_pill_bg"
             android:includeFontPadding="false"
             android:layoutDirection="ltr"
             android:maxLines="1"
-            android:paddingLeft="7dp"
-            android:paddingTop="2dp"
-            android:paddingRight="7dp"
-            android:paddingBottom="2dp"
-            android:text="☀️ ۱۸°"
+            android:paddingLeft="6dp"
+            android:paddingTop="1.5dp"
+            android:paddingRight="6dp"
+            android:paddingBottom="1.5dp"
+            android:text="🌙 -۵°"
             android:textColor="#FEF08A"
             android:textDirection="ltr"
-            android:textSize="10.5sp"
+            android:textSize="9.5dp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -55,14 +56,14 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:background="@drawable/noor_widget_pill_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="10dp"
-        android:paddingTop="6dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="6dp">
+        android:paddingLeft="8dp"
+        android:paddingTop="5dp"
+        android:paddingRight="8dp"
+        android:paddingBottom="5dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -73,39 +74,43 @@
 
             <TextView
                 android:id="@+id/hn_exp_next_label"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="start"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="تا وقت بعدی"
                 android:textColor="#A7F3D0"
-                android:textSize="9.5sp"
+                android:textSize="9dp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hn_exp_next_prayer"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
+                android:gravity="start"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="اذان مغرب · ۱۷:۲۵"
+                android:text="نیمه‌شب شرعی · ۲۲:۴۶"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp"
+                android:textSize="12.5dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:background="@drawable/noor_widget_countdown_pill_bg"
             android:gravity="center"
-            android:minWidth="80dp"
+            android:minWidth="70dp"
             android:orientation="vertical"
-            android:paddingLeft="9dp"
-            android:paddingTop="4dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="4dp">
+            android:paddingLeft="7dp"
+            android:paddingTop="3.5dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="3.5dp">
 
             <Chronometer
                 android:id="@+id/hn_exp_chrono"
@@ -116,7 +121,7 @@
                 android:maxLines="1"
                 android:textColor="#FEF08A"
                 android:textDirection="ltr"
-                android:textSize="14.5sp"
+                android:textSize="13.5dp"
                 android:textStyle="bold" />
 
             <TextView
@@ -127,16 +132,16 @@
                 android:maxLines="1"
                 android:text="مانده"
                 android:textColor="#FDE68A"
-                android:textSize="9.5sp"
+                android:textSize="8.5dp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- ۳. ردیف ۵ وقت شرعی با عرض مساوی (صفر شکستگی خط) -->
+    <!-- ۳. ردیف ۵ وقت شرعی با وزن هوشمند برای جلوگیری از بریدگی «نیمه‌شب» در سامسونگ One UI -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:baselineAligned="false"
         android:orientation="horizontal"
         android:weightSum="5">
@@ -145,34 +150,38 @@
             android:id="@+id/hn_slot_fajr"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_marginRight="2dp"
-            android:layout_weight="1"
+            android:layout_marginLeft="1.5dp"
+            android:layout_marginRight="1.5dp"
+            android:layout_weight="0.95"
             android:background="@drawable/noor_widget_idle_slot_bg"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp">
+            android:paddingLeft="1dp"
+            android:paddingTop="4.5dp"
+            android:paddingRight="1dp"
+            android:paddingBottom="4.5dp">
 
             <TextView
                 android:id="@+id/hn_lbl_fajr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="صبح"
                 android:textColor="#A7F3D0"
-                android:textSize="9.5sp"
+                android:textSize="9dp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hn_time_fajr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="۰۵:۰۱"
+                android:text="۰۵:۱۰"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -180,34 +189,38 @@
             android:id="@+id/hn_slot_sunrise"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_marginRight="2dp"
-            android:layout_weight="1"
+            android:layout_marginLeft="1.5dp"
+            android:layout_marginRight="1.5dp"
+            android:layout_weight="0.95"
             android:background="@drawable/noor_widget_idle_slot_bg"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp">
+            android:paddingLeft="1dp"
+            android:paddingTop="4.5dp"
+            android:paddingRight="1dp"
+            android:paddingBottom="4.5dp">
 
             <TextView
                 android:id="@+id/hn_lbl_sunrise"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="طلوع"
                 android:textColor="#A7F3D0"
-                android:textSize="9.5sp"
+                android:textSize="9dp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hn_time_sunrise"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="۰۶:۳۱"
+                android:text="۰۶:۴۱"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -215,34 +228,38 @@
             android:id="@+id/hn_slot_dhuhr"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_marginRight="2dp"
-            android:layout_weight="1"
+            android:layout_marginLeft="1.5dp"
+            android:layout_marginRight="1.5dp"
+            android:layout_weight="0.95"
             android:background="@drawable/noor_widget_idle_slot_bg"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp">
+            android:paddingLeft="1dp"
+            android:paddingTop="4.5dp"
+            android:paddingRight="1dp"
+            android:paddingBottom="4.5dp">
 
             <TextView
                 android:id="@+id/hn_lbl_dhuhr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="ظهر"
                 android:textColor="#A7F3D0"
-                android:textSize="9.5sp"
+                android:textSize="9dp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hn_time_dhuhr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="۱۱:۲۴"
+                android:text="۱۱:۳۲"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -250,34 +267,38 @@
             android:id="@+id/hn_slot_maghrib"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_marginRight="2dp"
-            android:layout_weight="1"
+            android:layout_marginLeft="1.5dp"
+            android:layout_marginRight="1.5dp"
+            android:layout_weight="0.97"
             android:background="@drawable/noor_widget_idle_slot_bg"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp">
+            android:paddingLeft="1dp"
+            android:paddingTop="4.5dp"
+            android:paddingRight="1dp"
+            android:paddingBottom="4.5dp">
 
             <TextView
                 android:id="@+id/hn_lbl_maghrib"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="مغرب"
                 android:textColor="#A7F3D0"
-                android:textSize="9.5sp"
+                android:textSize="9dp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hn_time_maghrib"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="۱۶:۳۷"
+                android:text="۱۶:۴۳"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -285,34 +306,38 @@
             android:id="@+id/hn_slot_midnight"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="2dp"
-            android:layout_marginRight="2dp"
-            android:layout_weight="1"
+            android:layout_marginLeft="1.5dp"
+            android:layout_marginRight="1.5dp"
+            android:layout_weight="1.18"
             android:background="@drawable/noor_widget_idle_slot_bg"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp">
+            android:paddingLeft="1dp"
+            android:paddingTop="4.5dp"
+            android:paddingRight="1dp"
+            android:paddingBottom="4.5dp">
 
             <TextView
                 android:id="@+id/hn_lbl_midnight"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="نیمه‌شب"
                 android:textColor="#A7F3D0"
-                android:textSize="9.5sp"
+                android:textSize="9dp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hn_time_midnight"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="۲۲:۳۹"
+                android:text="۲۲:۴۶"
                 android:textColor="#FFFFFF"
-                android:textSize="10.5sp"
+                android:textSize="10dp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -332,20 +357,22 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:gravity="start"
+            android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="🌙 ۲۸ جمادی‌الثانی ۱۴۴۸ هـ.ق."
+            android:text="🌙 ۱۵ رجب ۱۴۴۸ هـ.ق."
             android:textColor="#99D1FAE5"
-            android:textSize="9.5sp" />
+            android:textSize="9dp" />
 
         <TextView
             android:id="@+id/hn_exp_brand"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="وقت سحر"
             android:textColor="#FDE68A"
-            android:textSize="9.5sp"
+            android:textSize="9dp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
