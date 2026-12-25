@@ -683,8 +683,8 @@ export function QuranAndMuhasabaModal({
 
         const candidates = buildAyahCandidateUrls(surahNum, ayahNum);
         if (urlIndex >= candidates.length) {
-          if (ayahNum === startAyah) {
-            playOfflineBundledFallback();
+          if (ayahNum === startAyah || Boolean(getSavedSurahPlayableUrl(surahNum))) {
+            playOfflineBundledFallback(ayahNum);
           } else {
             stopSurahAudio();
             showToast('اتصال اینترنت برای ادامه تلاوت آیه‌به‌آیه قطع شد.');
