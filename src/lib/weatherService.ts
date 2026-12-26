@@ -108,6 +108,26 @@ function buildFallbackWeather(lat: number): LiveWeatherData {
   };
 }
 
+function ensure7DayForecast(daily: DailyWeatherForecast[], lat: number): DailyWeatherForecast[] {
+  if (daily.length >= 7) return daily.slice(0, 7);
+  if (daily.length === 0) return buildFallbackWeather(lat).daily;
+  const padded = [...daily];
+  const last = padded[padded.length - 1];
+  const baseDate = new Date(`${last.dateIso}T12:00:00`);
+  const anchorDate = Number.isFinite(baseDate.getTime()) ? baseDate : new Date();
+  let extraDay = 1;
+  while (padded.length < 7) {
+    const nextDate = new Date(anchorDate);
+    nextDate.setDate(anchorDate.getDate() + extraDay);
+    padded.push({
+      ...last,
+      dateIso: nextDate.toLocaleDateString('en-CA'),
+    });
+    extraDay += 1;
+  }
+  return padded;
+}
+
 export function readCachedLiveWeather(lat: number, lng: number): LiveWeatherData | null {
   const cacheKey = `${WEATHER_CACHE_KEY}_${lat.toFixed(2)}_${lng.toFixed(2)}`;
   try {
@@ -172,7 +192,7 @@ async function fetchOpenMeteoWeather(lat: number, lng: number): Promise<LiveWeat
       isDay,
       condition: curMapped.condition,
       labelFa: curMapped.labelFa,
-      daily: daily.length > 0 ? daily : buildFallbackWeather(lat).daily,
+      daily: ensure7DayForecast(daily, lat),
       updatedAt: Date.now(),
       source: 'live',
     };
@@ -202,16 +222,15 @@ async function fetchWttrFallbackWeather(lat: number, lng: number): Promise<LiveW
       wCodeRaw >= 386 ? 95 : wCodeRaw >= 320 ? 71 : wCodeRaw >= 263 ? 61 : wCodeRaw >= 119 ? 3 : wCodeRaw === 116 ? 2 : 0;
     const mapped = mapWmoCodeToCondition(wmoApprox, isDay, windKmh);
     const daysRaw: Array<{ date?: string; maxtempC?: string; mintempC?: string }> = Array.isArray(data?.weather) ? data.weather : [];
-    const daily: DailyWeatherForecast[] = daysRaw.length > 0
-      ? daysRaw.map((d) => ({
-          dateIso: String(d.date || new Date().toLocaleDateString('en-CA')),
-          weatherCode: wmoApprox,
-          condition: mapped.condition,
-          labelFa: mapped.labelFa,
-          tempMaxC: Math.round(Number(d.maxtempC ?? tempC + 3)),
-          tempMinC: Math.round(Number(d.mintempC ?? tempC - 4)),
-        }))
-      : buildFallbackWeather(lat).daily;
+    const rawDaily: DailyWeatherForecast[] = daysRaw.map((d) => ({
+      dateIso: String(d.date || new Date().toLocaleDateString('en-CA')),
+      weatherCode: wmoApprox,
+      condition: mapped.condition,
+      labelFa: mapped.labelFa,
+      tempMaxC: Math.round(Number(d.maxtempC ?? tempC + 3)),
+      tempMinC: Math.round(Number(d.mintempC ?? tempC - 4)),
+    }));
+    const daily = ensure7DayForecast(rawDaily, lat);
     return {
       tempC,
       tempMinC: daily[0]?.tempMinC ?? tempC - 4,

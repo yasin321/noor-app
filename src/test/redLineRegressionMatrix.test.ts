@@ -230,9 +230,31 @@ describe('10-Pillar Constitutional Scenario Matrix (Enterprise Release Gate)', (
 
     expect(r1.tempC).toBe(13);
     expect(r1.source).toBe('live');
+    expect(r1.daily.length).toBe(7);
     expect(r2.tempC).toBe(13);
     expect(r3.tempC).toBe(13);
     expect(weatherEventSpy).toHaveBeenCalledTimes(1);
+
+    // wttr.in fallback returns only 3 days; weatherService MUST normalize it to a full 7-day forecast
+    ws.resetWeatherServiceForTests();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('open-meteo.com')) throw new Error('Open-Meteo timeout');
+      return new Response(
+        JSON.stringify({
+          current_condition: [{ temp_C: '15', windspeedKmph: '10', weatherCode: '113' }],
+          weather: [
+            { date: '2026-12-26', maxtempC: '17', mintempC: '6' },
+            { date: '2026-12-27', maxtempC: '16', mintempC: '5' },
+            { date: '2026-12-28', maxtempC: '14', mintempC: '4' },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    const wttrRes = await ws.fetchLiveWeather(35.69, 51.39, true, { retryDelayMs: 0 });
+    expect(wttrRes.tempC).toBe(15);
+    expect(wttrRes.daily.length).toBe(7);
 
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Offline'));
     ws.resetWeatherServiceForTests();
