@@ -54,9 +54,10 @@ jobs:
       - name: Install Dependencies (Clean)
         run: npm ci
 
-      - name: TypeScript Strict Check & Unit Tests
+      - name: TypeScript Strict Check, 10-Pillar Scenario Matrix & Full Unit Tests
         run: |
           npm run typecheck
+          npm run qa:matrix
           npm test
 
       - name: Verify Lean Offline Audio Footprint (No Full-Surah APK Bloat)
@@ -64,8 +65,8 @@ jobs:
           du -sh public/adhans
           total_kb=$(du -sk public/adhans | awk '{print $1}')
           echo "Total public/adhans size: ${total_kb} KB"
-          if [ "$total_kb" -gt 20480 ]; then
-            echo "❌ public/adhans exceeded 20 MB budget (${total_kb} KB)!"
+          if [ "$total_kb" -gt 18432 ]; then
+            echo "❌ SIZE VIOLATION: public/adhans exceeded strict 18 MB budget (${total_kb} KB)!"
             exit 1
           fi
 
@@ -182,6 +183,19 @@ jobs:
               cp android/app/build/outputs/apk/release/app-release.apk "Noor-CafeBazaar-${{ steps.meta.outputs.version_tag }}-release.apk"
             else
               cp android/app/build/outputs/apk/release/app-release.apk "Noor-Myket-${{ steps.meta.outputs.version_tag }}-release.apk"
+            fi
+          done
+
+      - name: Enforce Hard Final APK Size Ceiling (<= 29 MB - Zero Bloat Guarantee)
+        run: |
+          for apk in Noor-*.apk; do
+            [ -f "$apk" ] || continue
+            bytes=$(stat -c%s "$apk")
+            mb=$(awk "BEGIN {printf \"%.2f\", $bytes / 1048576}")
+            echo "APK Size Check: $apk -> ${mb} MB (${bytes} bytes)"
+            if [ "$bytes" -gt 30408704 ]; then
+              echo "APK SIZE VIOLATION: $apk exceeded hard 29 MB ceiling (${mb} MB)!"
+              exit 1
             fi
           done
 

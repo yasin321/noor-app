@@ -1,0 +1,93 @@
+name: CI 10-Pillar Constitutional Quality Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - 'feat/**'
+      - 'fix/**'
+      - 'chore/**'
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+concurrency:
+  group: ci-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  constitutional-quality-gate:
+    name: 10-Pillar Scenario Matrix + Size Budget + Multi-Size E2E Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Gate 1 - TypeScript Strict Check
+        run: npm run typecheck
+
+      - name: Gate 2 - 10-Pillar Constitutional Scenario Matrix
+        run: npm run qa:matrix
+
+      - name: Gate 3 - Full Vitest Suite & Production Build
+        run: |
+          npm test
+          npm run build
+
+      - name: Gate 4 - Hard Size Budget Guard (adhans <= 18MB, dist <= 26MB)
+        run: |
+          adhans_kb=$(du -sk public/adhans | awk '{print $1}')
+          dist_kb=$(du -sk dist | awk '{print $1}')
+          echo "public/adhans: ${adhans_kb} KB | dist: ${dist_kb} KB"
+          if [ "$adhans_kb" -gt 18432 ]; then
+            echo "SIZE VIOLATION: public/adhans exceeded 18 MB (${adhans_kb} KB)!"
+            exit 1
+          fi
+          if [ "$dist_kb" -gt 26624 ]; then
+            echo "SIZE VIOLATION: dist exceeded 26 MB (${dist_kb} KB)!"
+            exit 1
+          fi
+
+      - name: Gate 5 - Cross-Module & Multi-Viewport Playwright E2E
+        env:
+          VITE_E2E_OFFLINE: '1'
+        run: |
+          npx playwright install --with-deps chromium
+          npx vite build --outDir dist-e2e
+          cat > playwright.ci.tmp.mjs << 'EOF'
+          import { defineConfig, devices } from '@playwright/test';
+          export default defineConfig({
+            testDir: './e2e',
+            fullyParallel: true,
+            retries: 1,
+            reporter: 'list',
+            timeout: 30_000,
+            expect: { timeout: 8_000 },
+            use: { baseURL: 'http://127.0.0.1:4179' },
+            projects: [
+              { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+              { name: 'chromium-mobile', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true } },
+            ],
+            webServer: {
+              command: 'npx vite preview --outDir dist-e2e --host 127.0.0.1 --port 4179 --strictPort',
+              url: 'http://127.0.0.1:4179',
+              reuseExistingServer: false,
+              timeout: 60_000,
+            },
+          });
+          EOF
+          npx playwright test --config=playwright.ci.tmp.mjs
+          rm -rf dist-e2e playwright.ci.tmp.mjs

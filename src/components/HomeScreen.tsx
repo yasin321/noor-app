@@ -1,4 +1,4 @@
-import { loadTawashihConfig } from '@/lib/tawashihStore';
+import { loadTawashihConfig, syncAllTawashihNativeAlarms } from '@/lib/tawashihStore';
 const TawashihAndAdhanReminderSection = lazy(() => import('@/components/TawashihAndAdhanReminderSection').then((m) => ({ default: m.TawashihAndAdhanReminderSection })));
 import { rescheduleAll } from '@/lib/reminderService';
 import { adhans, playAdhanPreview, stopAdhanPreview, getAdhanDurationMode, getAdhanDurationSeconds } from '@/lib/adhans';
@@ -100,6 +100,9 @@ export function setHomeModulesVisibility(v: HomeModulesVisibility): void {
     localStorage.setItem(HOME_MODULES_KEY, JSON.stringify(v));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('noor-home-modules-changed'));
+    }
+    if (Capacitor.isNativePlatform()) {
+      void syncAllTawashihNativeAlarms(loadTawashihConfig()).catch(() => {});
     }
   } catch {}
 }
@@ -771,16 +774,18 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
     const onVisible = () => {
       if (document.visibilityState === 'visible') refreshLiveWeatherAndHeader(true);
     };
+    const onFocus = () => refreshLiveWeatherAndHeader(true);
     const onOnline = () => refreshLiveWeatherAndHeader(true);
-    refreshLiveWeatherAndHeader(false);
+    refreshLiveWeatherAndHeader(true);
     const weatherPollTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refreshLiveWeatherAndHeader(true);
-    }, 20 * 60 * 1000);
+    }, 5 * 60 * 1000);
 
     window.addEventListener(HEADER_NOTIF_CHANGED_EVENT, refreshHeader);
     window.addEventListener('noor-weather-unit-changed', refreshHeader);
     window.addEventListener(WEATHER_UPDATED_EVENT, refreshHeader);
     window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(weatherPollTimer);
@@ -788,6 +793,7 @@ export function HomeScreen({ onNavigate, onOpenAuth }: { onNavigate: (tab: any) 
       window.removeEventListener('noor-weather-unit-changed', refreshHeader);
       window.removeEventListener(WEATHER_UPDATED_EVENT, refreshHeader);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [cityDisplayLabel, lang, effectiveLat, effectiveLng, times]);
