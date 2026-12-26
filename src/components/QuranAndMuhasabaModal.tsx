@@ -423,7 +423,19 @@ export function QuranAndMuhasabaModal({
   const playSessionTokenRef = useRef<number>(0);
   const playbackRateRef = useRef<number>(playbackRate);
   const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef<boolean>(false);
   const ayahStallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const QURAN_BOOKMARK_HOLD_MS = 950;
+  const QURAN_BOOKMARK_CANCEL_MOVE_PX = 8;
+
+  const cancelAyahLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+  }, []);
 
   const [surahAlarms, setSurahAlarms] = useState<Record<number, SurahAlarmRecord>>(() =>
     loadSurahAlarms()
@@ -1318,26 +1330,52 @@ export function QuranAndMuhasabaModal({
                           <span
                             id={'mushaf-ayah-' + a.number}
                             key={a.number}
+                            data-mushaf-ayah={String(a.number)}
                             onClick={() => {
+                              if (longPressTriggeredRef.current) {
+                                longPressTriggeredRef.current = false;
+                                return;
+                              }
                               updateQuranPosition(currentSurah.number, a.number);
                               if (isPlayingRecitation) {
                                 startAyahByAyahPlayback(a.number);
                               }
                             }}
-                            onTouchStart={() => {
+                            onTouchStart={(e) => {
+                              cancelAyahLongPress();
+                              const touch = e.touches?.[0];
+                              if (!touch) return;
+                              longPressTriggeredRef.current = false;
+                              longPressOriginRef.current = { x: touch.clientX, y: touch.clientY };
                               longPressTimerRef.current = window.setTimeout(() => {
+                                if (!longPressOriginRef.current) return;
+                                longPressTriggeredRef.current = true;
+                                longPressTimerRef.current = null;
+                                longPressOriginRef.current = null;
                                 handleToggleBookmarkAyah(a);
-                              }, 550);
+                              }, QURAN_BOOKMARK_HOLD_MS);
+                            }}
+                            onTouchMove={(e) => {
+                              const origin = longPressOriginRef.current;
+                              const touch = e.touches?.[0];
+                              if (!origin || !touch) {
+                                cancelAyahLongPress();
+                                return;
+                              }
+                              const dx = Math.abs(touch.clientX - origin.x);
+                              const dy = Math.abs(touch.clientY - origin.y);
+                              if (dx > QURAN_BOOKMARK_CANCEL_MOVE_PX || dy > QURAN_BOOKMARK_CANCEL_MOVE_PX) {
+                                cancelAyahLongPress();
+                              }
                             }}
                             onTouchEnd={() => {
-                              if (longPressTimerRef.current) {
-                                clearTimeout(longPressTimerRef.current);
-                                longPressTimerRef.current = null;
-                              }
+                              cancelAyahLongPress();
+                            }}
+                            onTouchCancel={() => {
+                              cancelAyahLongPress();
                             }}
                             onContextMenu={(e) => {
                               e.preventDefault();
-                              handleToggleBookmarkAyah(a);
                             }}
                             className="inline cursor-pointer rounded-lg px-1 py-0.5 transition-all select-none"
                             style={{

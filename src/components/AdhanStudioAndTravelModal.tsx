@@ -1,4 +1,4 @@
-import { applyExternalTawashihSelection } from '@/lib/tawashihStore';
+import { applyExternalTawashihSelection, getVisibleAdhanPrayerKeys } from '@/lib/tawashihStore';
 import { getAlarmPlaybackSpeed, setAlarmPlaybackSpeed } from '@/lib/reminderService';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -49,11 +49,34 @@ export function AdhanStudioAndTravelModal({ initialSection = 'studio', onClose, 
       : 'pre_adhan'
   );
   const [mt, setMt] = useState(() => loadMosqueAndTravel());
-  const [selectedPrayer, setSelectedPrayer] = useState<PrayerKey>('maghrib');
+  const [visiblePrayerKeys, setVisiblePrayerKeys] = useState<PrayerKey[]>(() => getVisibleAdhanPrayerKeys());
+  const visiblePrayerLabels = PRAYER_LABELS.filter((p) => visiblePrayerKeys.includes(p.key));
+  const [selectedPrayer, setSelectedPrayer] = useState<PrayerKey>(() => {
+    const vis = getVisibleAdhanPrayerKeys();
+    return vis.includes('maghrib') ? 'maghrib' : vis[0] || 'fajr';
+  });
   const [preMinutes, setPreMinutes] = useState<number>(10);
   const [selectedChantId, setSelectedChantId] = useState<PreAdhanChantId>('chant_salawat');
 
-  const [postPrayer, setPostPrayer] = useState<PrayerKey>('maghrib');
+  const [postPrayer, setPostPrayer] = useState<PrayerKey>(() => {
+    const vis = getVisibleAdhanPrayerKeys();
+    return vis.includes('maghrib') ? 'maghrib' : vis[0] || 'fajr';
+  });
+
+  useEffect(() => {
+    const onVisChange = () => {
+      const next = getVisibleAdhanPrayerKeys();
+      setVisiblePrayerKeys(next);
+      setSelectedPrayer((prev) => (next.includes(prev) ? prev : next.includes('maghrib') ? 'maghrib' : next[0] || 'fajr'));
+      setPostPrayer((prev) => (next.includes(prev) ? prev : next.includes('maghrib') ? 'maghrib' : next[0] || 'fajr'));
+    };
+    window.addEventListener('noor-home-modules-changed', onVisChange);
+    window.addEventListener('noor-adhan-config-changed', onVisChange);
+    return () => {
+      window.removeEventListener('noor-home-modules-changed', onVisChange);
+      window.removeEventListener('noor-adhan-config-changed', onVisChange);
+    };
+  }, []);
   const [postMinutes, setPostMinutes] = useState<number>(20);
   const [selectedPostId, setSelectedPostId] = useState<string>('post_surah_waqiah');
 
@@ -420,11 +443,15 @@ export function AdhanStudioAndTravelModal({ initialSection = 'studio', onClose, 
 
             <div className="card-flat p-3.5 space-y-3">
               <p className="text-xs font-black text-app">۱. انتخاب نماز و فاصله زمانی قبل از اذان:</p>
-              <div className="grid grid-cols-5 gap-1">
-                {PRAYER_LABELS.map((p) => (
+              <div
+                className="grid gap-1"
+                style={{ gridTemplateColumns: `repeat(${Math.max(1, visiblePrayerLabels.length)}, minmax(0, 1fr))` }}
+              >
+                {visiblePrayerLabels.map((p) => (
                   <button
                     key={p.key}
                     type="button"
+                    data-studio-pre-prayer={p.key}
                     onClick={() => setSelectedPrayer(p.key)}
                     className="py-2 rounded-xl text-[11px] font-bold border transition-all"
                     style={{
@@ -582,11 +609,15 @@ export function AdhanStudioAndTravelModal({ initialSection = 'studio', onClose, 
 
             <div className="card-flat p-3.5 space-y-3">
               <p className="text-xs font-black text-app">۱. بعد از کدام نماز و چند دقیقه پس از اذان یادآوری شود؟</p>
-              <div className="grid grid-cols-5 gap-1">
-                {PRAYER_LABELS.map((p) => (
+              <div
+                className="grid gap-1"
+                style={{ gridTemplateColumns: `repeat(${Math.max(1, visiblePrayerLabels.length)}, minmax(0, 1fr))` }}
+              >
+                {visiblePrayerLabels.map((p) => (
                   <button
                     key={p.key}
                     type="button"
+                    data-studio-post-prayer={p.key}
                     onClick={() => setPostPrayer(p.key)}
                     className="py-2 rounded-xl text-[11px] font-bold border transition-all"
                     style={{

@@ -700,20 +700,23 @@ export function buildPrayerAdhan7DaySchedule(
       toCancelIds.push(baseId + slot * 10);
     }
 
-    if (!globalOn || !bells[prayerKey]) continue;
-
     let prayerAlertMode: 'adhan' | 'notif_only' | 'off' = 'adhan';
     try {
       const rawModes = localStorage.getItem('noor_adhan_alert_modes_v1');
       if (rawModes) {
         const parsedModes = JSON.parse(rawModes) as Record<string, string>;
         if (parsedModes[prayerKey] === 'notif_only') prayerAlertMode = 'notif_only';
+        else if (parsedModes[prayerKey] === 'off') prayerAlertMode = 'off';
       }
     } catch {}
 
+    const explicitBellOverride = options?.bells?.[prayerKey];
+    const isNotifOnly = prayerAlertMode === 'notif_only' && explicitBellOverride !== false;
+    if (!globalOn) continue;
+    if (!bells[prayerKey] && !isNotifOnly) continue;
+
     const pCfg = prof?.prayers?.[prayerKey];
     const mode = pCfg?.mode === 'short_10s' ? 'short_10s' : 'full_adhan';
-    const isNotifOnly = prayerAlertMode === 'notif_only';
     const volumePercent = isNotifOnly ? 0 : (pCfg && pCfg.volumePercent > 0 ? pCfg.volumePercent : 100);
     const durSec = isNotifOnly ? 0 : (mode === 'short_10s' ? 10 : globalDurSec);
     const soundType = isNotifOnly ? 'notif_only' : (mode === 'short_10s' ? 'short_10s' : 'adhan');

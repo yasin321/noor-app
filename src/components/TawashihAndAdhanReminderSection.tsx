@@ -34,6 +34,7 @@ import {
   TrackOption,
   PRE_ADHAN_TRACKS,
   POST_ADHAN_TRACKS,
+  getVisibleAdhanPrayerKeys,
   getEffectivePreAdhanTracks,
   getEffectivePostAdhanTracks,
   getOfflineReadyPreAdhanTracks,
@@ -203,9 +204,27 @@ export function TawashihAndAdhanReminderSection({
     });
   };
 
+  const [visiblePrayerKeys, setVisiblePrayerKeys] = useState<PrayerTabKey[]>(() => getVisibleAdhanPrayerKeys());
+  const visiblePrayerKeysSig = visiblePrayerKeys.join(',');
+
+  useEffect(() => {
+    const syncVisible = () => {
+      const nextKeys = getVisibleAdhanPrayerKeys();
+      setVisiblePrayerKeys(nextKeys);
+      setActivePrayer((prev) => (nextKeys.includes(prev) ? prev : nextKeys[0] || 'fajr'));
+    };
+    syncVisible();
+    window.addEventListener('noor-home-modules-changed', syncVisible);
+    window.addEventListener('noor-adhan-config-changed', syncVisible);
+    return () => {
+      window.removeEventListener('noor-home-modules-changed', syncVisible);
+      window.removeEventListener('noor-adhan-config-changed', syncVisible);
+    };
+  }, []);
+
   useEffect(() => {
     void syncAllTawashihNativeAlarms(config, effectiveTimes, resolvedCityName);
-  }, [effectiveTimes.fajr, effectiveTimes.dhuhr, effectiveTimes.asr, effectiveTimes.maghrib, effectiveTimes.isha, resolvedCityName]);
+  }, [effectiveTimes.fajr, effectiveTimes.dhuhr, effectiveTimes.asr, effectiveTimes.maghrib, effectiveTimes.isha, resolvedCityName, visiblePrayerKeysSig]);
 
   // ذخیره، پاک کردن آلارم قبلی و کوک فوری جدیدترین انتخاب پشت دست کاربر
   const commitConfigInstantly = useCallback(
@@ -219,9 +238,13 @@ export function TawashihAndAdhanReminderSection({
     [effectiveTimes, resolvedCityName, flashSavedBadge, onToast]
   );
 
-  const currentPrayerCfg = config[activePrayer] || DEFAULT_CONFIG[activePrayer];
-  const currentMeta = PRAYER_META.find((m) => m.key === activePrayer) || PRAYER_META[0];
-  const rawPrayerTime = toEnDigits(effectiveTimes[activePrayer] || '04:52');
+  const visiblePrayerMeta = PRAYER_META.filter((pm) => visiblePrayerKeys.includes(pm.key));
+  const safeActivePrayer: PrayerTabKey = visiblePrayerKeys.includes(activePrayer)
+    ? activePrayer
+    : visiblePrayerMeta[0]?.key || 'fajr';
+  const currentPrayerCfg = config[safeActivePrayer] || DEFAULT_CONFIG[safeActivePrayer];
+  const currentMeta = visiblePrayerMeta.find((m) => m.key === safeActivePrayer) || visiblePrayerMeta[0] || PRAYER_META[0];
+  const rawPrayerTime = toEnDigits(effectiveTimes[safeActivePrayer] || '04:52');
   const beforeClock = addMinutesToTimeStr(rawPrayerTime, -currentPrayerCfg.before.minutesOffset);
   const afterClock = addMinutesToTimeStr(rawPrayerTime, currentPrayerCfg.after.minutesOffset);
 
@@ -230,7 +253,7 @@ export function TawashihAndAdhanReminderSection({
   const selectedBeforeTrack = resolveTawashihTrackForOccurrence(currentPrayerCfg.before.trackId, false, currentMeta.key, new Date());
   const selectedAfterTrack = resolveTawashihTrackForOccurrence(currentPrayerCfg.after.trackId, true, currentMeta.key, new Date());
 
-  const activeTotalCount = PRAYER_META.reduce((sum, pm) => {
+  const activeTotalCount = visiblePrayerMeta.reduce((sum, pm) => {
     const item = config[pm.key];
     return sum + (item?.before?.enabled ? 1 : 0) + (item?.after?.enabled ? 1 : 0);
   }, 0);
@@ -392,18 +415,24 @@ export function TawashihAndAdhanReminderSection({
         </div>
       )}
 
-      {/* تب‌های ۵ نماز */}
+      {/* تب‌های نمازهای فعال (منبع حقیقت واحد؛ هماهنگ با انتخاب کاربر) */}
       <div
-        className="grid grid-cols-5 gap-1 p-1 rounded-2xl border"
-        style={{ background: 'rgba(4, 16, 14, 0.65)', borderColor: 'rgba(255, 255, 255, 0.07)' }}
+        data-tawashih-prayer-tabs="true"
+        className="grid gap-1 p-1 rounded-2xl border"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(1, visiblePrayerMeta.length)}, minmax(0, 1fr))`,
+          background: 'rgba(4, 16, 14, 0.65)',
+          borderColor: 'rgba(255, 255, 255, 0.07)',
+        }}
       >
-        {PRAYER_META.map((pm) => {
-          const isSelected = activePrayer === pm.key;
+        {visiblePrayerMeta.map((pm) => {
+          const isSelected = safeActivePrayer === pm.key;
           const pState = config[pm.key] || DEFAULT_CONFIG[pm.key];
           return (
             <button
               key={pm.key}
               type="button"
+              data-tawashih-prayer-tab={pm.key}
               onClick={() => {
                 stopLocalAudio();
                 setEditingSlot(null);

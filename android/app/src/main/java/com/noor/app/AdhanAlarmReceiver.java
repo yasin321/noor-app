@@ -17,6 +17,9 @@ import androidx.core.app.NotificationCompat;
 public class AdhanAlarmReceiver extends BroadcastReceiver {
     public static final String ACTION_TRIGGER = "com.noor.app.ACTION_TRIGGER_ADHAN_ALARM";
     public static final String ACTION_STOP = "com.noor.app.ACTION_STOP_ADHAN_ALARM";
+    // Global Android UX standard: single rolling slot (no stacked clutter) + automatic 3-hour timeout
+    public static final int STICKY_ARRIVAL_RECEIPT_NOTIF_ID = 88301;
+    public static final long PRAYER_RECEIPT_TIMEOUT_MS = 3L * 60L * 60L * 1000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -36,6 +39,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
         // ۲. توقف فوری اذان/سوره و بستن صفحه آلارم (از دکمه نوتیفیکیشن یا کلیدهای سخت‌افزاری)
         if (ACTION_STOP.equals(action) || AdhanForegroundService.ACTION_STOP.equals(action)) {
+            AdhanForegroundService.markExplicitUserStop();
             AdhanForegroundService.killActivePlayer(context);
             Intent stopService = new Intent(context, AdhanForegroundService.class);
             stopService.setAction(AdhanForegroundService.ACTION_STOP);
@@ -91,6 +95,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             }
 
             Intent serviceIntent = new Intent(context, AdhanForegroundService.class);
+            serviceIntent.putExtra("alarmId", alarmId);
             serviceIntent.putExtra("title", intent.getStringExtra("title"));
             serviceIntent.putExtra("body", intent.getStringExtra("body"));
             serviceIntent.putExtra("soundType", soundType);
@@ -130,6 +135,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                         NotificationManager.IMPORTANCE_HIGH
                 );
                 ch.setDescription("نمایش اعلان متنی هنگام ورود وقت نماز بدون پخش صوت اذان");
+                ch.enableVibration(true);
                 ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                 nm.createNotificationChannel(ch);
             }
@@ -157,10 +163,79 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setWhen(System.currentTimeMillis())
+                    .setShowWhen(true)
+                    .setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS)
+                    .setDefaults(NotificationCompat.DEFAULT_VIBRATE | NotificationCompat.DEFAULT_LIGHTS)
                     .setAutoCancel(true)
                     .setContentIntent(pi);
 
-            nm.notify(notifId, builder.build());
+            nm.notify(STICKY_ARRIVAL_RECEIPT_NOTIF_ID, builder.build());
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Global-standard Prayer Arrival Receipt:
+     * - Leaves a clean, silent, timestamped notification after Adhan completes (or if user was asleep/away).
+     * - Uses a single rolling ID (STICKY_ARRIVAL_RECEIPT_NOTIF_ID = 88301) so notifications never stack across the day.
+     * - Auto-dismisses cleanly after 3 hours via setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS) on Android 8-16.
+     */
+    public static void postStickyPrayerArrivalReceipt(
+            Context context,
+            int alarmId,
+            String title,
+            String body,
+            long arrivalEpochMs
+    ) {
+        if (context == null) return;
+        try {
+            String channelId = "noor_prayer_arrival_receipt_v1";
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(
+                        channelId,
+                        "یادآور ورود وقت اذان (پاک‌سازی خودکار ۳ ساعته)",
+                        NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("پس از پایان اذان یا در زمان عدم حضور، اعلان ورود وقت نماز تا ۳ ساعت در نوار اعلان باقی می‌ماند و سپس خودکار پاک می‌شود.");
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+
+            int smallIcon = context.getResources().getIdentifier("ic_stat_noor", "drawable", context.getPackageName());
+            if (smallIcon == 0) smallIcon = context.getApplicationInfo().icon;
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                    context,
+                    STICKY_ARRIVAL_RECEIPT_NOTIF_ID,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+            );
+
+            String safeTitle = (title != null && !title.trim().isEmpty()) ? title : "🕌 وقت اذان فرا رسید";
+            String safeBody = (body != null && !body.trim().isEmpty()) ? body : "وقت نماز وارد شد — برای مشاهده اوقات شرعی لمس کنید";
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(smallIcon)
+                    .setContentTitle(safeTitle)
+                    .setContentText(safeBody)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setSilent(true)
+                    .setWhen(arrivalEpochMs > 0L ? arrivalEpochMs : System.currentTimeMillis())
+                    .setShowWhen(true)
+                    .setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+
+            nm.notify(STICKY_ARRIVAL_RECEIPT_NOTIF_ID, builder.build());
         } catch (Exception ignored) {}
     }
 
@@ -199,10 +274,79 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                             .bigText(safeBody))
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setWhen(System.currentTimeMillis())
+                    .setShowWhen(true)
+                    .setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS)
+                    .setDefaults(NotificationCompat.DEFAULT_VIBRATE | NotificationCompat.DEFAULT_LIGHTS)
                     .setAutoCancel(true)
                     .setContentIntent(pi);
 
-            nm.notify(notifId, builder.build());
+            nm.notify(STICKY_ARRIVAL_RECEIPT_NOTIF_ID, builder.build());
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Global-standard Prayer Arrival Receipt:
+     * - Leaves a clean, silent, timestamped notification after Adhan completes (or if user was asleep/away).
+     * - Uses a single rolling ID (STICKY_ARRIVAL_RECEIPT_NOTIF_ID = 88301) so notifications never stack across the day.
+     * - Auto-dismisses cleanly after 3 hours via setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS) on Android 8-16.
+     */
+    public static void postStickyPrayerArrivalReceipt(
+            Context context,
+            int alarmId,
+            String title,
+            String body,
+            long arrivalEpochMs
+    ) {
+        if (context == null) return;
+        try {
+            String channelId = "noor_prayer_arrival_receipt_v1";
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = new NotificationChannel(
+                        channelId,
+                        "یادآور ورود وقت اذان (پاک‌سازی خودکار ۳ ساعته)",
+                        NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("پس از پایان اذان یا در زمان عدم حضور، اعلان ورود وقت نماز تا ۳ ساعت در نوار اعلان باقی می‌ماند و سپس خودکار پاک می‌شود.");
+                ch.setSound(null, null);
+                ch.enableVibration(false);
+                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                nm.createNotificationChannel(ch);
+            }
+
+            int smallIcon = context.getResources().getIdentifier("ic_stat_noor", "drawable", context.getPackageName());
+            if (smallIcon == 0) smallIcon = context.getApplicationInfo().icon;
+
+            Intent openIntent = new Intent(context, MainActivity.class);
+            openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                    context,
+                    STICKY_ARRIVAL_RECEIPT_NOTIF_ID,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0)
+            );
+
+            String safeTitle = (title != null && !title.trim().isEmpty()) ? title : "🕌 وقت اذان فرا رسید";
+            String safeBody = (body != null && !body.trim().isEmpty()) ? body : "وقت نماز وارد شد — برای مشاهده اوقات شرعی لمس کنید";
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(smallIcon)
+                    .setContentTitle(safeTitle)
+                    .setContentText(safeBody)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setSilent(true)
+                    .setWhen(arrivalEpochMs > 0L ? arrivalEpochMs : System.currentTimeMillis())
+                    .setShowWhen(true)
+                    .setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+
+            nm.notify(STICKY_ARRIVAL_RECEIPT_NOTIF_ID, builder.build());
         } catch (Exception ignored) {}
     }
 

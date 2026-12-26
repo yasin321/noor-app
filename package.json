@@ -9,6 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "qa:matrix": "vitest run src/test/redLineRegressionMatrix.test.ts",
+    "qa:gate": "npm run typecheck && npm run qa:matrix && npm test && npm run build",
+    "docs:hub": "node -e \"import('child_process').then(cp => cp.exec((process.platform==='win32'?'start ':'open ') + 'docs/confluence-hub.html'))\"",
     "test": "vitest run src/test"
   },
   "dependencies": {

@@ -487,6 +487,36 @@ export const PRAYER_META: { key: PrayerTabKey; labelFa: string; adhanTitleFa: st
   { key: 'isha', labelFa: 'عشاء', adhanTitleFa: 'اذان عشاء' },
 ];
 
+/**
+ * Single Source of Truth (SSOT):
+ * Dynamically reflects the user's own prayer visibility choices.
+ * - If Asr/Isha are enabled by the user -> they are shown and scheduled normally.
+ * - If Asr/Isha are disabled by the user -> they are hidden from Pre/Post menus and cancelled natively.
+ */
+export function getVisibleAdhanPrayerKeys(): PrayerTabKey[] {
+  const all: PrayerTabKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  try {
+    const rawVis = localStorage.getItem('noor_home_modules_visibility_v1');
+    if (rawVis) {
+      const vis = JSON.parse(rawVis) as Record<string, unknown>;
+      const filtered = all.filter((k) => {
+        if (k === 'fajr') return vis.showFajrPrayer !== false;
+        if (k === 'dhuhr') return vis.showDhuhrPrayer !== false;
+        if (k === 'asr') return vis.showAsrPrayer !== false;
+        if (k === 'maghrib') return vis.showMaghribPrayer !== false;
+        if (k === 'isha') return vis.showIshaPrayer !== false;
+        return true;
+      });
+      return filtered.length > 0 ? filtered : ['fajr', 'dhuhr', 'maghrib'];
+    }
+  } catch {}
+  return all;
+}
+
+export function isPrayerVisibleInAdhanMenus(prayer: PrayerTabKey): boolean {
+  return getVisibleAdhanPrayerKeys().includes(prayer);
+}
+
 export const QUICK_OFFSET_PILLS = [2, 5, 10, 15, 20, 30];
 export const SPEED_OPTIONS = [1.0, 1.25, 1.5, 2.0];
 
@@ -578,15 +608,18 @@ export async function syncAllTawashihNativeAlarms(
       const todayBase = new Date(nowMs);
       todayBase.setHours(0, 0, 0, 0);
 
+      const visiblePrayerSet = new Set<PrayerTabKey>(getVisibleAdhanPrayerKeys());
+
       for (const pMeta of PRAYER_META) {
         if (myTicket !== latestSyncTicket) return;
         const pKey = pMeta.key;
         const pCfg = nextCfg[pKey];
         if (!pCfg) continue;
+        const isPrayerVisible = visiblePrayerSet.has(pKey);
 
-        // الف) قبل از اذان: ثبت اتمیک ۷ روز نجومی اول، سپس پاک‌سازی شناسه‌های غیرفعال
+        // الف) قبل از اذان: ثبت اتمیک ۷ روز نجومی اول (فقط برای نمازهای فعال کاربر)، سپس پاک‌سازی شناسه‌های غیرفعال
         const activeBeforeIds = new Set<number>();
-        if (globalNotifOn && pCfg.before.enabled) {
+        if (globalNotifOn && isPrayerVisible && pCfg.before.enabled) {
           let scheduledSlot = 0;
           for (let offsetDay = 0; offsetDay <= HORIZON_DAYS + 1 && scheduledSlot < HORIZON_DAYS; offsetDay++) {
             if (myTicket !== latestSyncTicket) return;
@@ -628,9 +661,9 @@ export async function syncAllTawashihNativeAlarms(
           }
         }
 
-        // ب) بعد از اذان: ثبت اتمیک ۷ روز نجومی اول، سپس پاک‌سازی شناسه‌های غیرفعال
+        // ب) بعد از اذان: ثبت اتمیک ۷ روز نجومی اول (فقط برای نمازهای فعال کاربر)، سپس پاک‌سازی شناسه‌های غیرفعال
         const activeAfterIds = new Set<number>();
-        if (globalNotifOn && pCfg.after.enabled) {
+        if (globalNotifOn && isPrayerVisible && pCfg.after.enabled) {
           let scheduledSlot = 0;
           for (let offsetDay = 0; offsetDay <= HORIZON_DAYS + 1 && scheduledSlot < HORIZON_DAYS; offsetDay++) {
             if (myTicket !== latestSyncTicket) return;

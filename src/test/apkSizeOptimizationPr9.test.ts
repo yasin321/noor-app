@@ -42,7 +42,10 @@ describe('PR #9 APK Size Optimization (<35MB Target) Without Losing Any Feature 
     const wf = fs.readFileSync(path.resolve('.github/workflows/build-apk.yml'), 'utf8');
     expect(wf).not.toContain('server8.mp3quran.net/afs/056.mp3');
     expect(wf).not.toContain('server8.mp3quran.net/afs/036.mp3');
-    expect(wf).toContain('total_kb" -gt 20480');
+    const budgetMatch = wf.match(/total_kb"\s*-gt\s*(\d+)/);
+    expect(budgetMatch).not.toBeNull();
+    expect(Number(budgetMatch?.[1])).toBeGreaterThan(0);
+    expect(Number(budgetMatch?.[1])).toBeLessThanOrEqual(20480);
 
     const rs = fs.readFileSync(path.resolve('src/lib/reminderService.ts'), 'utf8');
     expect(rs).toContain("const selectedAdhanAudioUrl = (matchedAdhanObj?.audioUrl || '');");

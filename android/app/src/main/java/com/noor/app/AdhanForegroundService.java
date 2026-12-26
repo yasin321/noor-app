@@ -41,9 +41,37 @@ public class AdhanForegroundService extends Service {
     private boolean activeFadeOutEnabled = true;
     private PowerManager.WakeLock wakeLock;
     private BroadcastReceiver hardwareStopReceiver = null;
+    private static volatile boolean explicitStopRequested = false;
     private long alarmStartElapsedMs = 0L;
+    private int currentAlarmId = -1;
+    private String currentAlarmTitle = "";
+    private String currentAlarmBody = "";
+    private String currentSoundType = "adhan";
+    private long alarmArrivalEpochMs = 0L;
+    private boolean arrivalReceiptPosted = false;
     private AudioManager audioManager = null;
     private AudioFocusRequest audioFocusRequest = null;
+
+    public static void markExplicitUserStop() {
+        explicitStopRequested = true;
+    }
+
+    private boolean isPrayerAdhanAlarm() {
+        return "adhan".equals(currentSoundType) || "short_10s".equals(currentSoundType);
+    }
+
+    private void maybePostStickyArrivalReceipt() {
+        if (!arrivalReceiptPosted && !explicitStopRequested && isPrayerAdhanAlarm() && alarmArrivalEpochMs > 0L) {
+            arrivalReceiptPosted = true;
+            AdhanAlarmReceiver.postStickyPrayerArrivalReceipt(
+                    this,
+                    currentAlarmId,
+                    currentAlarmTitle,
+                    currentAlarmBody,
+                    alarmArrivalEpochMs
+            );
+        }
+    }
     private boolean isPhoneCallActive() {
         try {
             if (audioManager == null) {
@@ -117,6 +145,7 @@ public class AdhanForegroundService extends Service {
         }
 
         if (intent != null && (ACTION_STOP.equals(intent.getAction()) || AdhanAlarmReceiver.ACTION_STOP.equals(intent.getAction()))) {
+            explicitStopRequested = true;
             stopAlarmAndCloseUi();
             return START_NOT_STICKY;
         }
@@ -146,6 +175,19 @@ public class AdhanForegroundService extends Service {
         float playbackRate = intent != null ? intent.getFloatExtra("playbackRate", 1.0f) : 1.0f;
         int volumePercent = intent != null ? intent.getIntExtra("volumePercent", 100) : 100;
         String audioUrl = intent != null ? intent.getStringExtra("audioUrl") : "";
+        explicitStopRequested = false;
+        currentAlarmId = intent != null ? intent.getIntExtra("alarmId", -1) : -1;
+        currentAlarmTitle = title;
+        currentAlarmBody = body;
+        currentSoundType = soundType;
+        alarmArrivalEpochMs = System.currentTimeMillis();
+        arrivalReceiptPosted = false;
+        if ("adhan".equals(soundType) || "short_10s".equals(soundType)) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(AdhanAlarmReceiver.STICKY_ARRIVAL_RECEIPT_NOTIF_ID);
+            } catch (Exception ignored) {}
+        }
 
         boolean isLongSurah = "surah_chant".equals(soundType) || adhanId.startsWith("full_surah_");
         // فقط PARTIAL_WAKE_LOCK می‌گیریم تا پیش از ثبت FullScreenIntent نمایشگر روشن نشود و اندروید ۱۵ صفحه آلارم را بالا بیاورد
@@ -713,6 +755,7 @@ public class AdhanForegroundService extends Service {
     }
 
     private void stopAlarmAndCloseUi() {
+        maybePostStickyArrivalReceipt();
         unregisterHardwareStopReceiver();
         abandonAlarmAudioFocus();
         killActivePlayer(this);
@@ -766,6 +809,7 @@ public class AdhanForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        maybePostStickyArrivalReceipt();
         unregisterHardwareStopReceiver();
         abandonAlarmAudioFocus();
         killActivePlayer(this);
