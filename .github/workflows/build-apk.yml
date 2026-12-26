@@ -74,7 +74,10 @@ jobs:
         env:
           VITE_E2E_OFFLINE: '1'
         run: |
-          npx playwright install --with-deps chromium
+          if [ ! -d "node_modules/@playwright/test" ]; then
+            npm install --no-save --no-package-lock @playwright/test
+          fi
+          ./node_modules/.bin/playwright install --with-deps chromium
           npx vite build --outDir dist-e2e
           cat > playwright.ci.tmp.mjs << 'EOF'
           import { defineConfig, devices } from '@playwright/test';
@@ -98,7 +101,7 @@ jobs:
             },
           });
           EOF
-          npx playwright test --config=playwright.ci.tmp.mjs
+          ./node_modules/.bin/playwright test --config=playwright.ci.tmp.mjs
           rm -rf dist-e2e playwright.ci.tmp.mjs
 
       - name: Prepare Dynamic Version & Build Mode

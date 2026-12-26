@@ -107,7 +107,13 @@ describe('10-Pillar Constitutional Scenario Matrix (Enterprise Release Gate)', (
     expect(rcvJava).toContain('STICKY_ARRIVAL_RECEIPT_NOTIF_ID = 88301');
     expect(rcvJava).toContain('PRAYER_RECEIPT_TIMEOUT_MS = 3L * 60L * 60L * 1000L');
     expect(rcvJava).toContain('.setTimeoutAfter(PRAYER_RECEIPT_TIMEOUT_MS)');
+    expect((rcvJava.match(/public static void postStickyPrayerArrivalReceipt\(/g) || []).length).toBe(1);
     expect(fgsJava).toContain('maybePostStickyArrivalReceipt();');
+
+    const buildApkWf = fs.readFileSync(path.resolve('.github/workflows/build-apk.yml'), 'utf8');
+    const ciGateWf = fs.readFileSync(path.resolve('.github/workflows/ci-quality-gate.yml'), 'utf8');
+    expect(buildApkWf).toContain('./node_modules/.bin/playwright test');
+    expect(ciGateWf).toContain('./node_modules/.bin/playwright test');
 
     // 1D. SSOT when Asr & Isha are DISABLED by user -> hidden & cancelled, Fajr/Dhuhr/Maghrib intact
     mockNativeFlag = true;
