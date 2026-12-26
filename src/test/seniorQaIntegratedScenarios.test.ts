@@ -33,13 +33,14 @@ import {
   loadSavedAdhanBells,
   getPassiveCachedWeatherBadge,
 } from '@/lib/persistentHeaderNotification';
-import { fetchLiveWeather, setTemperatureUnit, getTemperatureUnit } from '@/lib/weatherService';
+import { fetchLiveWeather, setTemperatureUnit, getTemperatureUnit, resetWeatherServiceForTests } from '@/lib/weatherService';
 import { loadAdhanStudio } from '@/lib/deenIntelligenceStore';
 import { getDirectionForLang, formatDigitsForLang, getPrayerLabelForLang } from '@/i18n';
 
 describe('Senior QA: Integrated Real-World Chaos, Offline, OTA, Reboot & Trilingual Matrix', () => {
   beforeEach(() => {
     localStorage.clear();
+    resetWeatherServiceForTests();
   });
 
   afterEach(() => {
@@ -59,11 +60,14 @@ describe('Senior QA: Integrated Real-World Chaos, Offline, OTA, Reboot & Triling
     expect(loadSavedAdhanBells().fajr).toBe(true);
     expect(loadTawashihConfig().fajr.before.enabled).toBe(false);
 
-    // 2. Simulate complete network disconnection & 503 server failure on Open-Meteo
+    // 2. Simulate complete network disconnection & 503 server failure across BOTH Open-Meteo and wttr.in (zero live network leak)
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockRejectedValueOnce(new Error('ERR_INTERNET_DISCONNECTED'))
-      .mockResolvedValueOnce({ ok: false, status: 503 } as Response);
+      .mockRejectedValueOnce(new Error('ERR_INTERNET_DISCONNECTED'))
+      .mockResolvedValueOnce({ ok: false, status: 503 } as Response)
+      .mockResolvedValueOnce({ ok: false, status: 503 } as Response)
+      .mockRejectedValue(new Error('UNMOCKED_TEST_FETCH_BLOCKED'));
 
     const offlineFallback1 = await fetchLiveWeather(36.29, 59.6);
     expect(typeof offlineFallback1.tempC).toBe('number');
@@ -72,6 +76,7 @@ describe('Senior QA: Integrated Real-World Chaos, Offline, OTA, Reboot & Triling
     const offlineFallback2 = await fetchLiveWeather(35.69, 51.39);
     expect(typeof offlineFallback2.tempC).toBe('number');
     expect(offlineFallback2.daily.length).toBe(7);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
 
     // 3. Passive weather badge for header notification MUST make ZERO network calls & respect C <-> F
     fetchSpy.mockClear();
