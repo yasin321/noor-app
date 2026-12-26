@@ -14,6 +14,17 @@ export type FaslMonthKey = 'rajab' | 'shaban' | 'ramadan';
 export type FaslPrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export type FaslDelayMinutes = 10 | 15 | 20 | 30 | 45;
 export type FaslDeliveryMode = 'audio_and_text' | 'silent_notif';
+export type SuhoorOffsetMinutes = 30 | 45 | 60 | 90;
+
+export const SUHOOR_OFFSET_OPTIONS: SuhoorOffsetMinutes[] = [30, 45, 60, 90];
+export const SUHOOR_ALARM_ID_START = 88150;
+export const SUHOOR_ALARM_ID_MAX = 88190;
+
+export const DUA_SAHAR_PREVIEW = {
+  titleFa: 'دعای نورانی سحر ماه مبارک رمضان',
+  arabic: 'اَللّٰهُمَّ إِنِّى أَسْأَلُكَ مِنْ بَهَائِكَ بِأَبْهَاهُ وَكُلُّ بَهَائِكَ بَهِىٌّ، اَللّٰهُمَّ إِنِّى أَسْأَلُكَ بِبَهَائِكَ كُلِّهِ...',
+  persian: 'خدایا از تو درخواست می‌کنم به زیباترین جلوهٔ درخشندگی و جمالت، در حالی که تمام درخشندگی تو زیباست...',
+};
 
 export interface FaslMonthConfig {
   enabled: boolean;
@@ -21,6 +32,10 @@ export interface FaslMonthConfig {
   delayMinutes: FaslDelayMinutes;
   deliveryMode: FaslDeliveryMode;
   preIftarRabbana?: boolean;
+  suhoorEnabled?: boolean;
+  suhoorMinutesBeforeFajr?: SuhoorOffsetMinutes;
+  suhoorDeliveryMode?: FaslDeliveryMode;
+  suhoorImsakReminder?: boolean;
 }
 
 export interface FaslNoorConfig {
@@ -64,12 +79,17 @@ export function getDefaultFaslNoorConfig(): FaslNoorConfig {
       delayMinutes: 30,
       deliveryMode: 'audio_and_text',
       preIftarRabbana: true,
+      suhoorEnabled: true,
+      suhoorMinutesBeforeFajr: 45,
+      suhoorDeliveryMode: 'audio_and_text',
+      suhoorImsakReminder: true,
     },
   };
 }
 
 const VALID_PRAYERS = new Set<string>(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
 const VALID_DELAYS = new Set<number>(FASL_DELAY_OPTIONS);
+const VALID_SUHOOR_OFFSETS = new Set<number>(SUHOOR_OFFSET_OPTIONS);
 
 function sanitizeMonthConfig(raw: Partial<FaslMonthConfig> | undefined, def: FaslMonthConfig): FaslMonthConfig {
   if (!raw || typeof raw !== 'object') return { ...def, prayers: [...def.prayers] };
@@ -87,6 +107,19 @@ function sanitizeMonthConfig(raw: Partial<FaslMonthConfig> | undefined, def: Fas
     deliveryMode,
     preIftarRabbana:
       raw.preIftarRabbana !== undefined ? Boolean(raw.preIftarRabbana) : def.preIftarRabbana,
+    suhoorEnabled:
+      raw.suhoorEnabled !== undefined ? Boolean(raw.suhoorEnabled) : def.suhoorEnabled,
+    suhoorMinutesBeforeFajr: (VALID_SUHOOR_OFFSETS.has(Number(raw.suhoorMinutesBeforeFajr))
+      ? Number(raw.suhoorMinutesBeforeFajr)
+      : def.suhoorMinutesBeforeFajr) as SuhoorOffsetMinutes | undefined,
+    suhoorDeliveryMode:
+      raw.suhoorDeliveryMode === 'silent_notif'
+        ? 'silent_notif'
+        : raw.suhoorDeliveryMode === 'audio_and_text'
+        ? 'audio_and_text'
+        : def.suhoorDeliveryMode,
+    suhoorImsakReminder:
+      raw.suhoorImsakReminder !== undefined ? Boolean(raw.suhoorImsakReminder) : def.suhoorImsakReminder,
   };
 }
 
@@ -146,7 +179,7 @@ export interface FaslScheduledOccurrence {
   triggerAtMillis: number;
   month: FaslMonthKey;
   hijriDay: number;
-  prayerKey: FaslPrayerKey | 'pre_iftar';
+  prayerKey: FaslPrayerKey | 'pre_iftar' | 'suhoor' | 'imsak';
   title: string;
   body: string;
   soundType: 'surah_chant' | 'silent';
@@ -266,4 +299,86 @@ export function setQuietRamadanDailyDuaNotif(
       deliveryMode: 'silent_notif',
     },
   });
+}
+
+/**
+ * Isolated Ramadan Suhoor & Dua Sahar scheduler (Alarm IDs 88150..88190):
+ * - Strictly dormant outside Ramadan (returns [] in Rajab/Shaban/other months).
+ * - Dynamically anchored to each day's astronomical Fajr time.
+ * - Zero APK bloat: uses existing bundled munajat_sahar / silent notification channels.
+ */
+export function buildRamadanSuhoorOccurrences(
+  now: Date,
+  getTimesForDate: (d: Date) => Record<FaslPrayerKey, string>,
+  config: FaslNoorConfig = loadFaslNoorConfig(),
+  hijriOffset: number = getHijriOffsetDays(),
+  daysAhead = 7
+): FaslScheduledOccurrence[] {
+  if (!config.masterEnabled || !config.ramadan.enabled || !config.ramadan.suhoorEnabled) {
+    return [];
+  }
+
+  const results: FaslScheduledOccurrence[] = [];
+  let nextId = SUHOOR_ALARM_ID_START;
+  const offsetMin = config.ramadan.suhoorMinutesBeforeFajr ?? 45;
+  const delivery = config.ramadan.suhoorDeliveryMode ?? 'audio_and_text';
+
+  for (let dayOff = 0; dayOff < daysAhead; dayOff++) {
+    const dayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOff, 12, 0, 0);
+    const hp = getHijriParts(dayDate, hijriOffset);
+    if (!hp.isRamadan) continue;
+
+    const times = getTimesForDate(dayDate);
+    if (!times.fajr) continue;
+
+    // 1. Primary Suhoor / Dua Sahar wake-up (30/45/60/90 min before Fajr)
+    if (nextId <= SUHOOR_ALARM_ID_MAX) {
+      const suhoorClock = addMinutesToTimeStr(times.fajr, -offsetMin);
+      const [hh, mm] = suhoorClock.split(':').map(Number);
+      if (Number.isFinite(hh) && Number.isFinite(mm)) {
+        const triggerDate = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hh, mm, 0, 0);
+        if (triggerDate.getTime() > now.getTime() + 15_000) {
+          results.push({
+            alarmId: nextId++,
+            triggerAtMillis: triggerDate.getTime(),
+            month: 'ramadan',
+            hijriDay: hp.hd,
+            prayerKey: 'suhoor',
+            title: `🌙 بیدارباش سحرگاه · روز ${toFaDigits(hp.hd)} رمضان`,
+            body: `${toFaDigits(offsetMin)} دقیقه تا اذان صبح — وقت سحری و دعای سحر: ${DUA_SAHAR_PREVIEW.arabic}`,
+            soundType: delivery === 'silent_notif' ? 'silent' : 'surah_chant',
+            adhanId: delivery === 'silent_notif' ? 'silent' : 'munajat_sahar',
+            durationSeconds: 0,
+            volumePercent: delivery === 'silent_notif' ? 0 : 95,
+          });
+        }
+      }
+    }
+
+    // 2. Optional gentle 10-min pre-Fajr Imsak warning (silent/text so it never collides with pre-Adhan audio)
+    if (config.ramadan.suhoorImsakReminder && nextId <= SUHOOR_ALARM_ID_MAX) {
+      const imsakClock = addMinutesToTimeStr(times.fajr, -10);
+      const [ih, im] = imsakClock.split(':').map(Number);
+      if (Number.isFinite(ih) && Number.isFinite(im)) {
+        const imsakDate = new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), ih, im, 0, 0);
+        if (imsakDate.getTime() > now.getTime() + 15_000) {
+          results.push({
+            alarmId: nextId++,
+            triggerAtMillis: imsakDate.getTime(),
+            month: 'ramadan',
+            hijriDay: hp.hd,
+            prayerKey: 'imsak',
+            title: `⏳ ۱۰ دقیقه تا امساک و اذان صبح · روز ${toFaDigits(hp.hd)} رمضان`,
+            body: 'نزدیک اذان صبح است؛ آماده نیت روزه و اقامه نماز صبح شوید.',
+            soundType: 'silent',
+            adhanId: 'silent',
+            durationSeconds: 0,
+            volumePercent: 0,
+          });
+        }
+      }
+    }
+  }
+
+  return results;
 }

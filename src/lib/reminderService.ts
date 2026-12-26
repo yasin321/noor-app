@@ -1,4 +1,5 @@
-import { loadAdhanStudio } from '@/lib/deenIntelligenceStore';
+import {
+  loadAdhanStudio } from '@/lib/deenIntelligenceStore';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import {
@@ -16,7 +17,11 @@ import { resolveEffectiveAdhanForOccurrence } from './audioRotationEngine';
 import { calculatePrayerTimes, getNightPrayerConfig, calculateNightPrayerWindow } from './prayerTimes';
 import { getCityById, getGuestCityId, getCustomGpsCoords } from './cities';
 import { addMinutesToTimeStr, PRE_ADHAN_CHANT_OPTIONS, POST_ADHAN_OPTIONS } from './deenIntelligenceStore';
-import { buildFaslNoorScheduledOccurrences, FASL_ALARM_ID_MAX, FASL_ALARM_ID_START, loadFaslNoorConfig } from './faslNoorStore';
+import { buildFaslNoorScheduledOccurrences, FASL_ALARM_ID_MAX, FASL_ALARM_ID_START, loadFaslNoorConfig,
+  buildRamadanSuhoorOccurrences,
+  SUHOOR_ALARM_ID_START,
+  SUHOOR_ALARM_ID_MAX,
+} from './faslNoorStore';
 import { resolvePostTrackKeyNativeMedia } from './tawashihMediaPolicy';
 
 export { loadReminders, type LocalReminder };
@@ -862,14 +867,15 @@ export async function syncFaslNoorNativeAlarms(globalNotifEnabled = true): Promi
           const lat = exactGps?.lat ?? city.lat;
           const lng = exactGps?.lng ?? city.lng;
           const method = localStorage.getItem('noor_guest_calc_method') || 'tehran';
-          const items = buildFaslNoorScheduledOccurrences(
-            new Date(),
-            (d) => {
-              const pt = calculatePrayerTimes(d, lat, lng, city.timezone, method);
-              return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
-            },
-            faslCfg
-          );
+          const getDayTimes = (d: Date) => {
+            const pt = calculatePrayerTimes(d, lat, lng, city.timezone, method);
+            return { fajr: pt.fajr, dhuhr: pt.dhuhr, asr: pt.asr, maghrib: pt.maghrib, isha: pt.isha };
+          };
+          const nowRef = new Date();
+          const items = [
+            ...buildFaslNoorScheduledOccurrences(nowRef, getDayTimes, faslCfg),
+            ...buildRamadanSuhoorOccurrences(nowRef, getDayTimes, faslCfg),
+          ];
           for (const item of items) {
             if (myTicket !== faslNoorSyncTicket) return;
             await NoorAlarm.scheduleNativeAlarm({
@@ -892,6 +898,11 @@ export async function syncFaslNoorNativeAlarms(globalNotifEnabled = true): Promi
       const cancelFn = (NoorAlarm as unknown as { cancelNativeAlarm?: (o: { id: number }) => Promise<void> }).cancelNativeAlarm;
       if (typeof cancelFn === 'function') {
         for (let id = FASL_ALARM_ID_START; id <= FASL_ALARM_ID_MAX; id++) {
+          if (myTicket !== faslNoorSyncTicket) return;
+          if (activeIds.has(id)) continue;
+          try { await cancelFn({ id }); } catch {}
+        }
+        for (let id = SUHOOR_ALARM_ID_START; id <= SUHOOR_ALARM_ID_MAX; id++) {
           if (myTicket !== faslNoorSyncTicket) return;
           if (activeIds.has(id)) continue;
           try { await cancelFn({ id }); } catch {}
