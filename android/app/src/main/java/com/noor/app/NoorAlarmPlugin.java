@@ -2274,7 +2274,8 @@ public class NoorAlarmPlugin extends Plugin {
             svc.putExtra("audioUrl", call.getString("audioUrl", ""));
             svc.putExtra("assetId", call.getString("assetId", ""));
             svc.putExtra("fallbackUrl", call.getString("fallbackUrl", ""));
-            svc.putExtra("playbackRate", call.getFloat("playbackRate", 1.0f));
+            Double rateVal = call.getDouble("playbackRate", 1.0);
+            svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 ctx.startForegroundService(svc);
             } else {
@@ -2320,7 +2321,8 @@ public class NoorAlarmPlugin extends Plugin {
             Context ctx = getContext();
             Intent svc = new Intent(ctx, NoorMediaSessionService.class);
             svc.setAction(NoorMediaSessionService.ACTION_SET_RATE);
-            svc.putExtra("playbackRate", call.getFloat("playbackRate", 1.0f));
+            Double rateVal = call.getDouble("playbackRate", 1.0);
+            svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
             ctx.startService(svc);
             call.resolve();
         } catch (Exception e) {

@@ -10,11 +10,13 @@ import {
   type QuranPlaylist,
   type PlaylistSleepMinutes,
 } from '@/lib/quranPlaylistStore';
+import { getOfflineAudioPath } from '@/lib/offlineMediaVault';
 import {
   getSurahVaultAssetId,
   isSurahSavedOnDevice,
   downloadSurahToDeviceVault,
   resolveLocalFirstTrackUrls,
+  prioritizeIranFastDownloadUrls,
 } from '@/lib/surahOfflineVault';
 
 interface NativeMediaPlugin {
@@ -304,9 +306,14 @@ export function armPlaylistSleepTimer(minutes: PlaylistSleepMinutes): void {
 
 export function setPlaylistEngineRate(rate: number): void {
   const safe = Number.isFinite(rate) && rate >= 0.5 && rate <= 2.5 ? rate : 1;
+  if (activePlaylistCache) {
+    activePlaylistCache = { ...activePlaylistCache, speed: safe as QuranPlaylist['speed'] };
+  }
   emitSnapshot({ speed: safe });
-  if (Capacitor.isNativePlatform() && snapshot.isPlaying) {
-    try { void NoorMediaNative.setNativePlaylistRate?.({ playbackRate: safe }); } catch {}
+  if (Capacitor.isNativePlatform()) {
+    if (snapshot.isPlaying) {
+      try { void NoorMediaNative.setNativePlaylistRate?.({ playbackRate: safe }); } catch {}
+    }
   } else if (webAudioEl) {
     applyWebRate(webAudioEl, safe);
   }
@@ -331,7 +338,32 @@ export function playPlaylistTrack(
   const safeIdx = Math.max(0, Math.min(playlist.surahNumbers.length - 1, trackIdx));
   const trackId = playlist.surahNumbers[safeIdx];
   const trackInfo = getPlaylistTrackLabel(trackId);
-  const { urls } = resolveLocalFirstTrackUrls(playlist.reciterId, trackId);
+  const { urls: rawUrls } = resolveLocalFirstTrackUrls(playlist.reciterId, trackId);
+  const offTrackEarly = getOfflinePlaylistTrack(trackId);
+  const nativeAssetIdEarly = offTrackEarly
+    ? offTrackEarly.adhanId
+    : trackId >= 1 && trackId <= 114
+    ? getSurahVaultAssetId(trackId, playlist.reciterId)
+    : '';
+  const remoteFastUrls = prioritizeIranFastDownloadUrls(
+    rawUrls.filter((u) => /^https?:\/\//i.test(u) && !u.includes('_capacitor_file_'))
+  );
+
+  let urls: string[];
+  if (Capacitor.isNativePlatform()) {
+    const localFsPath = nativeAssetIdEarly ? getOfflineAudioPath(nativeAssetIdEarly) : null;
+    if (localFsPath) {
+      urls = [`file://${localFsPath}`, ...remoteFastUrls];
+    } else if (offTrackEarly) {
+      urls = [offTrackEarly.audioUrl, ...remoteFastUrls];
+    } else {
+      urls = remoteFastUrls.length > 0 ? remoteFastUrls : rawUrls;
+    }
+  } else {
+    const localWebOrBlob = rawUrls.filter((u) => !/^https?:\/\//i.test(u));
+    urls = [...localWebOrBlob, ...remoteFastUrls];
+  }
+
   currentUrlsList = urls;
   currentUrlAttempt = urlAttempt;
   const targetUrl = urls[urlAttempt];
@@ -380,15 +412,12 @@ export function playPlaylistTrack(
   // Native Android Foreground MediaSession Service (keeps playing when app is minimized or screen locked!)
   if (Capacitor.isNativePlatform()) {
     bindNativeMediaListenerOnce();
-    const offTrack = getOfflinePlaylistTrack(trackId);
-    const nativeAssetId = offTrack
-      ? offTrack.adhanId
-      : trackId >= 1 && trackId <= 114
-      ? getSurahVaultAssetId(trackId, playlist.reciterId)
-      : '';
+    // On retry attempts (urlAttempt > 0), omit assetId so native service actually tries the next remote mirror
+    // instead of reopening a potentially corrupt local file in a loop.
+    const nativeAssetId = urlAttempt === 0 ? nativeAssetIdEarly : '';
     const fallbackUrl = urls[urlAttempt + 1] || '';
 
-    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, playlist.reciterId)) {
+    if (urlAttempt === 0 && trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, playlist.reciterId)) {
       void downloadSurahToDeviceVault(trackId, playlist.reciterId);
     }
 

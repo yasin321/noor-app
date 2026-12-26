@@ -212,11 +212,7 @@ export function QuranPlaylistSection() {
     };
   }, [activePlaylist?.reciterId]);
 
-  useEffect(() => {
-    if (activePlaylist && engineSnap.isPlaying && engineSnap.playlistId === activePlaylist.id) {
-      setPlaylistEngineRate(activePlaylist.speed);
-    }
-  }, [activePlaylist?.speed, activePlaylist?.id, engineSnap.isPlaying, engineSnap.playlistId]);
+  // سرعت پخش فقط هنگام کلیک مستقیم کاربر روی دکمه‌های سرعت تغییر می‌کند تا با شروع MediaPlayer تداخل نداشته باشد.
 
   const startTrackAt = useCallback(
     (trackIdx: number, repeatIdx = 1, urlAttempt = 0) => {
@@ -900,7 +896,12 @@ export function QuranPlaylistSection() {
                     type="button"
                     data-playlist-speed={String(sp)}
                     aria-pressed={active}
-                    onClick={() => patchActive({ speed: sp })}
+                    onClick={() => {
+                      patchActive({ speed: sp });
+                      if (isViewingActiveEngine && engineSnap.isPlaying) {
+                        setPlaylistEngineRate(sp);
+                      }
+                    }}
                     className="py-1.5 rounded-xl border text-[10.5px] font-black text-center transition-all active:scale-95"
                     style={{
                       background: active ? '#FBBF24' : 'rgba(255,255,255,0.06)',
