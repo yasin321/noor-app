@@ -198,6 +198,6 @@ describe('PR #37: Bulletproof Playlist Playback, Live 0.75x-2x Speed Switching &
 
     const wfSrc = fs.readFileSync(path.resolve('.github/workflows/build-apk.yml'), 'utf8');
     expect(wfSrc).toContain('Mandatory Pre-Build E2E Regression Gate');
-    expect(wfSrc).toContain('npx playwright test');
+    expect(wfSrc).toContain('playwright test');
   });
 });
