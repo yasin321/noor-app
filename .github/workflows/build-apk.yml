@@ -30,7 +30,7 @@ jobs:
   build-android:
     name: Build Sahar Time Android APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
 
     steps:
       - name: Checkout Repository
@@ -68,6 +68,37 @@ jobs:
             echo "❌ public/adhans exceeded 20 MB budget (${total_kb} KB)!"
             exit 1
           fi
+
+      - name: Mandatory Pre-Build E2E Regression Gate (Playwright Desktop + Mobile 360px)
+        env:
+          VITE_E2E_OFFLINE: '1'
+        run: |
+          npx playwright install --with-deps chromium
+          npx vite build --outDir dist-e2e
+          cat > playwright.ci.tmp.mjs << 'EOF'
+          import { defineConfig, devices } from '@playwright/test';
+          export default defineConfig({
+            testDir: './e2e',
+            fullyParallel: true,
+            retries: 1,
+            reporter: 'list',
+            timeout: 30_000,
+            expect: { timeout: 8_000 },
+            use: { baseURL: 'http://127.0.0.1:4179' },
+            projects: [
+              { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+              { name: 'chromium-mobile', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true } },
+            ],
+            webServer: {
+              command: 'npx vite preview --outDir dist-e2e --host 127.0.0.1 --port 4179 --strictPort',
+              url: 'http://127.0.0.1:4179',
+              reuseExistingServer: false,
+              timeout: 60_000,
+            },
+          });
+          EOF
+          npx playwright test --config=playwright.ci.tmp.mjs
+          rm -rf dist-e2e playwright.ci.tmp.mjs
 
       - name: Prepare Dynamic Version & Build Mode
         id: meta
