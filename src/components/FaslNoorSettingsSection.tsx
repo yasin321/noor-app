@@ -6,6 +6,8 @@ import { getHijriParts } from '@/lib/hijriCalendar';
 import {
   FASL_DELAY_OPTIONS,
   FASL_PRAYER_OPTIONS,
+  SUHOOR_OFFSET_OPTIONS,
+  DUA_SAHAR_PREVIEW,
   loadFaslNoorConfig,
   saveFaslNoorConfig,
   updateFaslMonthConfig,
@@ -401,29 +403,144 @@ export function FaslNoorSettingsSection({ onBack, notifEnabled }: Props) {
           })}
         </div>
 
-        {/* ویژه ماه رمضان: یادآور ۵ دقیقه پیش از افطار */}
+        {/* ویژه ماه رمضان: یادآور ۵ دقیقه پیش از افطار + بیدارباش سحرگاه و دعای سحر */}
         {activeTab === 'ramadan' && (
-          <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: theme.border }}>
-            <div>
-              <p className="text-[11px] font-bold text-app">نوای ربنا ۵ دقیقه پیش از افطار</p>
-              <p className="text-[10px] text-muted">پخش خودکار پیش از اذان مغرب در ۳۰ روز رمضان</p>
+          <div className="space-y-3 pt-2 border-t" style={{ borderColor: theme.border }}>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold text-app">نوای ربنا ۵ دقیقه پیش از افطار</p>
+                <p className="text-[10px] text-muted">پخش خودکار پیش از اذان مغرب در ۳۰ روز رمضان</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(cfg.ramadan.preIftarRabbana)}
+                onClick={() => {
+                  const next = updateFaslMonthConfig('ramadan', { preIftarRabbana: !cfg.ramadan.preIftarRabbana });
+                  commitConfig(next, 'تنظیم ربنای پیش از افطار ذخیره شد.');
+                }}
+                className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0"
+                style={{
+                  background: cfg.ramadan.preIftarRabbana ? '#10B981' : 'rgba(255,255,255,0.18)',
+                  justifyContent: cfg.ramadan.preIftarRabbana ? 'flex-start' : 'flex-end',
+                }}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow block" />
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(cfg.ramadan.preIftarRabbana)}
-              onClick={() => {
-                const next = updateFaslMonthConfig('ramadan', { preIftarRabbana: !cfg.ramadan.preIftarRabbana });
-                commitConfig(next, 'تنظیم ربنای پیش از افطار ذخیره شد.');
-              }}
-              className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0"
+
+            {/* بخش مستقل بیدارباش سحرگاه و دعای سحر ماه رمضان */}
+            <div
+              data-ramadan-suhoor-card="true"
+              className="p-3.5 rounded-2xl border space-y-2.5"
               style={{
-                background: cfg.ramadan.preIftarRabbana ? '#10B981' : 'rgba(255,255,255,0.18)',
-                justifyContent: cfg.ramadan.preIftarRabbana ? 'flex-start' : 'flex-end',
+                background: 'linear-gradient(155deg, rgba(16, 185, 129, 0.12), rgba(251, 191, 36, 0.06))',
+                borderColor: cfg.ramadan.suhoorEnabled ? 'rgba(251, 191, 36, 0.45)' : theme.border,
               }}
             >
-              <span className="w-5 h-5 rounded-full bg-white shadow block" />
-            </button>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <p className="text-[11.5px] font-black text-app">🌙 بیدارباش سحرگاه و دعای سحر</p>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[9.5px] font-black"
+                      style={{
+                        background: todayHijri.isRamadan ? 'rgba(16,185,129,0.22)' : 'rgba(251,191,36,0.16)',
+                        color: todayHijri.isRamadan ? '#6EE7B7' : '#FDE68A',
+                      }}
+                    >
+                      {todayHijri.isRamadan ? '✨ فعال در رمضان' : 'پیش‌نمایش · خودکار در رمضان'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-muted mt-0.5 leading-relaxed">
+                    فقط در ۳۰ شب ماه مبارک رمضان، نسبت به اذان صبح همان روز بیدارتان می‌کند (خارج از رمضان زنگ نمی‌زند).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="بیدارباش سحرگاه و دعای سحر"
+                  aria-checked={Boolean(cfg.ramadan.suhoorEnabled)}
+                  data-ramadan-suhoor-toggle="true"
+                  onClick={() => {
+                    const next = updateFaslMonthConfig('ramadan', { suhoorEnabled: !cfg.ramadan.suhoorEnabled });
+                    commitConfig(
+                      next,
+                      next.ramadan.suhoorEnabled
+                        ? '🌙 بیدارباش سحرگاه و دعای سحر برای ماه رمضان فعال شد.'
+                        : 'بیدارباش سحرگاه ماه رمضان خاموش شد.'
+                    );
+                  }}
+                  className="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0"
+                  style={{
+                    background: cfg.ramadan.suhoorEnabled ? '#FBBF24' : 'rgba(255,255,255,0.18)',
+                    justifyContent: cfg.ramadan.suhoorEnabled ? 'flex-start' : 'flex-end',
+                  }}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow block" />
+                </button>
+              </div>
+
+              {cfg.ramadan.suhoorEnabled && (
+                <div className="space-y-2.5 pt-1">
+                  <div className="space-y-1">
+                    <p className="text-[10.5px] font-bold text-app">چند دقیقه پیش از اذان صبح بیدار شوید؟</p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {SUHOOR_OFFSET_OPTIONS.map((min) => {
+                        const sel = (cfg.ramadan.suhoorMinutesBeforeFajr ?? 45) === min;
+                        return (
+                          <button
+                            key={min}
+                            type="button"
+                            data-ramadan-suhoor-offset={String(min)}
+                            aria-pressed={sel}
+                            onClick={() => {
+                              const next = updateFaslMonthConfig('ramadan', { suhoorMinutesBeforeFajr: min });
+                              commitConfig(next, `بیدارباش سحرگاه روی ${toFaDigits(min)} دقیقه پیش از اذان صبح ذخیره شد.`);
+                            }}
+                            className="py-1.5 rounded-xl border text-[10.5px] font-black text-center transition-all active:scale-95"
+                            style={{
+                              background: sel ? 'rgba(251, 191, 36, 0.24)' : theme.bg,
+                              borderColor: sel ? '#FBBF24' : theme.border,
+                              color: sel ? '#FEF08A' : theme.textMuted,
+                            }}
+                          >
+                            {toFaDigits(min)} دق قبل
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[10.5px] font-bold text-app">⏳ یادآور ملایم ۱۰ دقیقه تا امساک</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(cfg.ramadan.suhoorImsakReminder)}
+                      data-ramadan-imsak-toggle="true"
+                      onClick={() => {
+                        const next = updateFaslMonthConfig('ramadan', {
+                          suhoorImsakReminder: !cfg.ramadan.suhoorImsakReminder,
+                        });
+                        commitConfig(next, 'تنظیم یادآور امساک سحرگاه ذخیره شد.');
+                      }}
+                      className="w-10 h-5 rounded-full p-0.5 flex items-center shrink-0"
+                      style={{
+                        background: cfg.ramadan.suhoorImsakReminder ? '#10B981' : 'rgba(255,255,255,0.18)',
+                        justifyContent: cfg.ramadan.suhoorImsakReminder ? 'flex-start' : 'flex-end',
+                      }}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow block" />
+                    </button>
+                  </div>
+
+                  <p className="text-[10.5px] text-amber-100/90 leading-relaxed pt-1.5 border-t border-white/10">
+                    {DUA_SAHAR_PREVIEW.arabic}
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

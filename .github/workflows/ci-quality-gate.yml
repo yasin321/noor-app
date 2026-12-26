@@ -47,6 +47,20 @@ jobs:
           npm test
           npm run build
 
+      - name: Gate 3.5 - Android Native Java Compile Check
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Run Android Java Compile Verification
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew compileDebugJavaWithJavac --no-daemon
+
       - name: Gate 4 - Hard Size Budget Guard (adhans <= 18MB, dist <= 26MB)
         run: |
           adhans_kb=$(du -sk public/adhans | awk '{print $1}')
