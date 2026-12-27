@@ -36,6 +36,7 @@ public class NoorMediaSessionService extends Service {
     public static final int NOTIF_ID = 88090;
 
     public static final String ACTION_PLAY_TRACK = "com.noor.app.MEDIA_PLAY_TRACK";
+    public static final String ACTION_WEB_KEEPALIVE = "com.noor.app.MEDIA_WEB_KEEPALIVE";
     public static final String ACTION_PAUSE = "com.noor.app.MEDIA_PAUSE";
     public static final String ACTION_RESUME = "com.noor.app.MEDIA_RESUME";
     public static final String ACTION_TOGGLE = "com.noor.app.MEDIA_TOGGLE";
@@ -82,8 +83,12 @@ public class NoorMediaSessionService extends Service {
     private boolean isPrepared = false;
     private boolean isPlayingState = false;
     private boolean isPausedState = false;
+    private boolean webKeepAliveMode = false;
     private boolean pausedByTransientFocus = false;
     private boolean noisyRegistered = false;
+    private boolean currentSourceIsRemote = false;
+    private long clockCheckGen = 0L;
+    private int clockCheckBaselineMs = 0;
     private volatile long activeTrackGen = 0L;
 
     public static boolean isServiceRunning() {
@@ -112,6 +117,20 @@ public class NoorMediaSessionService extends Service {
         NoorMediaSessionService inst = activeInstance;
         if (inst != null) {
             inst.mainHandler.post(() -> inst.stopAndRelease(notifyJs));
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean enterWebKeepAliveImmediately(String title, String subtitle, String album, boolean playing) {
+        NoorMediaSessionService inst = activeInstance;
+        if (inst != null) {
+            inst.mainHandler.post(() -> {
+                if (title != null && !title.isEmpty()) inst.currentTitle = title;
+                if (subtitle != null && !subtitle.isEmpty()) inst.currentSubtitle = subtitle;
+                if (album != null && !album.isEmpty()) inst.currentAlbum = album;
+                inst.enterWebKeepAliveInternal(playing);
+            });
             return true;
         }
         return false;
@@ -146,7 +165,7 @@ public class NoorMediaSessionService extends Service {
             final float safeR = (Float.isNaN(rate) || Float.isInfinite(rate)) ? 1.0f : Math.max(0.5f, Math.min(2.5f, rate));
             inst.mainHandler.post(() -> {
                 inst.currentRate = safeR;
-                if (inst.player != null && inst.isPrepared && inst.isPlayingState && !inst.isPausedState) {
+                if (inst.player != null && inst.isPrepared && inst.isPlayingState && !inst.isPausedState && !inst.webKeepAliveMode) {
                     if (Math.abs(inst.currentRate - inst.appliedRate) > 0.01f) {
                         inst.applyPlaybackRate();
                     }
@@ -160,8 +179,31 @@ public class NoorMediaSessionService extends Service {
     private final Runnable prepareTimeoutRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!isPrepared && isPlayingState) {
+            if (!isPrepared && isPlayingState && !webKeepAliveMode) {
                 handleSourceFailure(activeTrackGen, "PREPARE_TIMEOUT");
+            }
+        }
+    };
+
+    // Detects Huawei EMUI 9 / Kirin NuPlayer silent 00:00 clock freeze (especially at 2.0x)
+    private final Runnable clockCheckRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (webKeepAliveMode || player == null || !isPrepared || !isPlayingState || isPausedState) return;
+            if (clockCheckGen != activeTrackGen) return;
+            try {
+                int nowMs = Math.max(0, player.getCurrentPosition());
+                int durMs = Math.max(0, player.getDuration());
+                boolean playingNow = player.isPlaying();
+                if (!playingNow || nowMs <= clockCheckBaselineMs + 120) {
+                    String reason = (Math.abs(appliedRate - 1.0f) > 0.01f)
+                            ? ("NATIVE_RATE_CLOCK_FROZEN_" + appliedRate)
+                            : "NATIVE_CLOCK_FROZEN";
+                    mainHandler.removeCallbacks(progressTickRunnable);
+                    emitEvent("clock_stalled", nowMs / 1000.0, durMs / 1000.0, null, reason);
+                }
+            } catch (Exception e) {
+                emitEvent("clock_stalled", 0, 0, null, "CLOCK_CHECK_EX");
             }
         }
     };
@@ -169,7 +211,7 @@ public class NoorMediaSessionService extends Service {
     private final Runnable progressTickRunnable = new Runnable() {
         @Override
         public void run() {
-            if (player != null && isPrepared && isPlayingState && !isPausedState) {
+            if (!webKeepAliveMode && player != null && isPrepared && isPlayingState && !isPausedState) {
                 try {
                     int posMs = Math.max(0, player.getCurrentPosition());
                     int durMs = Math.max(0, player.getDuration());
@@ -191,6 +233,7 @@ public class NoorMediaSessionService extends Service {
     };
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = focusChange -> {
+        if (webKeepAliveMode) return;
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
                 || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             if (isPlayingState && !isPausedState) {
@@ -210,6 +253,7 @@ public class NoorMediaSessionService extends Service {
 
     public static void pauseIfPlaying(Context ctx) {
         if (!serviceRunning || ctx == null) return;
+        if (requestPauseImmediately()) return;
         try {
             Intent i = new Intent(ctx, NoorMediaSessionService.class);
             i.setAction(ACTION_PAUSE);
@@ -232,15 +276,23 @@ public class NoorMediaSessionService extends Service {
         mediaSession = new MediaSession(this, "NoorQuranPlaylistSession");
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override
-            public void onPlay() { resumePlayback(); }
+            public void onPlay() {
+                if (webKeepAliveMode) emitEvent("web_resume", 0, 0, null, null);
+                else resumePlayback();
+            }
             @Override
-            public void onPause() { pausePlayback(false); }
+            public void onPause() {
+                if (webKeepAliveMode) pausePlayback(false);
+                else pausePlayback(false);
+            }
             @Override
             public void onSkipToNext() { emitEvent("next", 0, 0, null, null); }
             @Override
             public void onSkipToPrevious() { emitEvent("prev", 0, 0, null, null); }
             @Override
-            public void onSeekTo(long pos) { seekToMs((int) Math.max(0L, pos)); }
+            public void onSeekTo(long pos) {
+                if (!webKeepAliveMode) seekToMs((int) Math.max(0L, pos));
+            }
             @Override
             public void onStop() { stopAndRelease(true); }
         });
@@ -268,6 +320,28 @@ public class NoorMediaSessionService extends Service {
         noisyRegistered = false;
     }
 
+    private void enterWebKeepAliveInternal(boolean playing) {
+        activeTrackGen += 1L;
+        webKeepAliveMode = true;
+        serviceRunning = true;
+        isPlayingState = true;
+        isPausedState = !playing;
+        mainHandler.removeCallbacks(progressTickRunnable);
+        mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacks(clockCheckRunnable);
+        // Release native MediaPlayer & abandon native AudioFocus so Chromium WebView <audio> owns sound cleanly
+        releasePlayerOnly();
+        abandonMediaAudioFocus();
+        if (playing) {
+            acquireWakeLock();
+        } else {
+            releaseWakeLock();
+        }
+        updateMetadata();
+        updateMediaSessionState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, 0);
+        startForegroundWithNotif(playing);
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_NOT_STICKY;
@@ -278,17 +352,35 @@ public class NoorMediaSessionService extends Service {
             stopAndRelease(notifyJs, startId);
             return START_NOT_STICKY;
         }
+        if (ACTION_WEB_KEEPALIVE.equals(action)) {
+            activeInstance = this;
+            String t = intent.getStringExtra("title");
+            String sub = intent.getStringExtra("subtitle");
+            String alb = intent.getStringExtra("album");
+            boolean playing = intent.getBooleanExtra("playing", true);
+            if (t != null && !t.isEmpty()) currentTitle = t;
+            if (sub != null && !sub.isEmpty()) currentSubtitle = sub;
+            if (alb != null && !alb.isEmpty()) currentAlbum = alb;
+            enterWebKeepAliveInternal(playing);
+            return START_NOT_STICKY;
+        }
         if (ACTION_PAUSE.equals(action)) {
             pausedByTransientFocus = false;
             pausePlayback(false);
             return START_NOT_STICKY;
         }
         if (ACTION_RESUME.equals(action)) {
-            resumePlayback();
+            if (webKeepAliveMode) {
+                emitEvent("web_resume", 0, 0, null, null);
+            } else {
+                resumePlayback();
+            }
             return START_NOT_STICKY;
         }
         if (ACTION_TOGGLE.equals(action)) {
-            if (isPlayingState && !isPausedState) {
+            if (webKeepAliveMode) {
+                emitEvent("web_toggle", 0, 0, null, null);
+            } else if (isPlayingState && !isPausedState) {
                 pausedByTransientFocus = false;
                 pausePlayback(false);
             } else {
@@ -306,14 +398,14 @@ public class NoorMediaSessionService extends Service {
         }
         if (ACTION_SEEK.equals(action)) {
             int posMs = intent.getIntExtra("positionMs", 0);
-            seekToMs(Math.max(0, posMs));
+            if (!webKeepAliveMode) seekToMs(Math.max(0, posMs));
             return START_NOT_STICKY;
         }
         if (ACTION_SET_RATE.equals(action)) {
             float r = intent.getFloatExtra("playbackRate", 1.0f);
             if (Float.isNaN(r) || Float.isInfinite(r)) r = 1.0f;
             currentRate = Math.max(0.5f, Math.min(2.5f, r));
-            if (player != null && isPrepared && isPlayingState && !isPausedState) {
+            if (!webKeepAliveMode && player != null && isPrepared && isPlayingState && !isPausedState) {
                 if (Math.abs(currentRate - appliedRate) > 0.01f) {
                     applyPlaybackRate();
                 }
@@ -326,7 +418,6 @@ public class NoorMediaSessionService extends Service {
             // Guard against Play -> rapid Stop race before onCreate/onStartCommand ran (immune to WebView reloads)
             if (reqSeq > 0 && reqSeq <= cancelledUpToSeq) {
                 if (playRequestSeqCounter.get() > cancelledUpToSeq) {
-                    // A newer valid Play intent is already queued; satisfy foreground contract without tearing down
                     startForegroundWithNotif(true);
                 } else {
                     startForegroundWithNotif(false);
@@ -334,8 +425,8 @@ public class NoorMediaSessionService extends Service {
                 }
                 return START_NOT_STICKY;
             }
-            // Restore serviceRunning=true in case Android reused the service instance after rapid Stop->Play
             activeInstance = this;
+            webKeepAliveMode = false;
             serviceRunning = true;
             String t = intent.getStringExtra("title");
             String sub = intent.getStringExtra("subtitle");
@@ -434,9 +525,13 @@ public class NoorMediaSessionService extends Service {
 
     private void applyPlayerAttributes(MediaPlayer mp) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            // CONTENT_TYPE_SPEECH avoids broken Kirin/Qualcomm MP3 hardware offload when variable speed != 1.0x is requested
+            int contentType = (Math.abs(currentRate - 1.0f) > 0.01f)
+                    ? AudioAttributes.CONTENT_TYPE_SPEECH
+                    : AudioAttributes.CONTENT_TYPE_MUSIC;
             mp.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .setContentType(contentType)
                     .build());
         } else {
             //noinspection deprecation
@@ -469,9 +564,18 @@ public class NoorMediaSessionService extends Service {
         return Uri.decode(s);
     }
 
+    private void scheduleClockAdvanceCheck(long gen, int baselineMs) {
+        mainHandler.removeCallbacks(clockCheckRunnable);
+        clockCheckGen = gen;
+        clockCheckBaselineMs = Math.max(0, baselineMs);
+        long delayMs = currentSourceIsRemote ? 2200L : 1400L;
+        mainHandler.postDelayed(clockCheckRunnable, delayMs);
+    }
+
     private void handleSourceFailure(long gen, String reason) {
-        if (gen != activeTrackGen) return;
+        if (gen != activeTrackGen || webKeepAliveMode) return;
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacks(clockCheckRunnable);
 
         if (activeLocalVaultFile != null && activeLocalVaultFile.exists()) {
             try {
@@ -495,7 +599,7 @@ public class NoorMediaSessionService extends Service {
     }
 
     private void onPlayerReadyOnMain(final MediaPlayer mp, final long myGen) {
-        if (player != mp || myGen != activeTrackGen) return;
+        if (webKeepAliveMode || player != mp || myGen != activeTrackGen) return;
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         isPrepared = true;
         try {
@@ -530,6 +634,7 @@ public class NoorMediaSessionService extends Service {
             emitEvent("playing", actualPos / 1000.0, durMs / 1000.0, null, null);
             mainHandler.removeCallbacks(progressTickRunnable);
             mainHandler.postDelayed(progressTickRunnable, 1000L);
+            scheduleClockAdvanceCheck(myGen, actualPos);
         } catch (Exception e) {
             handleSourceFailure(myGen, "START_EX:" + e.getClass().getSimpleName());
         }
@@ -542,7 +647,9 @@ public class NoorMediaSessionService extends Service {
         releasePlayerOnly();
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacks(clockCheckRunnable);
         activeLocalVaultFile = null;
+        currentSourceIsRemote = false;
         isPrepared = false;
         isPlayingState = true;
         isPausedState = false;
@@ -559,28 +666,28 @@ public class NoorMediaSessionService extends Service {
         applyPlayerAttributes(mp);
 
         mp.setOnCompletionListener(p -> {
-            if (player != mp || myGen != activeTrackGen) return;
+            if (webKeepAliveMode || player != mp || myGen != activeTrackGen) return;
             mainHandler.removeCallbacks(progressTickRunnable);
+            mainHandler.removeCallbacks(clockCheckRunnable);
             emitEvent("ended", 0, 0, null, null);
         });
 
         mp.setOnErrorListener((p, what, extra) -> {
-            if (player != mp || myGen != activeTrackGen) return true;
+            if (webKeepAliveMode || player != mp || myGen != activeTrackGen) return true;
             handleSourceFailure(myGen, "MP_ERR_" + what + "_" + extra);
             return true;
         });
 
         mp.setOnPreparedListener(p -> mainHandler.post(() -> onPlayerReadyOnMain(mp, myGen)));
 
-        // Resolve local/asset vs remote on a dedicated background thread (matches proven AdhanForegroundService pattern)
         prepareExecutor.execute(() -> {
-            if (myGen != activeTrackGen || player != mp) return;
+            if (myGen != activeTrackGen || player != mp || webKeepAliveMode) return;
             AssetFileDescriptor afd = null;
             try {
                 boolean loaded = false;
                 boolean isRemoteStream = false;
 
-                // 1. Downloaded vault file on internal storage -> exact path first (AdhanForegroundService parity), FD fallback second
+                // 1. Downloaded vault file on internal storage -> exact path first, FD fallback second
                 File cached = resolveCachedVaultFile(assetId);
                 if (cached != null) {
                     try {
@@ -631,7 +738,6 @@ public class NoorMediaSessionService extends Service {
                             loaded = true;
                         }
                     } else if (trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://")) {
-                        // Clean setDataSource(String) matches AdhanForegroundService (avoids Stagefright custom-header redirect issues)
                         mp.setDataSource(trimmedUrl);
                         isRemoteStream = true;
                         loaded = true;
@@ -643,11 +749,12 @@ public class NoorMediaSessionService extends Service {
                     return;
                 }
 
-                if (myGen != activeTrackGen || player != mp) return;
+                if (myGen != activeTrackGen || player != mp || webKeepAliveMode) return;
 
+                currentSourceIsRemote = isRemoteStream;
                 final long timeoutMs = isRemoteStream ? 10000L : 5000L;
                 mainHandler.post(() -> {
-                    if (myGen == activeTrackGen && player == mp) {
+                    if (myGen == activeTrackGen && player == mp && !webKeepAliveMode) {
                         mainHandler.postDelayed(prepareTimeoutRunnable, timeoutMs);
                     }
                 });
@@ -664,7 +771,7 @@ public class NoorMediaSessionService extends Service {
     }
 
     private void applyPlaybackRate() {
-        if (player == null || !isPrepared || isPausedState) return;
+        if (webKeepAliveMode || player == null || !isPrepared || isPausedState) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             float target = Math.max(0.5f, Math.min(2.5f, currentRate));
             float[] candidates = (target > 1.85f)
@@ -678,7 +785,6 @@ public class NoorMediaSessionService extends Service {
                     } catch (Exception ignored) {
                         params = new PlaybackParams();
                     }
-                    // AUDIO_FALLBACK_MODE_FAIL ensures unsupported speeds throw & fall back cleanly instead of muting audio
                     params.setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_FAIL);
                     params.setPitch(1.0f);
                     params.setSpeed(rateTry);
@@ -690,6 +796,7 @@ public class NoorMediaSessionService extends Service {
                     }
                     int posMs = Math.max(0, player.getCurrentPosition());
                     updateMediaSessionState(PlaybackState.STATE_PLAYING, posMs);
+                    scheduleClockAdvanceCheck(activeTrackGen, posMs);
                     return;
                 } catch (Exception ignored) {
                     // Gracefully try next supported speed
@@ -699,7 +806,7 @@ public class NoorMediaSessionService extends Service {
     }
 
     private void seekToMs(int posMs) {
-        if (player == null) return;
+        if (webKeepAliveMode || player == null) return;
         if (!isPrepared) {
             pendingSeekMs = Math.max(0, posMs);
             return;
@@ -716,7 +823,15 @@ public class NoorMediaSessionService extends Service {
 
     private void pausePlayback(boolean silent) {
         mainHandler.removeCallbacks(progressTickRunnable);
+        mainHandler.removeCallbacks(clockCheckRunnable);
         isPausedState = true;
+        if (webKeepAliveMode) {
+            updateMediaSessionState(PlaybackState.STATE_PAUSED, 0);
+            startForegroundWithNotif(false);
+            releaseWakeLock();
+            if (!silent) emitEvent("web_pause", 0, 0, null, null);
+            return;
+        }
         if (player != null && isPrepared) {
             try {
                 if (player.isPlaying()) player.pause();
@@ -737,6 +852,10 @@ public class NoorMediaSessionService extends Service {
     }
 
     private void resumePlayback() {
+        if (webKeepAliveMode) {
+            emitEvent("web_resume", 0, 0, null, null);
+            return;
+        }
         if (player == null) {
             emitEvent("need_reload", 0, 0, null, null);
             return;
@@ -765,6 +884,7 @@ public class NoorMediaSessionService extends Service {
             emitEvent("playing", posMs / 1000.0, durMs / 1000.0, null, null);
             mainHandler.removeCallbacks(progressTickRunnable);
             mainHandler.postDelayed(progressTickRunnable, 1000L);
+            scheduleClockAdvanceCheck(activeTrackGen, posMs);
         } catch (Exception e) {
             emitEvent("need_reload", 0, 0, null, null);
         }
@@ -778,6 +898,8 @@ public class NoorMediaSessionService extends Service {
         activeTrackGen += 1L;
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacks(clockCheckRunnable);
+        webKeepAliveMode = false;
         isPrepared = false;
         isPlayingState = false;
         isPausedState = false;
@@ -817,7 +939,6 @@ public class NoorMediaSessionService extends Service {
                     try { if (old.isPlaying()) old.pause(); } catch (Exception ignored) {}
                 }
             } catch (Exception ignored) {}
-            // ALWAYS execute stop/reset/release off the Main Thread so a slow remote setDataSource() NEVER freezes Stop/Next
             try {
                 releaseExecutor.execute(() -> {
                     try { if (wasPrepared && old.isPlaying()) old.stop(); } catch (Exception ignored) {}
@@ -898,7 +1019,7 @@ public class NoorMediaSessionService extends Service {
     private void updateMetadata() {
         if (mediaSession == null) return;
         try {
-            long dur = (player != null && isPrepared && isPlayingState) ? Math.max(0L, player.getDuration()) : 0L;
+            long dur = (!webKeepAliveMode && player != null && isPrepared && isPlayingState) ? Math.max(0L, player.getDuration()) : 0L;
             MediaMetadata.Builder mb = new MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, currentSubtitle)
@@ -1038,9 +1159,11 @@ public class NoorMediaSessionService extends Service {
         }
         serviceRunning = false;
         hasActivePlayer = false;
+        webKeepAliveMode = false;
         activeTrackGen += 1L;
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacks(clockCheckRunnable);
         prepareExecutor.shutdownNow();
         unregisterNoisyReceiver();
         releasePlayerOnly();
