@@ -1126,6 +1126,24 @@ public class NoorAlarmPlugin extends Plugin {
             if (totalWritten <= 1024L) return false;
             if (expectedLen > 0L && totalWritten < expectedLen) return false;
 
+            // Validate downloaded audio header bytes so HTML/JSON/text error responses are never cached as offline MP3s
+            String destNameLow = dest.getName().toLowerCase(java.util.Locale.US);
+            if (destNameLow.endsWith(".mp3") || destNameLow.endsWith(".ogg") || destNameLow.endsWith(".m4a")) {
+                if (totalWritten < 4096L) return false;
+                try (java.io.FileInputStream checkIn = new java.io.FileInputStream(tmpFile)) {
+                    byte[] hdr = new byte[16];
+                    int readN = checkIn.read(hdr);
+                    if (readN < 4) return false;
+                    String headAscii = new String(hdr, 0, Math.min(readN, 16), java.nio.charset.StandardCharsets.US_ASCII)
+                            .trim()
+                            .toLowerCase(java.util.Locale.US);
+                    if (headAscii.startsWith("<!doc") || headAscii.startsWith("<html") || headAscii.startsWith("<?xml")
+                            || headAscii.startsWith("{") || headAscii.startsWith("[") || headAscii.startsWith("error")) {
+                        return false;
+                    }
+                }
+            }
+
             if (dest.exists()) {
                 //noinspection ResultOfMethodCallIgnored
                 dest.delete();
@@ -2246,8 +2264,13 @@ public class NoorAlarmPlugin extends Plugin {
                 if (intent == null) return;
                 JSObject data = new JSObject();
                 data.put("event", intent.getStringExtra("event"));
+                data.put("token", intent.getIntExtra("token", 0));
                 data.put("currentTime", intent.getDoubleExtra("currentTime", 0.0));
                 data.put("duration", intent.getDoubleExtra("duration", 0.0));
+                String assetId = intent.getStringExtra("assetId");
+                if (assetId != null && !assetId.isEmpty()) {
+                    data.put("assetId", assetId);
+                }
                 notifyListeners("playlistMediaEvent", data);
             }
         };
@@ -2276,6 +2299,10 @@ public class NoorAlarmPlugin extends Plugin {
             svc.putExtra("fallbackUrl", call.getString("fallbackUrl", ""));
             Double rateVal = call.getDouble("playbackRate", 1.0);
             svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
+            Integer playToken = call.getInt("playToken", 0);
+            svc.putExtra("playToken", playToken != null ? playToken : 0);
+            Integer startPosMs = call.getInt("startPositionMs", 0);
+            svc.putExtra("startPositionMs", startPosMs != null ? Math.max(0, startPosMs) : 0);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 ctx.startForegroundService(svc);
             } else {
@@ -2292,10 +2319,12 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void pauseNativePlaylist(PluginCall call) {
         try {
-            Context ctx = getContext();
-            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
-            svc.setAction(NoorMediaSessionService.ACTION_PAUSE);
-            ctx.startService(svc);
+            if (NoorMediaSessionService.isServiceRunning()) {
+                Context ctx = getContext();
+                Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+                svc.setAction(NoorMediaSessionService.ACTION_PAUSE);
+                ctx.startService(svc);
+            }
             call.resolve();
         } catch (Exception e) {
             call.resolve();
@@ -2304,11 +2333,37 @@ public class NoorAlarmPlugin extends Plugin {
 
     @PluginMethod
     public void resumeNativePlaylist(PluginCall call) {
+        JSObject ret = new JSObject();
         try {
+            if (!NoorMediaSessionService.canResumeDirectly()) {
+                ret.put("resumed", false);
+                call.resolve(ret);
+                return;
+            }
             Context ctx = getContext();
             Intent svc = new Intent(ctx, NoorMediaSessionService.class);
             svc.setAction(NoorMediaSessionService.ACTION_RESUME);
             ctx.startService(svc);
+            ret.put("resumed", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            ret.put("resumed", false);
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void seekNativePlaylist(PluginCall call) {
+        try {
+            if (NoorMediaSessionService.isServiceRunning()) {
+                Context ctx = getContext();
+                Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+                svc.setAction(NoorMediaSessionService.ACTION_SEEK);
+                Double secVal = call.getDouble("positionSec", 0.0);
+                int posMs = secVal != null ? (int) Math.max(0L, Math.round(secVal * 1000.0)) : 0;
+                svc.putExtra("positionMs", posMs);
+                ctx.startService(svc);
+            }
             call.resolve();
         } catch (Exception e) {
             call.resolve();
@@ -2318,12 +2373,14 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void setNativePlaylistRate(PluginCall call) {
         try {
-            Context ctx = getContext();
-            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
-            svc.setAction(NoorMediaSessionService.ACTION_SET_RATE);
-            Double rateVal = call.getDouble("playbackRate", 1.0);
-            svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
-            ctx.startService(svc);
+            if (NoorMediaSessionService.isServiceRunning()) {
+                Context ctx = getContext();
+                Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+                svc.setAction(NoorMediaSessionService.ACTION_SET_RATE);
+                Double rateVal = call.getDouble("playbackRate", 1.0);
+                svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
+                ctx.startService(svc);
+            }
             call.resolve();
         } catch (Exception e) {
             call.resolve();
@@ -2333,10 +2390,14 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void stopNativePlaylist(PluginCall call) {
         try {
-            Context ctx = getContext();
-            Intent svc = new Intent(ctx, NoorMediaSessionService.class);
-            svc.setAction(NoorMediaSessionService.ACTION_STOP);
-            ctx.startService(svc);
+            if (NoorMediaSessionService.isServiceRunning()) {
+                Context ctx = getContext();
+                Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+                svc.setAction(NoorMediaSessionService.ACTION_STOP);
+                // JS initiated stop -> do NOT echo "stopped" back to JS (prevents infinite stop feedback loop)
+                svc.putExtra("notifyJs", false);
+                ctx.startService(svc);
+            }
             call.resolve();
         } catch (Exception e) {
             call.resolve();

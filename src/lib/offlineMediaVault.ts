@@ -148,6 +148,25 @@ export function getOfflineAudioPath(assetId: string): string | null {
   return map[assetId] || map[clean] || null;
 }
 
+export function evictOfflineAudioPath(assetId: string): void {
+  const clean = sanitizeOfflineAssetId(assetId);
+  if (!clean) return;
+  const map = readPathMap(OFFLINE_AUDIO_PATHS_KEY);
+  let changed = false;
+  if (assetId in map) {
+    delete map[assetId];
+    changed = true;
+  }
+  if (clean in map) {
+    delete map[clean];
+    changed = true;
+  }
+  if (changed) {
+    writePathMap(OFFLINE_AUDIO_PATHS_KEY, map);
+    emitOfflineVaultUpdated('audio', clean);
+  }
+}
+
 export function getOfflineImagePath(assetId: string): string | null {
   const map = readPathMap(OFFLINE_IMAGE_PATHS_KEY);
   const clean = sanitizeOfflineAssetId(assetId);

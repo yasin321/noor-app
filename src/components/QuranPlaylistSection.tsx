@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore, useRef } from 'react';
 import {
   Play,
   Pause,
@@ -44,6 +44,7 @@ import {
   togglePlaylistPlayPause,
   armPlaylistSleepTimer,
   setPlaylistEngineRate,
+  seekPlaylistTo,
   setPlaylistEngineStatusMessage,
 } from '@/lib/quranPlaylistEngine';
 import {
@@ -162,12 +163,16 @@ export function QuranPlaylistSection() {
     getPlaylistEngineSnapshot
   );
 
-  // همگام‌سازی خودکار با پلی‌لیستی که همین الان در پس‌زمینه در حال پخش است
+  // همگام‌سازی فقط در لحظه ورود به صفحه پلی‌لیست (هنگام چرخیدن بین پلی‌لیست‌ها کاربر را به عقب برنگرداند)
+  const initialSyncedRef = useRef(false);
   useEffect(() => {
-    if (engineSnap.isPlaying && engineSnap.playlistId && playlists.some((p) => p.id === engineSnap.playlistId)) {
-      setActiveId(engineSnap.playlistId);
+    if (initialSyncedRef.current) return;
+    initialSyncedRef.current = true;
+    const snapNow = getPlaylistEngineSnapshot();
+    if (snapNow.isPlaying && snapNow.playlistId && playlists.some((p) => p.id === snapNow.playlistId)) {
+      setActiveId(snapNow.playlistId);
     }
-  }, [engineSnap.isPlaying, engineSnap.playlistId]);
+  }, []);
 
   const isViewingActiveEngine = Boolean(activePlaylist && engineSnap.playlistId === activePlaylist.id);
   const isPlaying = isViewingActiveEngine && engineSnap.isPlaying;
@@ -766,11 +771,25 @@ export function QuranPlaylistSection() {
           )}
 
           <div className="space-y-1">
-            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.12)' }}>
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #10B981, #FBBF24)' }}
-              />
+            <div className="relative h-4 flex items-center" dir="ltr">
+              <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.14)' }}>
+                <div
+                  className="h-full rounded-full transition-all duration-200"
+                  style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #10B981, #FBBF24)' }}
+                />
+              </div>
+              {isPlaying && durationSec > 0 && (
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(1, Math.floor(durationSec))}
+                  value={Math.min(Math.floor(durationSec), Math.floor(currentTimeSec))}
+                  aria-label="جستجو در زمان پخش"
+                  data-playlist-seek-slider="true"
+                  onChange={(e) => seekPlaylistTo(Number(e.target.value))}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              )}
             </div>
             <div className="flex items-center justify-between text-[10px]" style={{ color: 'rgba(167, 243, 208, 0.8)' }}>
               <span>{formatClock(currentTimeSec)}</span>
@@ -1055,7 +1074,14 @@ export function QuranPlaylistSection() {
                       <button
                         key={rec.id}
                         type="button"
-                        onClick={() => patchActive({ reciterId: rec.id as QuranReciterId })}
+                        onClick={() => {
+                          const nextReciter = rec.id as QuranReciterId;
+                          patchActive({ reciterId: nextReciter });
+                          if (isViewingActiveEngine && engineSnap.isPlaying && activePlaylist) {
+                            const updatedPl = { ...activePlaylist, reciterId: nextReciter };
+                            playPlaylistTrack(updatedPl, currentTrackIdx, currentRepeatIdx, 0);
+                          }
+                        }}
                         className="px-2.5 py-1 rounded-lg border text-[10px] font-bold"
                         style={{
                           background: active ? 'rgba(251, 191, 36, 0.2)' : 'rgba(255,255,255,0.05)',
@@ -1314,6 +1340,10 @@ export function QuranPlaylistSection() {
                     <button
                       type="button"
                       onClick={() => {
+                        if (isCurrent) {
+                          togglePlaylistPlayPause(activePlaylist);
+                          return;
+                        }
                         armSleepTimerIfNeeded(activePlaylist.sleepTimerMinutes);
                         startTrackAt(idx, 1, 0);
                       }}
