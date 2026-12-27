@@ -10,7 +10,8 @@ describe('PR #34: 6-Layer Signature About Card & Iran-Fast Live Download Progres
     const ordered = prioritizeIranFastDownloadUrls(raw);
     expect(ordered[0]).toContain('download.quranicaudio.com');
     expect(ordered[1]).toContain('server8.mp3quran.net/afs/056.mp3');
-    expect(ordered[ordered.length - 1]).toContain('cdn.islamic.network');
+    expect(ordered[2]).toContain('cdn.islamic.network');
+    expect(ordered[ordered.length - 1]).toContain('cdn.alislam.ru');
   });
 
   it('wires native Android downloadProgress events, identity encoding & live progress bar UI', () => {

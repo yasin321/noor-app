@@ -187,7 +187,7 @@ describe('PR #37: Bulletproof Playlist Playback, Live 0.75x-2x Speed Switching &
     expect(svcJava).not.toContain('mp.prepare();');
     expect(svcJava).toContain('mp.prepareAsync();');
     expect(svcJava).toContain('private boolean isPrepared = false;');
-    expect(svcJava).toContain('AUDIO_FALLBACK_MODE_DEFAULT');
+    expect(svcJava).toContain('AUDIO_FALLBACK_MODE_FAIL');
     expect(svcJava).toContain('params.setPitch(1.0f);');
     expect(svcJava).toContain('decodeCapacitorLocalPath');
     expect(svcJava).toContain('FileInputStream');

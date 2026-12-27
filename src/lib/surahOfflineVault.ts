@@ -96,9 +96,9 @@ export function prioritizeIranFastDownloadUrls(urls: string[]): string[] {
   const rank = (u: string): number => {
     if (u.includes('download.quranicaudio.com')) return 0;
     if (u.includes('mp3quran.net')) return 1;
-    if (u.includes('cdn.alislam.ru')) return Capacitor.isNativePlatform() ? 2 : 3;
-    if (u.includes('cdn.islamic.network')) return 4;
-    return 2;
+    if (u.includes('cdn.islamic.network')) return 2;
+    if (u.includes('cdn.alislam.ru')) return 9;
+    return 3;
   };
   return Array.from(new Set(urls.filter(Boolean))).sort((a, b) => rank(a) - rank(b));
 }
