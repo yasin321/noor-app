@@ -63,6 +63,8 @@ public class NoorMediaSessionService extends Service {
     private File activeLocalVaultFile = null;
     private boolean fallbackAttempted = false;
     private float currentRate = 1.0f;
+    private float appliedRate = 1.0f;
+    private int lastStartId = -1;
     private int pendingSeekMs = 0;
     private int activePlayToken = 0;
     private boolean isPrepared = false;
@@ -193,12 +195,13 @@ public class NoorMediaSessionService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_NOT_STICKY;
+        lastStartId = startId;
         String action = intent.getAction();
         if (ACTION_STOP.equals(action)) {
             // JS-initiated stops pass notifyJs=false so Java NEVER echoes "stopped" back into an infinite loop.
             // Notification / lock-screen "بستن" taps omit the extra (default true) so JS updates cleanly.
             boolean notifyJs = intent.getBooleanExtra("notifyJs", true);
-            stopAndRelease(notifyJs);
+            stopAndRelease(notifyJs, startId);
             return START_NOT_STICKY;
         }
         if (ACTION_PAUSE.equals(action)) {
@@ -237,11 +240,15 @@ public class NoorMediaSessionService extends Service {
             if (Float.isNaN(r) || Float.isInfinite(r)) r = 1.0f;
             currentRate = Math.max(0.5f, Math.min(2.5f, r));
             if (player != null && isPrepared && isPlayingState && !isPausedState) {
-                applyPlaybackRate();
+                if (Math.abs(currentRate - appliedRate) > 0.01f) {
+                    applyPlaybackRate();
+                }
             }
             return START_NOT_STICKY;
         }
         if (ACTION_PLAY_TRACK.equals(action)) {
+            // CRITICAL: Restore serviceRunning=true in case Android reused the service instance after rapid Stop->Play
+            serviceRunning = true;
             String t = intent.getStringExtra("title");
             String sub = intent.getStringExtra("subtitle");
             String alb = intent.getStringExtra("album");
@@ -412,6 +419,7 @@ public class NoorMediaSessionService extends Service {
             final MediaPlayer mp = new MediaPlayer();
             player = mp;
             hasActivePlayer = true;
+            appliedRate = 1.0f;
             applyPlayerAttributes(mp);
 
             boolean sourceLoaded = false;
@@ -509,7 +517,9 @@ public class NoorMediaSessionService extends Service {
                     mp.start();
                     isPlayingState = true;
                     isPausedState = false;
-                    applyPlaybackRate();
+                    if (Math.abs(currentRate - appliedRate) > 0.01f) {
+                        applyPlaybackRate();
+                    }
                     if (!mp.isPlaying()) {
                         mp.start();
                     }
@@ -552,6 +562,7 @@ public class NoorMediaSessionService extends Service {
                     params.setSpeed(rateTry);
                     player.setPlaybackParams(params);
                     currentRate = rateTry;
+                    appliedRate = rateTry;
                     if (!player.isPlaying() && !isPausedState) {
                         player.start();
                     }
@@ -619,8 +630,10 @@ public class NoorMediaSessionService extends Service {
         }
         try {
             player.start();
-            // Always re-apply currentRate on resume (including returning from 2x back to 1.0x!)
-            applyPlaybackRate();
+            // Apply rate whenever target differs from appliedRate (handles 2x -> 1.0x while skipping redundant 1.0x calls on Android 8/9)
+            if (Math.abs(currentRate - appliedRate) > 0.01f) {
+                applyPlaybackRate();
+            }
             if (!player.isPlaying()) {
                 player.start();
             }
@@ -637,6 +650,10 @@ public class NoorMediaSessionService extends Service {
     }
 
     private void stopAndRelease(boolean notifyJs) {
+        stopAndRelease(notifyJs, lastStartId);
+    }
+
+    private void stopAndRelease(boolean notifyJs, int stopStartId) {
         activeTrackGen += 1L;
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
@@ -645,6 +662,7 @@ public class NoorMediaSessionService extends Service {
         isPausedState = false;
         pausedByTransientFocus = false;
         pendingSeekMs = 0;
+        appliedRate = 1.0f;
         activeLocalVaultFile = null;
         releasePlayerOnly();
         abandonMediaAudioFocus();
@@ -655,7 +673,11 @@ public class NoorMediaSessionService extends Service {
             stopForeground(Service.STOP_FOREGROUND_REMOVE);
         } catch (Exception ignored) {}
         serviceRunning = false;
-        stopSelf();
+        if (stopStartId > 0) {
+            stopSelf(stopStartId);
+        } else {
+            stopSelf();
+        }
     }
 
     private void releasePlayerOnly() {

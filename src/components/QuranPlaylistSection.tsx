@@ -45,6 +45,7 @@ import {
   armPlaylistSleepTimer,
   setPlaylistEngineRate,
   seekPlaylistTo,
+  syncPlaylistQueueMutation,
   setPlaylistEngineStatusMessage,
 } from '@/lib/quranPlaylistEngine';
 import {
@@ -156,6 +157,7 @@ export function QuranPlaylistSection() {
   });
   const [singleSavingSurah, setSingleSavingSurah] = useState<number | null>(null);
   const [singleSavingPercent, setSingleSavingPercent] = useState<number>(0);
+  const [dragSeekSec, setDragSeekSec] = useState<number | null>(null);
 
   const engineSnap = useSyncExternalStore(
     subscribePlaylistEngine,
@@ -173,6 +175,10 @@ export function QuranPlaylistSection() {
       setActiveId(snapNow.playlistId);
     }
   }, []);
+
+  useEffect(() => {
+    setDragSeekSec(null);
+  }, [engineSnap.trackId, engineSnap.isPlaying]);
 
   const isViewingActiveEngine = Boolean(activePlaylist && engineSnap.playlistId === activePlaylist.id);
   const isPlaying = isViewingActiveEngine && engineSnap.isPlaying;
@@ -770,29 +776,59 @@ export function QuranPlaylistSection() {
             </div>
           )}
 
+          {(() => {
+            const displayedSec = dragSeekSec !== null ? dragSeekSec : currentTimeSec;
+            const displayedPct =
+              durationSec > 0 ? Math.min(100, Math.max(0, Math.round((displayedSec / durationSec) * 100))) : progressPct;
+            const commitDragSeek = () => {
+              if (dragSeekSec !== null) {
+                const target = dragSeekSec;
+                setDragSeekSec(null);
+                seekPlaylistTo(target);
+              }
+            };
+            return (
           <div className="space-y-1">
-            <div className="relative h-4 flex items-center" dir="ltr">
+            <div className="relative h-5 flex items-center" dir="ltr">
               <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.14)' }}>
                 <div
-                  className="h-full rounded-full transition-all duration-200"
-                  style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #10B981, #FBBF24)' }}
+                  className="h-full rounded-full transition-[width] duration-150"
+                  style={{ width: `${displayedPct}%`, background: 'linear-gradient(90deg, #10B981, #FBBF24)' }}
                 />
               </div>
               {isPlaying && durationSec > 0 && (
-                <input
-                  type="range"
-                  min={0}
-                  max={Math.max(1, Math.floor(durationSec))}
-                  value={Math.min(Math.floor(durationSec), Math.floor(currentTimeSec))}
-                  aria-label="جستجو در زمان پخش"
-                  data-playlist-seek-slider="true"
-                  onChange={(e) => seekPlaylistTo(Number(e.target.value))}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
+                <>
+                  <span
+                    className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full shadow"
+                    style={{ left: `${displayedPct}%`, background: '#FEF08A', border: '2px solid #059669' }}
+                  />
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(1, Math.floor(durationSec))}
+                    value={Math.min(Math.floor(durationSec), Math.floor(displayedSec))}
+                    aria-label="جستجو در زمان پخش"
+                    data-playlist-seek-slider="true"
+                    onPointerDown={() => setDragSeekSec(Math.floor(currentTimeSec))}
+                    onTouchStart={() => setDragSeekSec(Math.floor(currentTimeSec))}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (dragSeekSec !== null) {
+                        setDragSeekSec(val);
+                      } else {
+                        seekPlaylistTo(val);
+                      }
+                    }}
+                    onPointerUp={commitDragSeek}
+                    onTouchEnd={commitDragSeek}
+                    onMouseUp={commitDragSeek}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </>
               )}
             </div>
             <div className="flex items-center justify-between text-[10px]" style={{ color: 'rgba(167, 243, 208, 0.8)' }}>
-              <span>{formatClock(currentTimeSec)}</span>
+              <span>{formatClock(displayedSec)}</span>
               <span>
                 مورد {toFaDigits(Math.min(currentTrackIdx + 1, Math.max(1, activePlaylist.surahNumbers.length)))} از{' '}
                 {toFaDigits(activePlaylist.surahNumbers.length)}
@@ -803,6 +839,8 @@ export function QuranPlaylistSection() {
               <span>{formatClock(durationSec)}</span>
             </div>
           </div>
+            );
+          })()}
 
           {gapCountdown > 0 && (
             <div
@@ -1399,9 +1437,11 @@ export function QuranPlaylistSection() {
                         disabled={idx === 0}
                         aria-label="انتقال به بالا"
                         data-move-up={String(idx)}
-                        onClick={() =>
-                          patchActive({ surahNumbers: moveSurahInList(activePlaylist.surahNumbers, idx, idx - 1) })
-                        }
+                        onClick={() => {
+                          const nextNums = moveSurahInList(activePlaylist.surahNumbers, idx, idx - 1);
+                          patchActive({ surahNumbers: nextNums });
+                          syncPlaylistQueueMutation(activePlaylist.id, nextNums, { type: 'move', from: idx, to: idx - 1 });
+                        }}
                         className="w-7 h-7 rounded-lg border flex items-center justify-center disabled:opacity-30"
                         style={{ borderColor: theme.border, color: theme.textMuted }}
                       >
@@ -1412,9 +1452,11 @@ export function QuranPlaylistSection() {
                         disabled={idx === activePlaylist.surahNumbers.length - 1}
                         aria-label="انتقال به پایین"
                         data-move-down={String(idx)}
-                        onClick={() =>
-                          patchActive({ surahNumbers: moveSurahInList(activePlaylist.surahNumbers, idx, idx + 1) })
-                        }
+                        onClick={() => {
+                          const nextNums = moveSurahInList(activePlaylist.surahNumbers, idx, idx + 1);
+                          patchActive({ surahNumbers: nextNums });
+                          syncPlaylistQueueMutation(activePlaylist.id, nextNums, { type: 'move', from: idx, to: idx + 1 });
+                        }}
                         className="w-7 h-7 rounded-lg border flex items-center justify-center disabled:opacity-30"
                         style={{ borderColor: theme.border, color: theme.textMuted }}
                       >
@@ -1426,6 +1468,7 @@ export function QuranPlaylistSection() {
                         onClick={() => {
                           const nextNums = activePlaylist.surahNumbers.filter((_, i) => i !== idx);
                           patchActive({ surahNumbers: nextNums });
+                          syncPlaylistQueueMutation(activePlaylist.id, nextNums, { type: 'remove', index: idx });
                         }}
                         className="w-7 h-7 rounded-lg border flex items-center justify-center text-red-400"
                         style={{ borderColor: 'rgba(248,113,113,0.28)' }}

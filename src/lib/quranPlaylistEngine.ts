@@ -103,7 +103,10 @@ let sessionToken = 0;
 let activePlaylistCache: QuranPlaylist | null = null;
 let nativeListenerBound = false;
 let currentUrlAttempt = 0;
+let currentNativeAttemptSpan = 1;
 let currentUrlsList: string[] = [];
+let consecutiveFailedTracks = 0;
+let isInternalFailureSkip = false;
 
 function emitSnapshot(patch: Partial<PlaylistEngineSnapshot>): void {
   snapshot = { ...snapshot, ...patch };
@@ -129,6 +132,9 @@ export function resetPlaylistEngineForTests(): void {
   activePlaylistCache = null;
   currentUrlsList = [];
   currentUrlAttempt = 0;
+  currentNativeAttemptSpan = 1;
+  consecutiveFailedTracks = 0;
+  isInternalFailureSkip = false;
   snapshot = { ...INITIAL_SNAPSHOT };
 }
 
@@ -199,6 +205,8 @@ function resetLocalStoppedState(msg?: string): void {
     }
   } catch {}
 
+  consecutiveFailedTracks = 0;
+  currentNativeAttemptSpan = 1;
   emitSnapshot({
     isPlaying: false,
     isPaused: false,
@@ -288,6 +296,7 @@ function bindNativeMediaListenerOnce(): void {
 
       if (ev === 'playing') {
         if (!snapshot.isPlaying) return;
+        consecutiveFailedTracks = 0;
         emitSnapshot({
           isPlaying: true,
           isPaused: false,
@@ -295,6 +304,20 @@ function bindNativeMediaListenerOnce(): void {
           currentTimeSec: Number(data.currentTime || 0),
           durationSec: Number(data.duration || snapshot.durationSec || 0),
         });
+        // Start background vault caching ONLY AFTER playback has started (never compete with stream buffering!)
+        const latestPlaying = getLatestPlaylist();
+        const tid = snapshot.trackId;
+        const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+        if (
+          isOnline &&
+          latestPlaying &&
+          tid !== null &&
+          tid >= 1 &&
+          tid <= 114 &&
+          !isSurahSavedOnDevice(tid, latestPlaying.reciterId)
+        ) {
+          void downloadSurahToDeviceVault(tid, latestPlaying.reciterId);
+        }
       } else if (ev === 'paused') {
         if (!snapshot.isPlaying) return;
         emitSnapshot({
@@ -326,15 +349,25 @@ function bindNativeMediaListenerOnce(): void {
       } else if (ev === 'error') {
         if (!snapshot.isPlaying) return;
         const latest = getLatestPlaylist();
-        if (latest && currentUrlAttempt + 1 < currentUrlsList.length) {
-          playPlaylistTrack(latest, snapshot.trackIndex, snapshot.repeatIndex, currentUrlAttempt + 1);
+        const nextUrlIdx = currentUrlAttempt + currentNativeAttemptSpan;
+        if (latest && nextUrlIdx < currentUrlsList.length) {
+          playPlaylistTrack(latest, snapshot.trackIndex, snapshot.repeatIndex, nextUrlIdx);
         } else if (latest) {
-          const step = computeNextPlaybackStep(
-            { trackIndex: snapshot.trackIndex, repeatIndex: snapshot.repeatIndex },
-            latest
-          );
+          consecutiveFailedTracks += 1;
+          const step =
+            consecutiveFailedTracks < latest.surahNumbers.length
+              ? computeNextPlaybackStep(
+                  { trackIndex: snapshot.trackIndex, repeatIndex: snapshot.repeatIndex },
+                  latest
+                )
+              : ({ action: 'stop' } as const);
           if (step.action === 'play') {
-            playPlaylistTrack(latest, step.trackIndex, step.repeatIndex, 0);
+            isInternalFailureSkip = true;
+            try {
+              playPlaylistTrack(latest, step.trackIndex, step.repeatIndex, 0);
+            } finally {
+              isInternalFailureSkip = false;
+            }
           } else {
             stopPlaylistEngine('عدم دسترسی به اینترنت برای فایل آنلاین؛ برای پخش بدون اینترنت از «⚡ بسته ۱۰۰٪ آفلاین» یا دانلود مجدد سوره استفاده کنید.');
           }
@@ -433,6 +466,10 @@ export function playPlaylistTrack(
     [...rawUrls, ...extraOffRemotes].filter((u) => /^https?:\/\//i.test(u) && !u.includes('_capacitor_file_'))
   );
 
+  if (!isInternalFailureSkip && urlAttempt === 0) {
+    consecutiveFailedTracks = 0;
+  }
+
   let urls: string[];
   const localFsPath = nativeAssetIdEarly ? getOfflineAudioPath(nativeAssetIdEarly) : null;
   if (Capacitor.isNativePlatform()) {
@@ -448,17 +485,36 @@ export function playPlaylistTrack(
     urls = [...localWebOrBlob, ...remoteFastUrls];
   }
 
+  // Airplane mode / offline fast-fail: drop unreachable remote URLs so offline tracks play immediately without 15s stalls
+  const isDeviceOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (isDeviceOffline) {
+    urls = urls.filter((u) => !/^https?:\/\//i.test(u));
+  }
+
   currentUrlsList = urls;
   currentUrlAttempt = urlAttempt;
   const targetUrl = urls[urlAttempt];
 
   if (!targetUrl) {
-    const nextStep = computeNextPlaybackStep({ trackIndex: safeIdx, repeatIndex: repeatIdx }, playlist);
+    consecutiveFailedTracks += 1;
+    const nextStep =
+      consecutiveFailedTracks < playlist.surahNumbers.length
+        ? computeNextPlaybackStep({ trackIndex: safeIdx, repeatIndex: repeatIdx }, playlist)
+        : ({ action: 'stop' } as const);
     if (nextStep.action === 'stop') {
-      stopPlaylistEngine('اتصال به سرور تلاوت برقرار نشد؛ می‌توانید از بسته ۱۰۰٪ آفلاین استفاده کنید.');
+      stopPlaylistEngine(
+        isDeviceOffline
+          ? 'اینترنت گوشی قطع است و این سوره هنوز روی گوشی ذخیره نشده؛ از «⚡ بسته ۱۰۰٪ آفلاین» استفاده کنید یا هنگام آنلاین بودن دانلود نمایید.'
+          : 'اتصال به سرور تلاوت برقرار نشد؛ می‌توانید از بسته ۱۰۰٪ آفلاین استفاده کنید.'
+      );
     } else {
       emitSnapshot({ statusMessage: `عبور از ${trackInfo.titleFa} و رفتن به مورد بعدی...` });
-      playPlaylistTrack(playlist, nextStep.trackIndex, nextStep.repeatIndex, 0);
+      isInternalFailureSkip = true;
+      try {
+        playPlaylistTrack(playlist, nextStep.trackIndex, nextStep.repeatIndex, 0);
+      } finally {
+        isInternalFailureSkip = false;
+      }
     }
     return;
   }
@@ -498,10 +554,9 @@ export function playPlaylistTrack(
     bindNativeMediaListenerOnce();
     const nativeAssetId = urlAttempt === 0 ? nativeAssetIdEarly : '';
     const fallbackUrl = urls[urlAttempt + 1] || '';
-
-    if (urlAttempt === 0 && trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, playlist.reciterId)) {
-      void downloadSurahToDeviceVault(trackId, playlist.reciterId);
-    }
+    const nativeHandlesFallback =
+      Boolean(fallbackUrl) && /^https?:\/\//i.test(fallbackUrl) && !fallbackUrl.includes('_capacitor_file_');
+    currentNativeAttemptSpan = nativeHandlesFallback ? 2 : 1;
 
     void NoorMediaNative.playNativePlaylistTrack?.({
       title: trackInfo.titleFa,
@@ -584,6 +639,7 @@ function playViaWebAudio(
 
   el.onplaying = () => {
     if (myToken !== sessionToken) return;
+    consecutiveFailedTracks = 0;
     if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
     emitSnapshot({ isBuffering: false, isPaused: false, isPlaying: true });
     const latest = getLatestPlaylist(playlist);
@@ -765,4 +821,60 @@ export function skipPrevPlaylistTrack(fallbackPlaylist?: QuranPlaylist): void {
   const latest = getLatestPlaylist(fallbackPlaylist);
   if (!latest || latest.surahNumbers.length === 0) return;
   playPlaylistTrack(latest, Math.max(0, snapshot.trackIndex - 1), 1, 0);
+}
+
+/**
+ * Keeps active trackIndex and totalTracks perfectly synchronized when the user
+ * reorders or deletes tracks in the currently playing playlist.
+ */
+export function syncPlaylistQueueMutation(
+  playlistId: string,
+  newSurahNumbers: number[],
+  op: { type: 'move'; from: number; to: number } | { type: 'remove'; index: number }
+): void {
+  if (!snapshot.isPlaying || snapshot.playlistId !== playlistId) return;
+  const latest = getLatestPlaylist();
+  if (latest && latest.id === playlistId) {
+    activePlaylistCache = { ...latest, surahNumbers: [...newSurahNumbers] };
+  }
+
+  if (op.type === 'move') {
+    const { from, to } = op;
+    let nextIdx = snapshot.trackIndex;
+    if (nextIdx === from) {
+      nextIdx = to;
+    } else if (from < nextIdx && nextIdx <= to) {
+      nextIdx -= 1;
+    } else if (to <= nextIdx && nextIdx < from) {
+      nextIdx += 1;
+    }
+    emitSnapshot({
+      trackIndex: Math.max(0, Math.min(Math.max(0, newSurahNumbers.length - 1), nextIdx)),
+      totalTracks: newSurahNumbers.length,
+    });
+    return;
+  }
+
+  // op.type === 'remove'
+  if (newSurahNumbers.length === 0) {
+    stopPlaylistEngine('لیست پخش خالی شد.');
+    return;
+  }
+  if (op.index < snapshot.trackIndex) {
+    emitSnapshot({
+      trackIndex: Math.max(0, snapshot.trackIndex - 1),
+      totalTracks: newSurahNumbers.length,
+    });
+    return;
+  }
+  if (op.index === snapshot.trackIndex) {
+    const nextIdx = Math.min(op.index, newSurahNumbers.length - 1);
+    if (!snapshot.isPaused && activePlaylistCache) {
+      playPlaylistTrack({ ...activePlaylistCache, surahNumbers: [...newSurahNumbers] }, nextIdx, 1, 0);
+    } else {
+      stopPlaylistEngine('مورد در حال پخش از لیست حذف شد.');
+    }
+    return;
+  }
+  emitSnapshot({ totalTracks: newSurahNumbers.length });
 }
