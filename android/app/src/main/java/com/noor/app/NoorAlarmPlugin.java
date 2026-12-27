@@ -2297,6 +2297,10 @@ public class NoorAlarmPlugin extends Plugin {
                 if (assetId != null && !assetId.isEmpty()) {
                     data.put("assetId", assetId);
                 }
+                String reason = intent.getStringExtra("reason");
+                if (reason != null && !reason.isEmpty()) {
+                    data.put("reason", reason);
+                }
                 notifyListeners("playlistMediaEvent", data);
             }
         };
