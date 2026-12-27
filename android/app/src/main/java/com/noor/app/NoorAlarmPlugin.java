@@ -1167,6 +1167,22 @@ public class NoorAlarmPlugin extends Plugin {
         }
     }
 
+    private boolean isValidOfflineAudioFile(File file) {
+        if (file == null || !file.exists() || !file.isFile() || file.length() < 4096L) return false;
+        try (java.io.FileInputStream checkIn = new java.io.FileInputStream(file)) {
+            byte[] hdr = new byte[16];
+            int readN = checkIn.read(hdr);
+            if (readN < 4) return false;
+            String headAscii = new String(hdr, 0, Math.min(readN, 16), java.nio.charset.StandardCharsets.US_ASCII)
+                    .trim()
+                    .toLowerCase(java.util.Locale.US);
+            return !(headAscii.startsWith("<!doc") || headAscii.startsWith("<html") || headAscii.startsWith("<?xml")
+                    || headAscii.startsWith("{") || headAscii.startsWith("[") || headAscii.startsWith("error"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void resolveOfflineVaultListing(PluginCall call, boolean isImage) {
         File dir = getOfflineVaultDir(isImage);
         JSArray arr = new JSArray();
@@ -1178,6 +1194,16 @@ public class NoorAlarmPlugin extends Plugin {
                     if (!f.isFile()) continue;
                     String fname = f.getName();
                     if (fname.endsWith(".tmp")) continue;
+                    if (!isImage) {
+                        String low = fname.toLowerCase(java.util.Locale.US);
+                        boolean isAudioExt = low.endsWith(".mp3") || low.endsWith(".ogg") || low.endsWith(".m4a");
+                        if (isAudioExt && !isValidOfflineAudioFile(f)) {
+                            // Auto-sweep corrupt/HTML audio files left over from older versions
+                            //noinspection ResultOfMethodCallIgnored
+                            f.delete();
+                            continue;
+                        }
+                    }
                     if (f.length() > 1024L) {
                         String id = fname
                                 .replace(".mp3", "")
@@ -2303,7 +2329,17 @@ public class NoorAlarmPlugin extends Plugin {
             svc.putExtra("playToken", playToken != null ? playToken : 0);
             Integer startPosMs = call.getInt("startPositionMs", 0);
             svc.putExtra("startPositionMs", startPosMs != null ? Math.max(0, startPosMs) : 0);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (NoorMediaSessionService.isServiceRunning()) {
+                try {
+                    ctx.startService(svc);
+                } catch (IllegalStateException bgEx) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        ctx.startForegroundService(svc);
+                    } else {
+                        throw bgEx;
+                    }
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 ctx.startForegroundService(svc);
             } else {
                 ctx.startService(svc);
