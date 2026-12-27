@@ -2438,6 +2438,44 @@ public class NoorAlarmPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void startNativeWebKeepAlive(PluginCall call) {
+        try {
+            ensurePlaylistEventReceiver();
+            String title = call.getString("title", "تلاوت قرآن کریم");
+            String subtitle = call.getString("subtitle", "وقت سحر");
+            String album = call.getString("album", "پلی‌لیست قرآن");
+            boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", true));
+            if (!NoorMediaSessionService.enterWebKeepAliveImmediately(title, subtitle, album, playing)) {
+                Context ctx = getContext();
+                Intent svc = new Intent(ctx, NoorMediaSessionService.class);
+                svc.setAction(NoorMediaSessionService.ACTION_WEB_KEEPALIVE);
+                svc.putExtra("title", title);
+                svc.putExtra("subtitle", subtitle);
+                svc.putExtra("album", album);
+                svc.putExtra("playing", playing);
+                if (NoorMediaSessionService.isServiceRunning()) {
+                    try {
+                        ctx.startService(svc);
+                    } catch (IllegalStateException bgEx) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            ctx.startForegroundService(svc);
+                        } else {
+                            throw bgEx;
+                        }
+                    }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ctx.startForegroundService(svc);
+                } else {
+                    ctx.startService(svc);
+                }
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.resolve();
+        }
+    }
+
+    @PluginMethod
     public void stopNativePlaylist(PluginCall call) {
         try {
             boolean handledDirectly = NoorMediaSessionService.cancelPlaybackImmediately(false);

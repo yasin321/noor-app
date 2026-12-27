@@ -31,6 +31,12 @@ interface NativeMediaPlugin {
     playToken?: number;
     startPositionMs?: number;
   }) => Promise<{ started?: boolean }>;
+  startNativeWebKeepAlive?: (opts: {
+    title: string;
+    subtitle: string;
+    album: string;
+    playing: boolean;
+  }) => Promise<void>;
   pauseNativePlaylist?: () => Promise<void>;
   resumeNativePlaylist?: () => Promise<{ resumed?: boolean } | void>;
   seekNativePlaylist?: (opts: { positionSec: number }) => Promise<void>;
@@ -99,7 +105,10 @@ const listeners = new Set<() => void>();
 let webAudioEl: HTMLAudioElement | null = null;
 let gapTimer: ReturnType<typeof setInterval> | null = null;
 let stallTimer: ReturnType<typeof setTimeout> | null = null;
+let webClockTimer: ReturnType<typeof setTimeout> | null = null;
 let nativeWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+let nativeClockWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
+let nativeClockBaselineSec = 0;
 let sleepTimer: ReturnType<typeof setInterval> | null = null;
 let sessionToken = 0;
 let activePlaylistCache: QuranPlaylist | null = null;
@@ -112,6 +121,7 @@ let currentStartPositionMs = 0;
 let consecutiveFailedTracks = 0;
 let isInternalFailureSkip = false;
 let activeBackend: 'native' | 'web' = 'web';
+let nativeStalledOnDevice = false;
 
 function emitSnapshot(patch: Partial<PlaylistEngineSnapshot>): void {
   snapshot = { ...snapshot, ...patch };
@@ -137,6 +147,7 @@ export function subscribePlaylistEngine(listener: () => void): () => void {
 
 export function resetPlaylistEngineForTests(): void {
   stopPlaylistEngine();
+  webAudioEl = null;
   nativeListenerBound = false;
   activePlaylistCache = null;
   currentUrlsList = [];
@@ -147,6 +158,7 @@ export function resetPlaylistEngineForTests(): void {
   consecutiveFailedTracks = 0;
   isInternalFailureSkip = false;
   activeBackend = 'web';
+  nativeStalledOnDevice = false;
   snapshot = { ...INITIAL_SNAPSHOT };
 }
 
@@ -170,17 +182,26 @@ function ensureWebAudio(): HTMLAudioElement {
   return webAudioEl;
 }
 
-function clearNativeWatchdog(): void {
+function clearNativeWatchdogs(): void {
   if (nativeWatchdogTimer) {
     clearTimeout(nativeWatchdogTimer);
     nativeWatchdogTimer = null;
   }
+  if (nativeClockWatchdogTimer) {
+    clearTimeout(nativeClockWatchdogTimer);
+    nativeClockWatchdogTimer = null;
+  }
+}
+
+function clearWebTimers(): void {
+  if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+  if (webClockTimer) { clearTimeout(webClockTimer); webClockTimer = null; }
 }
 
 function clearTimers(): void {
   if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
-  if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
-  clearNativeWatchdog();
+  clearWebTimers();
+  clearNativeWatchdogs();
   if (sleepTimer) { clearInterval(sleepTimer); sleepTimer = null; }
   emitSnapshot({ gapCountdown: 0, sleepRemainingSec: 0 });
 }
@@ -234,7 +255,22 @@ function buildWebViewPlayableUrls(
   return out;
 }
 
+function syncHybridKeepAliveNotification(playing: boolean): void {
+  if (!Capacitor.isNativePlatform() || activeBackend !== 'web') return;
+  if (typeof NoorMediaNative.startNativeWebKeepAlive === 'function') {
+    try {
+      void NoorMediaNative.startNativeWebKeepAlive({
+        title: snapshot.trackTitleFa || 'تلاوت قرآن کریم',
+        subtitle: `${snapshot.trackSubtitleFa || 'وقت سحر'} · ${toFaDigits(snapshot.speed)}x`,
+        album: snapshot.playlistName || 'پلی‌لیست قرآن',
+        playing,
+      });
+    } catch {}
+  }
+}
+
 function stopWebAudioSilently(): void {
+  clearWebTimers();
   if (webAudioEl) {
     try {
       webAudioEl.onended = null;
@@ -320,7 +356,24 @@ function reloadCurrentTrackFromTimestamp(fallbackPlaylist?: QuranPlaylist): void
   playPlaylistTrack(latest, safeIdx, snapshot.repeatIndex || 1, 0, resumeMs);
 }
 
-function engageWebAudioBackup(myToken: number, reason?: string): boolean {
+function armNativeClockAdvanceWatchdog(myToken: number, baselineSec: number): void {
+  if (nativeClockWatchdogTimer) {
+    clearTimeout(nativeClockWatchdogTimer);
+    nativeClockWatchdogTimer = null;
+  }
+  nativeClockBaselineSec = Math.max(0, baselineSec);
+  nativeClockWatchdogTimer = setTimeout(() => {
+    nativeClockWatchdogTimer = null;
+    if (myToken !== sessionToken || activeBackend !== 'native' || !snapshot.isPlaying || snapshot.isPaused) return;
+    if (snapshot.currentTimeSec < nativeClockBaselineSec + 0.25) {
+      nativeStalledOnDevice = true;
+      const resumeMs = Math.max(currentStartPositionMs, Math.round(snapshot.currentTimeSec * 1000));
+      engageWebAudioBackup(myToken, 'JS_NATIVE_CLOCK_FROZEN', resumeMs);
+    }
+  }, 2800);
+}
+
+function engageWebAudioBackup(myToken: number, reason?: string, overrideStartMs?: number): boolean {
   if (myToken !== sessionToken || !snapshot.isPlaying) return false;
   const latest = getLatestPlaylist();
   if (!latest || currentWebFallbackUrls.length === 0) return false;
@@ -331,14 +384,26 @@ function engageWebAudioBackup(myToken: number, reason?: string): boolean {
     ? trackInfo.subtitleFa
     : QURAN_RECITERS.find((r) => r.id === latest.reciterId)?.nameFa || 'تلاوت قرآن';
 
-  clearNativeWatchdog();
+  clearNativeWatchdogs();
   activeBackend = 'web';
   if (Capacitor.isNativePlatform()) {
-    try { void NoorMediaNative.stopNativePlaylist?.(); } catch {}
+    if (typeof NoorMediaNative.startNativeWebKeepAlive === 'function') {
+      try {
+        void NoorMediaNative.startNativeWebKeepAlive({
+          title: trackInfo.titleFa,
+          subtitle: `${reciterName} · ${toFaDigits(latest.speed)}x`,
+          album: latest.name,
+          playing: true,
+        });
+      } catch {}
+    } else {
+      try { void NoorMediaNative.stopNativePlaylist?.(); } catch {}
+    }
   }
   if (reason && typeof console !== 'undefined') {
-    try { console.warn('[NoorPlaylist] Native fallback -> WebView <audio>:', reason); } catch {}
+    try { console.warn('[NoorPlaylist] Switching to Chromium WebView <audio>:', reason); } catch {}
   }
+  const startMs = overrideStartMs !== undefined ? Math.max(0, overrideStartMs) : currentStartPositionMs;
   playViaWebAudio(
     latest,
     safeIdx,
@@ -350,7 +415,7 @@ function engageWebAudioBackup(myToken: number, reason?: string): boolean {
     trackInfo,
     reciterName,
     myToken,
-    currentStartPositionMs
+    startMs
   );
   return true;
 }
@@ -370,6 +435,7 @@ function bindNativeMediaListenerOnce(): void {
         return;
       }
 
+      // Lock-screen & notification controls work across BOTH native and hybrid WebView keep-alive backends
       if (ev === 'next') {
         if (snapshot.isPlaying) skipNextPlaylistTrack();
         return;
@@ -378,8 +444,25 @@ function bindNativeMediaListenerOnce(): void {
         if (snapshot.isPlaying) skipPrevPlaylistTrack();
         return;
       }
+      if (ev === 'web_toggle') {
+        if (snapshot.isPlaying && activeBackend === 'web') togglePlaylistPlayPause();
+        return;
+      }
+      if (ev === 'web_pause') {
+        if (snapshot.isPlaying && !snapshot.isPaused && activeBackend === 'web') togglePlaylistPlayPause();
+        return;
+      }
+      if (ev === 'web_resume') {
+        if (snapshot.isPlaying && snapshot.isPaused && activeBackend === 'web') togglePlaylistPlayPause();
+        return;
+      }
+      if (ev === 'stopped') {
+        if (snapshot.isPlaying && (activeBackend === 'web' || evToken === 0 || evToken === sessionToken)) {
+          resetLocalStoppedState();
+        }
+        return;
+      }
 
-      // Ignore stale native events from any previous session OR after fallback switched to WebView audio
       if (evToken > 0 && evToken !== sessionToken) {
         return;
       }
@@ -387,17 +470,32 @@ function bindNativeMediaListenerOnce(): void {
         return;
       }
 
+      if (ev === 'clock_stalled') {
+        if (!snapshot.isPlaying || snapshot.isPaused) return;
+        nativeStalledOnDevice = true;
+        const posMs = Math.max(
+          currentStartPositionMs,
+          Math.round((Number(data.currentTime || snapshot.currentTimeSec) || 0) * 1000)
+        );
+        engageWebAudioBackup(sessionToken, data?.reason || 'NATIVE_CLOCK_STALLED', posMs);
+        return;
+      }
+
       if (ev === 'playing') {
         if (!snapshot.isPlaying) return;
-        clearNativeWatchdog();
+        if (nativeWatchdogTimer) { clearTimeout(nativeWatchdogTimer); nativeWatchdogTimer = null; }
         consecutiveFailedTracks = 0;
+        const curSec = Number(data.currentTime || 0);
         emitSnapshot({
           isPlaying: true,
           isPaused: false,
           isBuffering: false,
-          currentTimeSec: Number(data.currentTime || 0),
+          currentTimeSec: curSec,
           durationSec: Number(data.duration || snapshot.durationSec || 0),
         });
+        // Verify the audio clock actually advances (catches EMUI 9 / Kirin silent 00:00 freeze)
+        armNativeClockAdvanceWatchdog(sessionToken, curSec);
+
         const latestPlaying = getLatestPlaylist();
         const tid = snapshot.trackId;
         const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
@@ -413,7 +511,7 @@ function bindNativeMediaListenerOnce(): void {
         }
       } else if (ev === 'paused') {
         if (!snapshot.isPlaying) return;
-        clearNativeWatchdog();
+        clearNativeWatchdogs();
         emitSnapshot({
           isPlaying: true,
           isPaused: true,
@@ -426,31 +524,31 @@ function bindNativeMediaListenerOnce(): void {
         emitSnapshot({ isBuffering: true });
       } else if (ev === 'progress') {
         if (!snapshot.isPlaying) return;
-        clearNativeWatchdog();
+        if (nativeWatchdogTimer) { clearTimeout(nativeWatchdogTimer); nativeWatchdogTimer = null; }
+        const curSec = Number(data.currentTime || 0);
+        if (curSec >= nativeClockBaselineSec + 0.25 && nativeClockWatchdogTimer) {
+          clearTimeout(nativeClockWatchdogTimer);
+          nativeClockWatchdogTimer = null;
+        }
         emitSnapshot({
-          currentTimeSec: Number(data.currentTime || 0),
+          currentTimeSec: curSec,
           durationSec: Number(data.duration || snapshot.durationSec || 0),
         });
       } else if (ev === 'ended') {
         if (!snapshot.isPlaying) return;
-        clearNativeWatchdog();
+        clearNativeWatchdogs();
         handleTrackCompleted(sessionToken);
       } else if (ev === 'need_reload') {
         reloadCurrentTrackFromTimestamp();
-      } else if (ev === 'stopped') {
-        if (snapshot.isPlaying) {
-          resetLocalStoppedState();
-        }
       } else if (ev === 'error') {
         if (!snapshot.isPlaying) return;
-        clearNativeWatchdog();
+        clearNativeWatchdogs();
         const latest = getLatestPlaylist();
         const nextUrlIdx = currentUrlAttempt + currentNativeAttemptSpan;
         if (latest && nextUrlIdx < currentUrlsList.length) {
           playPlaylistTrack(latest, snapshot.trackIndex, snapshot.repeatIndex, nextUrlIdx);
           return;
         }
-        // Zero-Silence Backup: before skipping or giving up, try Android WebView's Chromium <audio> engine
         if (engageWebAudioBackup(sessionToken, data?.reason || 'NATIVE_ERROR')) {
           return;
         }
@@ -515,9 +613,13 @@ export function setPlaylistEngineRate(rate: number): void {
   if (activeBackend === 'native' && Capacitor.isNativePlatform()) {
     if (snapshot.isPlaying) {
       try { void NoorMediaNative.setNativePlaylistRate?.({ playbackRate: safe }); } catch {}
+      if (!snapshot.isPaused && Math.abs(safe - 1) > 0.01) {
+        armNativeClockAdvanceWatchdog(sessionToken, snapshot.currentTimeSec);
+      }
     }
   } else if (webAudioEl) {
     applyWebRate(webAudioEl, safe);
+    syncHybridKeepAliveNotification(snapshot.isPlaying && !snapshot.isPaused);
   }
 }
 
@@ -626,7 +728,7 @@ export function playPlaylistTrack(
   const myToken = sessionToken;
 
   if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
-  clearNativeWatchdog();
+  clearNativeWatchdogs();
   stopWebAudioSilently();
   claimGlobalAudioChannel('quran_playlist', () => stopPlaylistEngine());
 
@@ -656,19 +758,26 @@ export function playPlaylistTrack(
   });
 
   if (Capacitor.isNativePlatform()) {
-    activeBackend = 'native';
     bindNativeMediaListenerOnce();
+
+    // If native MediaPlayer already froze on this device during this session, start immediately on WebView <audio> (0ms)
+    if (nativeStalledOnDevice && currentWebFallbackUrls.length > 0) {
+      engageWebAudioBackup(myToken, 'SESSION_FAST_PATH_WEBVIEW', currentStartPositionMs);
+      return;
+    }
+
+    activeBackend = 'native';
     const nativeAssetId = urlAttempt === 0 ? nativeAssetIdEarly : '';
     const fallbackUrl = urls[urlAttempt + 1] || '';
     const nativeHandlesFallback =
       Boolean(fallbackUrl) && /^https?:\/\//i.test(fallbackUrl) && !fallbackUrl.includes('_capacitor_file_');
     currentNativeAttemptSpan = nativeHandlesFallback ? 2 : 1;
 
-    // Zero-Silence Native Watchdog: if native MediaPlayer stalls without emitting 'playing', hand off cleanly to WebView <audio>
     const watchdogMs = isOfflineNow && urlAttempt === 0 ? 4000 : 9000;
     nativeWatchdogTimer = setTimeout(() => {
       if (myToken !== sessionToken || activeBackend !== 'native' || !snapshot.isPlaying || snapshot.isPaused) return;
       if (snapshot.isBuffering) {
+        nativeStalledOnDevice = true;
         engageWebAudioBackup(myToken, 'NATIVE_WATCHDOG_TIMEOUT');
       }
     }, watchdogMs);
@@ -685,6 +794,7 @@ export function playPlaylistTrack(
       startPositionMs: currentStartPositionMs,
     }).catch(() => {
       if (myToken === sessionToken) {
+        nativeStalledOnDevice = true;
         engageWebAudioBackup(myToken, 'NATIVE_BRIDGE_REJECTED');
       }
     });
@@ -721,6 +831,7 @@ function playViaWebAudio(
   startPositionMs = 0
 ): void {
   activeBackend = 'web';
+  clearWebTimers();
   const el = ensureWebAudio();
   el.onended = null;
   el.onerror = null;
@@ -732,39 +843,9 @@ function playViaWebAudio(
   el.src = targetUrl;
   applyWebRate(el, playlist.speed);
 
-  el.onloadedmetadata = () => {
-    if (myToken !== sessionToken) return;
-    const latest = getLatestPlaylist(playlist);
-    applyWebRate(el, latest?.speed ?? playlist.speed);
-    if (startPositionMs > 0 && Number.isFinite(el.duration) && startPositionMs / 1000 < el.duration) {
-      try { el.currentTime = startPositionMs / 1000; } catch {}
-    }
-    if (Number.isFinite(el.duration)) emitSnapshot({ durationSec: el.duration });
-  };
-
-  el.onplaying = () => {
-    if (myToken !== sessionToken) return;
-    consecutiveFailedTracks = 0;
-    if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
-    emitSnapshot({ isBuffering: false, isPaused: false, isPlaying: true });
-    const latest = getLatestPlaylist(playlist);
-    applyWebRate(el, latest?.speed ?? playlist.speed);
-    const activeReciter = latest?.reciterId ?? playlist.reciterId;
-    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, activeReciter)) {
-      void downloadSurahToDeviceVault(trackId, activeReciter);
-    }
-  };
-
-  el.ontimeupdate = () => {
-    if (myToken !== sessionToken) return;
-    emitSnapshot({
-      currentTimeSec: el.currentTime || 0,
-      ...(Number.isFinite(el.duration) && el.duration > 0 ? { durationSec: el.duration } : {}),
-    });
-  };
-
   const advanceWebFailure = () => {
     if (myToken !== sessionToken) return;
+    clearWebTimers();
     emitSnapshot({ isBuffering: false });
     const latest = getLatestPlaylist(playlist) || playlist;
     if (urlAttempt + 1 < urls.length) {
@@ -800,6 +881,50 @@ function playViaWebAudio(
     }
   };
 
+  el.onloadedmetadata = () => {
+    if (myToken !== sessionToken) return;
+    const latest = getLatestPlaylist(playlist);
+    applyWebRate(el, latest?.speed ?? playlist.speed);
+    if (startPositionMs > 0 && Number.isFinite(el.duration) && startPositionMs / 1000 < el.duration) {
+      try { el.currentTime = startPositionMs / 1000; } catch {}
+    }
+    if (Number.isFinite(el.duration)) emitSnapshot({ durationSec: el.duration });
+  };
+
+  el.onplaying = () => {
+    if (myToken !== sessionToken) return;
+    consecutiveFailedTracks = 0;
+    clearWebTimers();
+    emitSnapshot({ isBuffering: false, isPaused: false, isPlaying: true });
+    const latest = getLatestPlaylist(playlist);
+    applyWebRate(el, latest?.speed ?? playlist.speed);
+    const activeReciter = latest?.reciterId ?? playlist.reciterId;
+    if (trackId >= 1 && trackId <= 114 && !isSurahSavedOnDevice(trackId, activeReciter)) {
+      void downloadSurahToDeviceVault(trackId, activeReciter);
+    }
+    // WebView clock-advance guard: if a specific URL stays stuck at 0s while playing, move to next mirror
+    const baseline = el.currentTime || 0;
+    webClockTimer = setTimeout(() => {
+      webClockTimer = null;
+      if (myToken !== sessionToken || activeBackend !== 'web' || snapshot.isPaused) return;
+      if (!el.paused && (el.currentTime || 0) <= baseline + 0.15 && urlAttempt + 1 < urls.length) {
+        advanceWebFailure();
+      }
+    }, 3500);
+  };
+
+  el.ontimeupdate = () => {
+    if (myToken !== sessionToken) return;
+    if (webClockTimer && (el.currentTime || 0) > 0.2) {
+      clearTimeout(webClockTimer);
+      webClockTimer = null;
+    }
+    emitSnapshot({
+      currentTimeSec: el.currentTime || 0,
+      ...(Number.isFinite(el.duration) && el.duration > 0 ? { durationSec: el.duration } : {}),
+    });
+  };
+
   el.onerror = advanceWebFailure;
   el.onended = () => handleTrackCompleted(myToken);
 
@@ -819,7 +944,6 @@ function playViaWebAudio(
     }
   } catch {}
 
-  if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
   stallTimer = setTimeout(() => {
     if (myToken !== sessionToken) return;
     if (el.readyState < 2 || el.paused) {
@@ -841,7 +965,7 @@ function playViaWebAudio(
     },
     (err: unknown) => {
       if (myToken !== sessionToken) return;
-      if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+      clearWebTimers();
       const errName = (err as { name?: string } | null)?.name || '';
       if (errName === 'NotAllowedError') {
         emitSnapshot({
@@ -858,11 +982,13 @@ function playViaWebAudio(
 
 export function togglePlaylistPlayPause(fallbackPlaylist?: QuranPlaylist): void {
   if (snapshot.isPlaying && !snapshot.isPaused) {
-    clearNativeWatchdog();
+    clearNativeWatchdogs();
+    clearWebTimers();
     if (activeBackend === 'native' && Capacitor.isNativePlatform()) {
       try { void NoorMediaNative.pauseNativePlaylist?.(); } catch {}
     } else if (webAudioEl) {
       try { webAudioEl.pause(); } catch {}
+      syncHybridKeepAliveNotification(false);
     }
     try {
       if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
@@ -886,6 +1012,8 @@ export function togglePlaylistPlayPause(fallbackPlaylist?: QuranPlaylist): void 
               if (myToken !== sessionToken) return;
               if (res && typeof res === 'object' && res.resumed === false) {
                 reloadCurrentTrackFromTimestamp(latest || undefined);
+              } else {
+                armNativeClockAdvanceWatchdog(myToken, snapshot.currentTimeSec);
               }
             })
             .catch(() => {
@@ -897,6 +1025,7 @@ export function togglePlaylistPlayPause(fallbackPlaylist?: QuranPlaylist): void 
       }
     } else if (webAudioEl) {
       applyWebRate(webAudioEl, latest?.speed ?? snapshot.speed);
+      syncHybridKeepAliveNotification(true);
       void webAudioEl.play().catch(() => {
         reloadCurrentTrackFromTimestamp(latest || undefined);
       });

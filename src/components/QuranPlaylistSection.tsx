@@ -827,9 +827,9 @@ export function QuranPlaylistSection() {
                 </>
               )}
             </div>
-            <div className="flex items-center justify-between text-[10px]" style={{ color: 'rgba(167, 243, 208, 0.8)' }}>
+            <div className="flex items-center justify-between text-[10px]" dir="ltr" style={{ color: 'rgba(167, 243, 208, 0.8)' }}>
               <span>{formatClock(displayedSec)}</span>
-              <span>
+              <span dir="rtl">
                 مورد {toFaDigits(Math.min(currentTrackIdx + 1, Math.max(1, activePlaylist.surahNumbers.length)))} از{' '}
                 {toFaDigits(activePlaylist.surahNumbers.length)}
                 {activePlaylist.repeatEachSurah > 1
