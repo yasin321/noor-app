@@ -2280,28 +2280,34 @@ public class NoorAlarmPlugin extends Plugin {
 
     private BroadcastReceiver playlistEventReceiver = null;
 
+    private void dispatchPlaylistEventIntent(Intent intent) {
+        if (intent == null) return;
+        JSObject data = new JSObject();
+        data.put("event", intent.getStringExtra("event"));
+        data.put("token", intent.getIntExtra("token", 0));
+        data.put("currentTime", intent.getDoubleExtra("currentTime", 0.0));
+        data.put("duration", intent.getDoubleExtra("duration", 0.0));
+        String assetId = intent.getStringExtra("assetId");
+        if (assetId != null && !assetId.isEmpty()) {
+            data.put("assetId", assetId);
+        }
+        String reason = intent.getStringExtra("reason");
+        if (reason != null && !reason.isEmpty()) {
+            data.put("reason", reason);
+        }
+        notifyListeners("playlistMediaEvent", data);
+    }
+
     private void ensurePlaylistEventReceiver() {
+        // Direct 0ms in-process callback immune to Android 13-16 broadcast throttling/Doze
+        NoorMediaSessionService.setDirectEventListener(this::dispatchPlaylistEventIntent);
         if (playlistEventReceiver != null) return;
         Context ctx = getContext();
         if (ctx == null) return;
         playlistEventReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (intent == null) return;
-                JSObject data = new JSObject();
-                data.put("event", intent.getStringExtra("event"));
-                data.put("token", intent.getIntExtra("token", 0));
-                data.put("currentTime", intent.getDoubleExtra("currentTime", 0.0));
-                data.put("duration", intent.getDoubleExtra("duration", 0.0));
-                String assetId = intent.getStringExtra("assetId");
-                if (assetId != null && !assetId.isEmpty()) {
-                    data.put("assetId", assetId);
-                }
-                String reason = intent.getStringExtra("reason");
-                if (reason != null && !reason.isEmpty()) {
-                    data.put("reason", reason);
-                }
-                notifyListeners("playlistMediaEvent", data);
+                dispatchPlaylistEventIntent(intent);
             }
         };
         try {
@@ -2330,7 +2336,10 @@ public class NoorAlarmPlugin extends Plugin {
             Double rateVal = call.getDouble("playbackRate", 1.0);
             svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
             Integer playToken = call.getInt("playToken", 0);
-            svc.putExtra("playToken", playToken != null ? playToken : 0);
+            int tokenVal = playToken != null ? playToken : 0;
+            int nativeReqSeq = NoorMediaSessionService.nextPlayRequestSeq();
+            svc.putExtra("playToken", tokenVal);
+            svc.putExtra("nativeReqSeq", nativeReqSeq);
             Integer startPosMs = call.getInt("startPositionMs", 0);
             svc.putExtra("startPositionMs", startPosMs != null ? Math.max(0, startPosMs) : 0);
             if (NoorMediaSessionService.isServiceRunning()) {
@@ -2359,7 +2368,7 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void pauseNativePlaylist(PluginCall call) {
         try {
-            if (NoorMediaSessionService.isServiceRunning()) {
+            if (!NoorMediaSessionService.requestPauseImmediately() && NoorMediaSessionService.isServiceRunning()) {
                 Context ctx = getContext();
                 Intent svc = new Intent(ctx, NoorMediaSessionService.class);
                 svc.setAction(NoorMediaSessionService.ACTION_PAUSE);
@@ -2395,12 +2404,12 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void seekNativePlaylist(PluginCall call) {
         try {
-            if (NoorMediaSessionService.isServiceRunning()) {
+            Double secVal = call.getDouble("positionSec", 0.0);
+            int posMs = secVal != null ? (int) Math.max(0L, Math.round(secVal * 1000.0)) : 0;
+            if (!NoorMediaSessionService.requestSeekImmediately(posMs) && NoorMediaSessionService.isServiceRunning()) {
                 Context ctx = getContext();
                 Intent svc = new Intent(ctx, NoorMediaSessionService.class);
                 svc.setAction(NoorMediaSessionService.ACTION_SEEK);
-                Double secVal = call.getDouble("positionSec", 0.0);
-                int posMs = secVal != null ? (int) Math.max(0L, Math.round(secVal * 1000.0)) : 0;
                 svc.putExtra("positionMs", posMs);
                 ctx.startService(svc);
             }
@@ -2413,12 +2422,13 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void setNativePlaylistRate(PluginCall call) {
         try {
-            if (NoorMediaSessionService.isServiceRunning()) {
+            Double rateVal = call.getDouble("playbackRate", 1.0);
+            float rateF = rateVal != null ? rateVal.floatValue() : 1.0f;
+            if (!NoorMediaSessionService.requestRateImmediately(rateF) && NoorMediaSessionService.isServiceRunning()) {
                 Context ctx = getContext();
                 Intent svc = new Intent(ctx, NoorMediaSessionService.class);
                 svc.setAction(NoorMediaSessionService.ACTION_SET_RATE);
-                Double rateVal = call.getDouble("playbackRate", 1.0);
-                svc.putExtra("playbackRate", rateVal != null ? rateVal.floatValue() : 1.0f);
+                svc.putExtra("playbackRate", rateF);
                 ctx.startService(svc);
             }
             call.resolve();
@@ -2430,7 +2440,8 @@ public class NoorAlarmPlugin extends Plugin {
     @PluginMethod
     public void stopNativePlaylist(PluginCall call) {
         try {
-            if (NoorMediaSessionService.isServiceRunning()) {
+            boolean handledDirectly = NoorMediaSessionService.cancelPlaybackImmediately(false);
+            if (!handledDirectly && NoorMediaSessionService.isServiceRunning()) {
                 Context ctx = getContext();
                 Intent svc = new Intent(ctx, NoorMediaSessionService.class);
                 svc.setAction(NoorMediaSessionService.ACTION_STOP);
@@ -2446,6 +2457,7 @@ public class NoorAlarmPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        NoorMediaSessionService.setDirectEventListener(null);
         compassMainHandler.post(this::stopCompassInternal);
         if (playlistEventReceiver != null) {
             try {
