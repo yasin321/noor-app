@@ -111,8 +111,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_MODE: ${{ github.event.inputs.build_mode }}
         run: |
-          VERSION_CODE=$((360 + ${{ github.run_number }}))
-          VERSION_NAME="3.0.${{ github.run_number }}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          VERSION_CODE=$((40000 + ${{ github.run_number }}))
+          VERSION_NAME="${PKG_VERSION}"
           VERSION_TAG="v${VERSION_NAME}"
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_MODE" = "store_release" ]; then
             BUILD_ALL_STORES="true"

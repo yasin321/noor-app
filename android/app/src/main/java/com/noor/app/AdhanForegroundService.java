@@ -61,7 +61,9 @@ public class AdhanForegroundService extends Service {
     }
 
     private void maybePostStickyArrivalReceipt() {
-        if (!arrivalReceiptPosted && !explicitStopRequested && isPrayerAdhanAlarm() && alarmArrivalEpochMs > 0L) {
+        // Post Lock-Screen prayer arrival receipt for EVERY prayer (Fajr, Dhuhr, Asr, Maghrib, Isha)
+        // whether the Adhan finished naturally OR was manually stopped by the user.
+        if (!arrivalReceiptPosted && isPrayerAdhanAlarm() && alarmArrivalEpochMs > 0L) {
             arrivalReceiptPosted = true;
             AdhanAlarmReceiver.postStickyPrayerArrivalReceipt(
                     this,

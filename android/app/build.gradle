@@ -1,7 +1,15 @@
 apply plugin: 'com.android.application'
 
-def appVersionCode = (project.hasProperty('versionCode') ? project.property('versionCode').toString().toInteger() : 360)
-def appVersionName = (project.hasProperty('versionName') ? project.property('versionName').toString() : "3.6.0")
+def pkgJsonFile = file("../../package.json")
+def pkgVersionName = "4.0.0"
+if (pkgJsonFile.exists()) {
+    def pkgParsed = new groovy.json.JsonSlurper().parseText(pkgJsonFile.getText('UTF-8'))
+    if (pkgParsed?.version) {
+        pkgVersionName = pkgParsed.version.toString()
+    }
+}
+def appVersionCode = (project.hasProperty('versionCode') ? project.property('versionCode').toString().toInteger() : 40000)
+def appVersionName = (project.hasProperty('versionName') ? project.property('versionName').toString() : pkgVersionName)
 
 android {
     namespace = "com.noor.app"

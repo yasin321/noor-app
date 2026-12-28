@@ -705,6 +705,10 @@ public class NoorAlarmPlugin extends Plugin {
         if (call.getString("asr") != null) ed.putString("asr", call.getString("asr"));
         if (call.getString("maghrib") != null) ed.putString("maghrib", call.getString("maghrib"));
         if (call.getString("isha") != null) ed.putString("isha", call.getString("isha"));
+        Boolean showAsrOpt = call.getBoolean("showAsrPrayer");
+        if (showAsrOpt != null) ed.putBoolean("show_asr_prayer", showAsrOpt);
+        Boolean showIshaOpt = call.getBoolean("showIshaPrayer");
+        if (showIshaOpt != null) ed.putBoolean("show_isha_prayer", showIshaOpt);
         if (call.getString("midnight") != null) ed.putString("midnight", call.getString("midnight"));
         if (call.getString("lang") != null) ed.putString("lang", call.getString("lang"));
         ed.commit();

@@ -4,7 +4,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { useI18n } from '@/i18n';
 import { useBackHandler } from '@/lib/backNavigation';
 
-export const APP_WHATS_NEW_VERSION = '3.0.300';
+export const APP_WHATS_NEW_VERSION = '4.0.0';
 export const WHATS_NEW_SEEN_KEY = 'noor_last_seen_app_version_v1';
 const TUTORIAL_SEEN_KEY = 'noor_tutorial_seen_v1';
 

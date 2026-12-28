@@ -350,7 +350,7 @@ export function FaslNoorHomeStrip({
               <h3 className="text-[13.5px] font-black text-white mt-0.5 leading-snug">
                 {horizonHeadline}
               </h3>
-              <p className="text-[11px] mt-0.5 truncate" style={{ color: 'rgba(167, 243, 208, 0.85)' }}>
+              <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: 'rgba(167, 243, 208, 0.85)' }}>
                 {horizonSubline}
               </p>
             </div>
