@@ -140,6 +140,6 @@ describe('PR #26 Triple-Checked Release Gate: 7-Day Exact Adhan, Pre/Post City F
     expect(napJava).toContain('isSystemLocationEnabled');
     expect(tutTsx).toContain('دعای ماه رجب ۳۰ دقیقه بعد از مغرب');
     expect(wnTsx).toContain('دعای ماه رجب (۳۰ دقیقه پس از اذان مغرب)');
-    expect(APP_WHATS_NEW_VERSION).toBe('3.0.300');
+    expect(APP_WHATS_NEW_VERSION).toBe('4.0.0');
   });
 });

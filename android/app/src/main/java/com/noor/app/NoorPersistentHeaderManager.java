@@ -408,19 +408,48 @@ public final class NoorPersistentHeaderManager {
                 mins[i] = parseTimeToMinutes(cleanEn);
             }
 
+            // 7-slot countdown timeline (includes Asr & Isha when enabled) so header matches Home screen 100%
+            boolean showAsr = prefs.getBoolean("show_asr_prayer", true);
+            boolean showIsha = prefs.getBoolean("show_isha_prayer", true);
+            String asrClean = normalizeDigitsToEn(prefs.getString("asr", "")).trim();
+            String ishaClean = normalizeDigitsToEn(prefs.getString("isha", "")).trim();
+            int asrMin = showAsr ? parseTimeToMinutes(asrClean) : -1;
+            int ishaMin = showIsha ? parseTimeToMinutes(ishaClean) : -1;
+
+            int[] tlMins = new int[] { mins[0], mins[1], mins[2], asrMin, mins[3], ishaMin, mins[4] };
+            String[] tlDisplay = new String[] {
+                displayTimes[0],
+                displayTimes[1],
+                displayTimes[2],
+                isFa ? NoorNativeStrings.toPersianDigits(asrClean) : asrClean,
+                displayTimes[3],
+                isFa ? NoorNativeStrings.toPersianDigits(ishaClean) : ishaClean,
+                displayTimes[4]
+            };
+            boolean[] tlIsAdhan = new boolean[] { true, false, true, true, true, true, false };
+            int[] tlGridIdx = new int[] { 0, 1, 2, -1, 3, -1, 4 };
+            String[] tlFullLabels = isFa
+                ? new String[] { "اذان صبح", "طلوع آفتاب", "اذان ظهر", "اذان عصر", "اذان مغرب", "اذان عشاء", "نیمه‌شب شرعی" }
+                : (isEs
+                    ? new String[] { "Fajr", "Alba", "Dhuhr", "Asr", "Magrib", "Isha", "Medianoche" }
+                    : new String[] { "Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha", "Midnight" });
+            String[] tlCompactLabels = isFa
+                ? new String[] { "اذان صبح", "طلوع", "اذان ظهر", "اذان عصر", "اذان مغرب", "اذان عشاء", "نیمه‌شب" }
+                : tlFullLabels;
+
             boolean inArrivalWindow = false;
-            int activeIdx = -1;
+            int activeTlIdx = -1;
             long nextEventMillis = -1L;
             long nextRefreshAt = -1L;
 
-            for (int i = 0; i < 5; i++) {
-                if (!isMainAdhanSlot(i) || mins[i] < 0) continue;
+            for (int i = 0; i < tlMins.length; i++) {
+                if (!tlIsAdhan[i] || tlMins[i] < 0) continue;
                 for (int dayOffset = -1; dayOffset <= 0; dayOffset++) {
-                    long slotMs = makeSlotMillis(cal, dayOffset, mins[i]);
+                    long slotMs = makeSlotMillis(cal, dayOffset, tlMins[i]);
                     long elapsed = nowMs - slotMs;
                     if (elapsed >= 0L && elapsed < ADHAN_ARRIVAL_WINDOW_MS) {
                         inArrivalWindow = true;
-                        activeIdx = i;
+                        activeTlIdx = i;
                         nextRefreshAt = slotMs + ADHAN_ARRIVAL_WINDOW_MS + 1000L;
                         break;
                     }
@@ -431,10 +460,10 @@ public final class NoorPersistentHeaderManager {
             if (!inArrivalWindow) {
                 long bestMillis = Long.MAX_VALUE;
                 int bestIdx = -1;
-                for (int i = 0; i < 5; i++) {
-                    if (mins[i] < 0) continue;
+                for (int i = 0; i < tlMins.length; i++) {
+                    if (tlMins[i] < 0) continue;
                     for (int dayOffset = 0; dayOffset <= 1; dayOffset++) {
-                        long slotMs = makeSlotMillis(cal, dayOffset, mins[i]);
+                        long slotMs = makeSlotMillis(cal, dayOffset, tlMins[i]);
                         if (slotMs > nowMs && slotMs < bestMillis) {
                             bestMillis = slotMs;
                             bestIdx = i;
@@ -442,11 +471,13 @@ public final class NoorPersistentHeaderManager {
                     }
                 }
                 if (bestIdx >= 0) {
-                    activeIdx = bestIdx;
+                    activeTlIdx = bestIdx;
                     nextEventMillis = bestMillis;
                     nextRefreshAt = bestMillis + 1500L;
                 }
             }
+
+            int activeIdx = (activeTlIdx >= 0) ? tlGridIdx[activeTlIdx] : -1;
 
             Calendar midnightCal = (Calendar) cal.clone();
             midnightCal.add(Calendar.DAY_OF_MONTH, 1);
@@ -459,8 +490,6 @@ public final class NoorPersistentHeaderManager {
                 nextRefreshAt = midnightRefreshMs;
             }
 
-            String[] fullLabels = isFa ? LABELS_FA_FULL : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
-            String[] compactLabels = isFa ? LABELS_FA_COMPACT : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
             String[] shortLabels = isFa ? LABELS_FA_SHORT : (isEs ? LABELS_ES_FULL : LABELS_EN_FULL);
 
             String cityPlain = prefs.getString("city_plain", "").trim();
@@ -486,22 +515,22 @@ public final class NoorPersistentHeaderManager {
 
             String nextLabelPrefix = inArrivalWindow
                 ? NoorNativeStrings.pick(context, "✨ وقت رسید", "✨ Time Now", "✨ Es hora")
-                : (isRamadanNow && activeIdx == 3
+                : (isRamadanNow && activeTlIdx == 4
                     ? NoorNativeStrings.pick(context, "🌙 تا اذان افطار", "🌙 Until Iftar", "🌙 Hasta Iftar")
-                    : (isRamadanNow && activeIdx == 0
+                    : (isRamadanNow && activeTlIdx == 0
                         ? NoorNativeStrings.pick(context, "🌙 تا اذان سحر", "🌙 Until Suhoor", "🌙 Hasta Fajr")
                         : NoorNativeStrings.pick(context, "تا وقت بعدی", "Next Prayer", "Próxima oración")));
 
-            String nextPrayerMain = (activeIdx >= 0)
-                ? (fullLabels[activeIdx] + " · " + displayTimes[activeIdx])
+            String nextPrayerMain = (activeTlIdx >= 0)
+                ? (tlFullLabels[activeTlIdx] + " · " + tlDisplay[activeTlIdx])
                 : NoorNativeStrings.appTitle(context);
 
-            String collapsedTitle = (activeIdx >= 0)
+            String collapsedTitle = (activeTlIdx >= 0)
                 ? (inArrivalWindow
-                    ? ("✨ " + compactLabels[activeIdx] + " · " + displayTimes[activeIdx])
-                    : (isRamadanNow && activeIdx == 3
-                        ? (NoorNativeStrings.pick(context, "افطار · ", "Iftar · ", "Iftar · ") + displayTimes[activeIdx])
-                        : (compactLabels[activeIdx] + " · " + displayTimes[activeIdx])))
+                    ? ("✨ " + tlCompactLabels[activeTlIdx] + " · " + tlDisplay[activeTlIdx])
+                    : (isRamadanNow && activeTlIdx == 4
+                        ? (NoorNativeStrings.pick(context, "افطار · ", "Iftar · ", "Iftar · ") + tlDisplay[activeTlIdx])
+                        : (tlCompactLabels[activeTlIdx] + " · " + tlDisplay[activeTlIdx])))
                 : NoorNativeStrings.appTitle(context);
 
             String collapsedSubtitle = (isRamadanNow && showHijriBadge)

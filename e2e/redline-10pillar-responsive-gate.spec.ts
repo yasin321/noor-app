@@ -7,7 +7,7 @@ test.describe('10-Pillar Constitutional E2E Gate (SSOT Pre-Post + Multi-Size Res
 
     await page.addInitScript(() => {
       localStorage.setItem('noor_tutorial_seen_v1', '1');
-      localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
+      localStorage.setItem('noor_last_seen_app_version_v1', '4.0.0');
       localStorage.setItem(
         'noor_home_modules_visibility_v1',
         JSON.stringify({
@@ -64,7 +64,7 @@ test.describe('10-Pillar Constitutional E2E Gate (SSOT Pre-Post + Multi-Size Res
 
     await page.addInitScript(() => {
       localStorage.setItem('noor_tutorial_seen_v1', '1');
-      localStorage.setItem('noor_last_seen_app_version_v1', '3.0.300');
+      localStorage.setItem('noor_last_seen_app_version_v1', '4.0.0');
     });
 
     const viewports = [

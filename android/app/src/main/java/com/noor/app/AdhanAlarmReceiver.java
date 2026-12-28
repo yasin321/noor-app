@@ -157,6 +157,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(smallIcon)
+                    .setSubText(NoorNativeStrings.appTitle(context))
                     .setContentTitle(safeTitle)
                     .setContentText(safeBody)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
@@ -222,6 +223,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(smallIcon)
+                    .setSubText(NoorNativeStrings.appTitle(context))
                     .setContentTitle(safeTitle)
                     .setContentText(safeBody)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
@@ -272,6 +274,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(smallIcon)
+                    .setSubText(NoorNativeStrings.appTitle(context))
                     .setContentTitle(safeTitle)
                     .setContentText(safeBody)
                     .setStyle(new NotificationCompat.BigTextStyle()

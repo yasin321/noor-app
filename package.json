@@ -1,9 +1,10 @@
 {
   "name": "noor-app",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
+    "version:smart": "node scripts/smart-version.mjs",
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",

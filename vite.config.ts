@@ -1,6 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
+
+const pkgJson = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+if (!process.env.VITE_APP_VERSION_NAME && pkgJson?.version) {
+  process.env.VITE_APP_VERSION_NAME = `v${pkgJson.version}`;
+}
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
