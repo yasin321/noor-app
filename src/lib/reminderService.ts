@@ -885,6 +885,7 @@ export async function syncFaslNoorNativeAlarms(globalNotifEnabled = true): Promi
               body: item.body,
               soundType: item.soundType,
               adhanId: item.adhanId,
+              audioUrl: item.audioUrl || undefined,
               durationSeconds: item.durationSeconds,
               fadeOutEnabled: false,
               volumePercent: item.volumePercent,

@@ -1059,6 +1059,9 @@ public class NoorAlarmPlugin extends Plugin {
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36");
                 conn.setRequestProperty("Accept", "*/*");
                 conn.setRequestProperty("Accept-Encoding", "identity");
+                if (currentUrl.contains("shafaqna.com")) {
+                    conn.setRequestProperty("Referer", "https://fa.shafaqna.com/");
+                }
                 conn.connect();
                 int code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_MOVED_PERM
