@@ -477,7 +477,14 @@ public class AdhanForegroundService extends Service {
                 if (!loaded && audioUrl != null && (audioUrl.startsWith("http://") || audioUrl.startsWith("https://"))) {
                     try {
                         String remoteUrl = audioUrl.trim();
-                        mp.setDataSource(remoteUrl);
+                        if (remoteUrl.contains("shafaqna.com")) {
+                            java.util.Map<String, String> reqHeaders = new java.util.HashMap<>();
+                            reqHeaders.put("Referer", "https://fa.shafaqna.com/");
+                            reqHeaders.put("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36");
+                            mp.setDataSource(this, Uri.parse(remoteUrl), reqHeaders);
+                        } else {
+                            mp.setDataSource(remoteUrl);
+                        }
                         loaded = true;
                         usingRemoteStream = true;
                         cacheRemoteAudioInBackground(adhanId, remoteUrl);

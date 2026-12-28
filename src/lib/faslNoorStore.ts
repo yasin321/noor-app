@@ -6,6 +6,7 @@ import {
   getRamadanDailyDua,
 } from '@/data/shiaIranCalendarData';
 import { toFaDigits } from '@/lib/jalali';
+import { DUA_SAHAR_AUDIO_ASSET_ID, DUA_SAHAR_AUDIO_URL } from '@/lib/ramadanDuaAudioVault';
 
 export const FASL_NOOR_CONFIG_KEY = 'noor_fasl_noor_config_v1';
 export const FASL_NOOR_CHANGED_EVENT = 'noor-fasl-noor-changed';
@@ -15,6 +16,7 @@ export type FaslPrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export type FaslDelayMinutes = 10 | 15 | 20 | 30 | 45;
 export type FaslDeliveryMode = 'audio_and_text' | 'silent_notif';
 export type SuhoorOffsetMinutes = 30 | 45 | 60 | 90;
+export type SuhoorAudioChoice = 'dua_sahar' | 'munajat_sahar';
 
 export const SUHOOR_OFFSET_OPTIONS: SuhoorOffsetMinutes[] = [30, 45, 60, 90];
 export const SUHOOR_ALARM_ID_START = 88150;
@@ -35,6 +37,7 @@ export interface FaslMonthConfig {
   suhoorEnabled?: boolean;
   suhoorMinutesBeforeFajr?: SuhoorOffsetMinutes;
   suhoorDeliveryMode?: FaslDeliveryMode;
+  suhoorAudioChoice?: SuhoorAudioChoice;
   suhoorImsakReminder?: boolean;
 }
 
@@ -82,6 +85,7 @@ export function getDefaultFaslNoorConfig(): FaslNoorConfig {
       suhoorEnabled: true,
       suhoorMinutesBeforeFajr: 45,
       suhoorDeliveryMode: 'audio_and_text',
+      suhoorAudioChoice: 'dua_sahar',
       suhoorImsakReminder: true,
     },
   };
@@ -118,6 +122,12 @@ function sanitizeMonthConfig(raw: Partial<FaslMonthConfig> | undefined, def: Fas
         : raw.suhoorDeliveryMode === 'audio_and_text'
         ? 'audio_and_text'
         : def.suhoorDeliveryMode,
+    suhoorAudioChoice:
+      raw.suhoorAudioChoice === 'munajat_sahar'
+        ? 'munajat_sahar'
+        : raw.suhoorAudioChoice === 'dua_sahar'
+        ? 'dua_sahar'
+        : def.suhoorAudioChoice,
     suhoorImsakReminder:
       raw.suhoorImsakReminder !== undefined ? Boolean(raw.suhoorImsakReminder) : def.suhoorImsakReminder,
   };
@@ -184,6 +194,7 @@ export interface FaslScheduledOccurrence {
   body: string;
   soundType: 'surah_chant' | 'silent';
   adhanId: string;
+  audioUrl?: string;
   durationSeconds: number;
   volumePercent: number;
 }
@@ -250,7 +261,8 @@ export function buildFaslNoorScheduledOccurrences(
         title: `🌙 ${dua.titleFa}`,
         body: fullNotificationBody,
         soundType: mCfg.deliveryMode === 'silent_notif' || !dua.audioTrackId ? 'silent' : 'surah_chant',
-        adhanId: dua.audioTrackId || 'silent',
+        adhanId: mCfg.deliveryMode === 'silent_notif' || !dua.audioTrackId ? 'silent' : dua.audioTrackId,
+        audioUrl: mCfg.deliveryMode === 'silent_notif' ? '' : (dua.audioUrl || ''),
         durationSeconds: 0,
         volumePercent: mCfg.deliveryMode === 'silent_notif' || !dua.audioTrackId ? 0 : 95,
       });
@@ -322,6 +334,7 @@ export function buildRamadanSuhoorOccurrences(
   let nextId = SUHOOR_ALARM_ID_START;
   const offsetMin = config.ramadan.suhoorMinutesBeforeFajr ?? 45;
   const delivery = config.ramadan.suhoorDeliveryMode ?? 'audio_and_text';
+  const suhoorChoice = config.ramadan.suhoorAudioChoice ?? 'dua_sahar';
 
   for (let dayOff = 0; dayOff < daysAhead; dayOff++) {
     const dayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOff, 12, 0, 0);
@@ -347,7 +360,16 @@ export function buildRamadanSuhoorOccurrences(
             title: `🌙 بیدارباش سحرگاه · روز ${toFaDigits(hp.hd)} رمضان`,
             body: `${toFaDigits(offsetMin)} دقیقه تا اذان صبح — وقت سحری و دعای سحر: ${DUA_SAHAR_PREVIEW.arabic}`,
             soundType: delivery === 'silent_notif' ? 'silent' : 'surah_chant',
-            adhanId: delivery === 'silent_notif' ? 'silent' : 'munajat_sahar',
+            adhanId:
+              delivery === 'silent_notif'
+                ? 'silent'
+                : suhoorChoice === 'munajat_sahar'
+                ? 'munajat_sahar'
+                : DUA_SAHAR_AUDIO_ASSET_ID,
+            audioUrl:
+              delivery === 'silent_notif' || suhoorChoice === 'munajat_sahar'
+                ? ''
+                : DUA_SAHAR_AUDIO_URL,
             durationSeconds: 0,
             volumePercent: delivery === 'silent_notif' ? 0 : 95,
           });

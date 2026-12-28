@@ -1,3 +1,4 @@
+import { getRamadanDailyDuaAssetId, getRamadanDailyDuaAudioUrl } from '@/lib/ramadanDuaAudioVault';
 import { getJalaliParts, toFaDigits } from '@/lib/jalali';
 import { getHijriOffsetDays, getHijriParts } from '@/lib/hijriCalendar';
 
@@ -245,8 +246,8 @@ export function getRamadanDailyDua(day: number): DailyDuaEntry {
     subtitleFa: 'متن کامل عربی و ترجمه فارسی · قابل پخش خودکار بعد از اذان',
     arabic: found.arabic,
     persian: found.persian,
-    audioTrackId: '',
-    audioUrl: '',
+    audioTrackId: getRamadanDailyDuaAssetId(safeDay),
+    audioUrl: getRamadanDailyDuaAudioUrl(safeDay),
     badgeFa: `🌙 روز ${toFaDigits(safeDay)} رمضان`,
   };
 }

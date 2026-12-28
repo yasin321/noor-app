@@ -310,6 +310,17 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
     const hijri = getHijriParts(new Date(), hijriOffsetDays);
     const hijriText = lang === 'fa' ? hijri.formattedFa : lang === 'es' ? hijri.formattedEs : hijri.formattedEn;
 
+    let showAsrPrayer = true;
+    let showIshaPrayer = true;
+    try {
+      const rawVis = localStorage.getItem('noor_home_modules_visibility_v1');
+      if (rawVis) {
+        const parsedVis = JSON.parse(rawVis) as Record<string, unknown>;
+        if (parsedVis.showAsrPrayer === false) showAsrPrayer = false;
+        if (parsedVis.showIshaPrayer === false) showIshaPrayer = false;
+      }
+    } catch {}
+
     await (NoorAlarm.configurePersistentHeaderNotification as ((opts: Record<string, unknown>) => Promise<void>) | undefined)?.({
       enabled,
       showWeather,
@@ -331,6 +342,8 @@ export async function syncPersistentHeaderNotificationFromStorage(overrides?: {
       maghrib: times.maghrib || '',
       isha: times.isha || '',
       midnight: times.midnight || '',
+      showAsrPrayer,
+      showIshaPrayer,
     });
   } catch {}
 }
