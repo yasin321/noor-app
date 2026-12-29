@@ -58,28 +58,44 @@ export const PRE_ADHAN_TRACKS: TrackOption[] = [
     audioAdhanId: 'nadali_alifani',
   },
   {
-    id: 'munajat_sahar',
-    titleFa: 'مناجات سحرگاهی',
-    subtitleFa: 'گروه بین‌المللی تواشیح',
-    durationFa: '۳:۱۰',
-    audioFile: '/adhans/chant_aqim.mp3',
-    audioAdhanId: 'chant_aqim',
+    id: 'pre_madh_ali_farooq',
+    titleFa: 'مدح امیرالمؤمنین (ع) — هوالفاروق و الاعظم',
+    subtitleFa: 'مداحی و شور حماسی · ویژه اعیاد (فیلتر خودکار در عزا)',
+    durationFa: '۰:۲۲',
+    audioFile: 'https://github.com/yasin321/noor-app/releases/download/media-vault-v4/pre_madh_ali_farooq.mp3',
+    audioAdhanId: 'pre_madh_ali_farooq',
   },
   {
-    id: 'salawat_reza',
-    titleFa: 'صلوات خاصه امام رضا (ع)',
-    subtitleFa: 'گروه همخوانی آستان قدس رضوی',
-    durationFa: '۲:۱۵',
-    audioFile: '/adhans/chant_salawat.mp3',
-    audioAdhanId: 'chant_salawat',
+    id: 'pre_madh_ali_heydar',
+    titleFa: 'مدح امیرالمؤمنین (ع) — علی عالی، علی حیدر',
+    subtitleFa: 'مداحی حماسی · ویژه اعیاد (فیلتر خودکار در عزا)',
+    durationFa: '۰:۳۵',
+    audioFile: 'https://github.com/yasin321/noor-app/releases/download/media-vault-v4/pre_madh_ali_heydar.mp3',
+    audioAdhanId: 'pre_madh_ali_heydar',
   },
   {
-    id: 'tasbihat_pre',
-    titleFa: 'تسبیحات آرامش',
-    subtitleFa: 'مناجات پیش از اذان',
-    durationFa: '۱:۵۸',
-    audioFile: '/adhans/chant_tasbihat.mp3',
-    audioAdhanId: 'chant_tasbihat',
+    id: 'pre_madh_abbas_bavafa',
+    titleFa: 'مدح حضرت ابوالفضل العباس (ع) — شه باوفا',
+    subtitleFa: 'مداحی حماسی · ویژه اعیاد (فیلتر خودکار در عزا)',
+    durationFa: '۰:۳۱',
+    audioFile: 'https://github.com/yasin321/noor-app/releases/download/media-vault-v4/pre_madh_abbas_bavafa.mp3',
+    audioAdhanId: 'pre_madh_abbas_bavafa',
+  },
+  {
+    id: 'pre_quran_ali_imran_1_2',
+    titleFa: 'تلاوت مجلسی سوره آل عمران (آیات ۱ و ۲)',
+    subtitleFa: 'تلاوت مجلسی پیش از اذان · دانلود آفلاین',
+    durationFa: '۰:۴۲',
+    audioFile: 'https://github.com/yasin321/noor-app/releases/download/media-vault-v4/pre_quran_ali_imran_1_2.mp3',
+    audioAdhanId: 'pre_quran_ali_imran_1_2',
+  },
+  {
+    id: 'pre_quran_qiyamah_36_38',
+    titleFa: 'تلاوت مجلسی سوره قیامت (آیات ۳۶ تا ۳۸)',
+    subtitleFa: 'تلاوت مجلسی پیش از اذان · دانلود آفلاین',
+    durationFa: '۰:۳۴',
+    audioFile: 'https://github.com/yasin321/noor-app/releases/download/media-vault-v4/pre_quran_qiyamah_36_38.mp3',
+    audioAdhanId: 'pre_quran_qiyamah_36_38',
   },
   {
     id: 'chant_rabbana_salli',
@@ -408,7 +424,7 @@ export const DEFAULT_CONFIG: AllPrayersTawashihMap = {
     after: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'surah_yasin', speed: 1.0 },
   },
   asr: {
-    before: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'salawat_reza', speed: 1.0 },
+    before: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'post_quran_duha_1_5', speed: 1.0 },
     after: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'ayat_kursi', speed: 1.0 },
   },
   maghrib: {
@@ -416,7 +432,7 @@ export const DEFAULT_CONFIG: AllPrayersTawashihMap = {
     after: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'surah_rahman', speed: 1.0 },
   },
   isha: {
-    before: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'munajat_sahar', speed: 1.0 },
+    before: { enabled: false, minutesOffset: 10, mode: 'audio', trackId: 'post_quran_hijr_97_99', speed: 1.0 },
     after: { enabled: false, minutesOffset: 15, mode: 'audio', trackId: 'surah_mulk', speed: 1.0 },
   },
 };
@@ -451,9 +467,7 @@ export function normalizeTrackId(id: string, isAfter: boolean): string {
   } else {
     if (s.includes('rab')) return 'rabbana_shajarian';
     if (s.includes('nad')) return 'nadali_alifani';
-    if (s.includes('salawat')) return 'salawat_reza';
-    if (s.includes('tasbih') || s.includes('istighfar')) return 'tasbihat_pre';
-    if (s.includes('aqim') || s.includes('sahar') || s.includes('munajat')) return 'munajat_sahar';
+    // Legacy removed tracks (salawat_reza, tasbihat_pre, munajat_sahar) cleanly fall back to bundled default
     return PRE_ADHAN_TRACKS[0].id;
   }
 }
