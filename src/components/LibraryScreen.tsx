@@ -268,8 +268,8 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
             </span>
           </div>
 
-          <p className="quran-mushaf-text text-app text-2xl font-bold leading-[2.2] text-center py-2">
-            {selected.arabic.replace(/ \(عج\)/g, '\u00A0(عج)')}
+          <p className="quran-mushaf-text text-app text-xl sm:text-2xl font-bold leading-[2.2] text-center py-2 whitespace-pre-line">
+            {selected.arabic.replace(/ \(عج\)/g, '\u00A0(عج)').replace(/\s*۝\s*/g, '\n')}
           </p>
           <p className="text-app/90 text-sm leading-relaxed text-center font-medium">
             {selected.translation}
@@ -1161,34 +1161,32 @@ export function LibraryScreen({ onNavigate }: { onNavigate?: (t: Tab) => void })
                 className="w-full rounded-2xl border p-4 text-right transition-transform active:scale-[0.99] cursor-pointer"
                 style={{ background: theme.surface, borderColor: theme.border }}
               >
-                <div className="flex items-start justify-between gap-2.5 mb-2">
-                  <p className="quran-mushaf-text text-app font-bold text-lg leading-[2.05] flex-1 min-w-0">
-                    {d.arabic}
-                  </p>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      aria-label="افزودن به محبوب‌ها"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFavIds(toggleFavoriteDhikr(d.id));
-                      }}
-                      className="w-8 h-8 rounded-xl border flex items-center justify-center active:scale-95"
-                      style={{
-                        borderColor: isFav ? '#f43f5e' : theme.border,
-                        background: isFav ? 'rgba(244,63,94,0.14)' : 'transparent',
-                      }}
-                    >
-                      <Heart size={14} color={isFav ? '#fb7185' : theme.textMuted} fill={isFav ? '#fb7185' : 'none'} />
-                    </button>
-                    <span
-                      className="text-[10px] font-bold px-2.5 py-1 rounded-xl"
-                      style={{ background: 'color-mix(in srgb, ' + theme.primary + ' 12%, transparent)', color: theme.primary }}
-                    >
-                      {dhikrCategories[d.category]}
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span
+                    className="text-[10.5px] font-bold px-2.5 py-1 rounded-xl"
+                    style={{ background: 'color-mix(in srgb, ' + theme.primary + ' 12%, transparent)', color: theme.primary }}
+                  >
+                    {dhikrCategories[d.category]}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="افزودن به محبوب‌ها"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFavIds(toggleFavoriteDhikr(d.id));
+                    }}
+                    className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 active:scale-95"
+                    style={{
+                      borderColor: isFav ? '#f43f5e' : theme.border,
+                      background: isFav ? 'rgba(244,63,94,0.14)' : 'transparent',
+                    }}
+                  >
+                    <Heart size={14} color={isFav ? '#fb7185' : theme.textMuted} fill={isFav ? '#fb7185' : 'none'} />
+                  </button>
                 </div>
+                <p className="quran-mushaf-text text-app font-bold text-lg leading-[2.1] whitespace-pre-line mb-2">
+                  {d.arabic.replace(/\s*۝\s*/g, '\n')}
+                </p>
                 <p className="text-muted text-xs leading-relaxed">{d.translation}</p>
                 <div
                   className="flex items-center justify-between gap-2 mt-3 pt-2.5"

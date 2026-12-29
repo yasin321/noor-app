@@ -148,6 +148,16 @@ export const OFFLINE_PLAYLIST_TRACKS: OfflineAudioTrackItem[] = [
     kind: 'dua',
     isBundledOffline: false,
   },
+  {
+    id: 1010,
+    adhanId: 'dua_noor_fatima',
+    titleFa: 'دعای نور حضرت فاطمه زهرا (س)',
+    subtitleFa: 'مفاتیح‌الجنان · شفا و آرامش قلب',
+    audioUrl: 'https://fa.shafaqna.com/media/2025/11/%D9%86%D9%88%D8%B1.mp3',
+    durationSec: 85,
+    kind: 'dua',
+    isBundledOffline: false,
+  },
 ];
 
 export const DUA_ID_TO_PLAYLIST_TRACK_ID: Record<string, number> = {
@@ -155,6 +165,7 @@ export const DUA_ID_TO_PLAYLIST_TRACK_ID: Record<string, number> = {
   dua_shaban_salawat: 1002,
   salawat_zarrab: 1003,
   hadith_kisa_khatm: 1009,
+  dua_noor_fatima: 1010,
 };
 
 const OFFLINE_TRACK_BY_ID = new Map<number, OfflineAudioTrackItem>(

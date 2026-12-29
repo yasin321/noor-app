@@ -300,10 +300,54 @@ export const POST_ADHAN_TRACKS: TrackOption[] = [
     audioFile: '/adhans/dua_shaban_salawat.mp3',
     audioAdhanId: 'dua_shaban_salawat',
   },
+  {
+    id: 'hadith_kisa_farahmand',
+    titleFa: 'حدیث شریف کساء (کامل)',
+    subtitleFa: 'استاد محسن فرهمند آزاد · برکت خانه و خانواده',
+    durationFa: 'دعای کامل',
+    audioFile: 'https://media.tebyan.net/old3/1400/07/hadith_360584.mp3',
+    audioAdhanId: 'hadith_kisa_farahmand',
+  },
+  {
+    id: 'dua_noor_fatima',
+    titleFa: 'دعای نور حضرت فاطمه زهرا (س) (کامل)',
+    subtitleFa: 'مفاتیح‌الجنان · شفا و گشایش امور',
+    durationFa: 'دعای کامل',
+    audioFile: 'https://fa.shafaqna.com/media/2025/11/%D9%86%D9%88%D8%B1.mp3',
+    audioAdhanId: 'dua_noor_fatima',
+  },
 ];
+/**
+ * Domain rule: Short/majlesi recitations, partial ayah clips & declamations belong strictly
+ * to Pre-Adhan. Post-Adhan exclusively hosts complete Surahs and complete Duas.
+ */
+export function isShortRecitationOrExcerptOta(m: {
+  title_fa?: string | null;
+  subtitle_fa?: string | null;
+  reciter_fa?: string | null;
+  duration_fa?: string | null;
+}): boolean {
+  const title = String(m.title_fa || '').trim();
+  const sub = String(m.subtitle_fa || m.reciter_fa || '').trim();
+  const combined = title + ' ' + sub;
+  if (/(?:\(کامل\)|سوره کامل|دعای کامل|حدیث.*کسا|دعای نور)/.test(combined)) {
+    return false;
+  }
+  if (/(?:تلاوت مجلسی|تلاوت آیه|تلاوت همنوایی|تلاوت آرام|آیه\s|آیات\s|دکلمه|کوتاه|همنوایی|مناجات حضرت)/.test(combined)) {
+    return true;
+  }
+  return false;
+}
+
 export function getEffectivePreAdhanTracks(): TrackOption[] {
   const remotePre: TrackOption[] = getCachedOtaMediaCatalog()
-    .filter((m) => (m.category === 'pre_adhan' || m.category === 'dua') && Boolean(m.audio_url))
+    .filter(
+      (m) =>
+        Boolean(m.audio_url) &&
+        (m.category === 'pre_adhan' ||
+          m.category === 'dua' ||
+          ((m.category === 'post_adhan' || m.category === 'surah') && isShortRecitationOrExcerptOta(m)))
+    )
     .map((m) => ({
       id: m.id,
       titleFa: '✨ ' + m.title_fa,
@@ -318,7 +362,12 @@ export function getEffectivePreAdhanTracks(): TrackOption[] {
 
 export function getEffectivePostAdhanTracks(): TrackOption[] {
   const remotePost: TrackOption[] = getCachedOtaMediaCatalog()
-    .filter((m) => (m.category === 'post_adhan' || m.category === 'surah') && Boolean(m.audio_url))
+    .filter(
+      (m) =>
+        (m.category === 'post_adhan' || m.category === 'surah') &&
+        Boolean(m.audio_url) &&
+        !isShortRecitationOrExcerptOta(m)
+    )
     .map((m) => ({
       id: m.id,
       titleFa: '✨ ' + m.title_fa,
