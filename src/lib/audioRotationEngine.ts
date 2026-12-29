@@ -212,7 +212,12 @@ export function computeRotationStepIndex(
   }
 }
 
-const JOYOUS_ONLY_AUDIO_IDS = new Set<string>(['chant_rabbana_salli']);
+const JOYOUS_ONLY_AUDIO_IDS = new Set<string>([
+  'chant_rabbana_salli',
+  'pre_madh_ali_farooq',
+  'pre_madh_ali_heydar',
+  'pre_madh_abbas_bavafa',
+]);
 
 export function filterPoolForReligiousOccasion<T extends { id: string }>(
   pool: T[],
