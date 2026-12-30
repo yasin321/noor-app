@@ -24,7 +24,11 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.net.wifi.WifiManager;
 import android.os.PowerManager;
+import java.util.ArrayList;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.concurrent.ExecutorService;
@@ -63,7 +67,23 @@ public class NoorMediaSessionService extends Service {
     private MediaSession mediaSession = null;
     private AudioManager audioManager = null;
     private AudioFocusRequest focusRequest = null;
+    private static final class NativeQueueItem {
+        int trackIndex;
+        int repeatIndex;
+        int trackId;
+        String title;
+        String subtitle;
+        String audioUrl;
+        String assetId;
+        String fallbackUrl;
+    }
+
     private PowerManager.WakeLock wakeLock = null;
+    private WifiManager.WifiLock wifiLock = null;
+    private final ArrayList<NativeQueueItem> nativeQueue = new ArrayList<>();
+    private int nativeQueueCursor = 0;
+    private int nativeGapSeconds = 0;
+    private Runnable nativeGapRunnable = null;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService prepareExecutor = Executors.newCachedThreadPool();
     private final ExecutorService releaseExecutor = Executors.newCachedThreadPool();
@@ -81,8 +101,8 @@ public class NoorMediaSessionService extends Service {
     private int pendingSeekMs = 0;
     private int activePlayToken = 0;
     private boolean isPrepared = false;
-    private boolean isPlayingState = false;
-    private boolean isPausedState = false;
+    private volatile boolean isPlayingState = false;
+    private volatile boolean isPausedState = false;
     private boolean webKeepAliveMode = false;
     private boolean pausedByTransientFocus = false;
     private boolean noisyRegistered = false;
@@ -93,6 +113,11 @@ public class NoorMediaSessionService extends Service {
 
     public static boolean isServiceRunning() {
         return serviceRunning;
+    }
+
+    public static boolean isActivelyPlaying() {
+        NoorMediaSessionService inst = activeInstance;
+        return serviceRunning && inst != null && inst.isPlayingState && !inst.isPausedState;
     }
 
     public static boolean canResumeDirectly() {
@@ -326,6 +351,9 @@ public class NoorMediaSessionService extends Service {
         serviceRunning = true;
         isPlayingState = true;
         isPausedState = !playing;
+        cancelNativeGap();
+        nativeQueue.clear();
+        nativeQueueCursor = 0;
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         mainHandler.removeCallbacks(clockCheckRunnable);
@@ -434,6 +462,8 @@ public class NoorMediaSessionService extends Service {
             String audioUrl = intent.getStringExtra("audioUrl");
             String assetId = intent.getStringExtra("assetId");
             String fallbackUrl = intent.getStringExtra("fallbackUrl");
+            String queueJson = intent.getStringExtra("queueJson");
+            int gapSec = intent.getIntExtra("gapSeconds", 0);
             float rate = intent.getFloatExtra("playbackRate", 1.0f);
             int startPosMs = intent.getIntExtra("startPositionMs", 0);
             if (Float.isNaN(rate) || Float.isInfinite(rate)) rate = 1.0f;
@@ -450,6 +480,7 @@ public class NoorMediaSessionService extends Service {
 
             boolean startPaused = pendingPauseBeforeStart;
             pendingPauseBeforeStart = false;
+            loadNativeQueueFromJson(queueJson, gapSec);
             updateMetadata();
             startForegroundWithNotif(!startPaused);
             playSource(assetId, audioUrl);
@@ -659,16 +690,45 @@ public class NoorMediaSessionService extends Service {
         requestMediaAudioFocus();
         acquireWakeLock();
 
+        cancelNativeGap();
         final MediaPlayer mp = new MediaPlayer();
         player = mp;
         hasActivePlayer = true;
         appliedRate = 1.0f;
         applyPlayerAttributes(mp);
+        try {
+            mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+        } catch (Exception ignored) {}
 
         mp.setOnCompletionListener(p -> {
             if (webKeepAliveMode || player != mp || myGen != activeTrackGen) return;
             mainHandler.removeCallbacks(progressTickRunnable);
             mainHandler.removeCallbacks(clockCheckRunnable);
+            if (!nativeQueue.isEmpty()) {
+                if (nativeQueueCursor + 1 < nativeQueue.size()) {
+                    nativeQueueCursor += 1;
+                    final NativeQueueItem nextItem = nativeQueue.get(nativeQueueCursor);
+                    final long scheduledGen = activeTrackGen;
+                    if (nativeGapSeconds > 0) {
+                        cancelNativeGap();
+                        nativeGapRunnable = () -> {
+                            nativeGapRunnable = null;
+                            if (webKeepAliveMode || isPausedState || !isPlayingState || scheduledGen != activeTrackGen) return;
+                            startNativeQueueStep(nextItem);
+                        };
+                        mainHandler.postDelayed(nativeGapRunnable, nativeGapSeconds * 1000L);
+                    } else {
+                        startNativeQueueStep(nextItem);
+                    }
+                    return;
+                } else {
+                    nativeQueue.clear();
+                    nativeQueueCursor = 0;
+                    emitEvent("queue_finished", 0, 0, null, null);
+                    stopAndRelease(false);
+                    return;
+                }
+            }
             emitEvent("ended", 0, 0, null, null);
         });
 
@@ -822,6 +882,7 @@ public class NoorMediaSessionService extends Service {
     }
 
     private void pausePlayback(boolean silent) {
+        cancelNativeGap();
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(clockCheckRunnable);
         isPausedState = true;
@@ -896,6 +957,9 @@ public class NoorMediaSessionService extends Service {
 
     private void stopAndRelease(boolean notifyJs, int stopStartId) {
         activeTrackGen += 1L;
+        cancelNativeGap();
+        nativeQueue.clear();
+        nativeQueueCursor = 0;
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         mainHandler.removeCallbacks(clockCheckRunnable);
@@ -998,13 +1062,73 @@ public class NoorMediaSessionService extends Service {
         } catch (Exception ignored) {}
     }
 
+    private void cancelNativeGap() {
+        if (nativeGapRunnable != null) {
+            mainHandler.removeCallbacks(nativeGapRunnable);
+            nativeGapRunnable = null;
+        }
+    }
+
+    private void loadNativeQueueFromJson(String queueJson, int gapSec) {
+        cancelNativeGap();
+        nativeQueue.clear();
+        nativeQueueCursor = 0;
+        nativeGapSeconds = Math.max(0, Math.min(60, gapSec));
+        if (queueJson == null || queueJson.trim().isEmpty()) return;
+        try {
+            JSONArray arr = new JSONArray(queueJson);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                NativeQueueItem item = new NativeQueueItem();
+                item.trackIndex = o.optInt("trackIndex", 0);
+                item.repeatIndex = o.optInt("repeatIndex", 1);
+                item.trackId = o.optInt("trackId", 0);
+                item.title = o.optString("title", "");
+                item.subtitle = o.optString("subtitle", "");
+                item.audioUrl = o.optString("audioUrl", "");
+                item.assetId = o.optString("assetId", "");
+                item.fallbackUrl = o.optString("fallbackUrl", "");
+                nativeQueue.add(item);
+            }
+        } catch (Exception ignored) {
+            nativeQueue.clear();
+        }
+    }
+
+    private void startNativeQueueStep(NativeQueueItem item) {
+        if (webKeepAliveMode || item == null) return;
+        if (item.title != null && !item.title.isEmpty()) currentTitle = item.title;
+        if (item.subtitle != null && !item.subtitle.isEmpty()) currentSubtitle = item.subtitle;
+        currentAssetId = item.assetId != null ? item.assetId : "";
+        currentFallbackUrl = item.fallbackUrl != null ? item.fallbackUrl : "";
+        fallbackAttempted = false;
+        pendingSeekMs = 0;
+        updateMetadata();
+        startForegroundWithNotif(true);
+        emitEvent("queue_advanced", 0, 0, currentAssetId, item.trackIndex + ":" + item.repeatIndex + ":" + item.trackId);
+        playSource(currentAssetId, item.audioUrl);
+    }
+
     private void acquireWakeLock() {
         releaseWakeLock();
         try {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             if (pm != null) {
                 wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "noor:PlaylistMediaWakeLock");
-                wakeLock.acquire(60 * 60 * 1000L);
+                wakeLock.setReferenceCounted(false);
+                wakeLock.acquire(3 * 60 * 60 * 1000L);
+            }
+        } catch (Exception ignored) {}
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                int wifiMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                        : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                wifiLock = wm.createWifiLock(wifiMode, "noor:PlaylistWifiLock");
+                wifiLock.setReferenceCounted(false);
+                wifiLock.acquire();
             }
         } catch (Exception ignored) {}
     }
@@ -1014,6 +1138,10 @@ public class NoorMediaSessionService extends Service {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         } catch (Exception ignored) {}
         wakeLock = null;
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        } catch (Exception ignored) {}
+        wifiLock = null;
     }
 
     private void updateMetadata() {
@@ -1161,6 +1289,9 @@ public class NoorMediaSessionService extends Service {
         hasActivePlayer = false;
         webKeepAliveMode = false;
         activeTrackGen += 1L;
+        cancelNativeGap();
+        nativeQueue.clear();
+        nativeQueueCursor = 0;
         mainHandler.removeCallbacks(progressTickRunnable);
         mainHandler.removeCallbacks(prepareTimeoutRunnable);
         mainHandler.removeCallbacks(clockCheckRunnable);

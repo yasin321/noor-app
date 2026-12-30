@@ -136,6 +136,22 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onPause() {
+        super.onPause();
+        keepWebViewAliveForActivePlaylist();
+    }
+
+    private void keepWebViewAliveForActivePlaylist() {
+        try {
+            if (NoorMediaSessionService.isActivelyPlaying() && getBridge() != null && getBridge().getWebView() != null) {
+                WebView wv = getBridge().getWebView();
+                wv.onResume();
+                wv.resumeTimers();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();

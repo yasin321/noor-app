@@ -2349,6 +2349,12 @@ public class NoorAlarmPlugin extends Plugin {
             svc.putExtra("nativeReqSeq", nativeReqSeq);
             Integer startPosMs = call.getInt("startPositionMs", 0);
             svc.putExtra("startPositionMs", startPosMs != null ? Math.max(0, startPosMs) : 0);
+            String queueJson = call.getString("queueJson", "");
+            if (queueJson != null && !queueJson.isEmpty()) {
+                svc.putExtra("queueJson", queueJson);
+            }
+            Integer gapSeconds = call.getInt("gapSeconds", 0);
+            svc.putExtra("gapSeconds", gapSeconds != null ? Math.max(0, gapSeconds) : 0);
             if (NoorMediaSessionService.isServiceRunning()) {
                 try {
                     ctx.startService(svc);

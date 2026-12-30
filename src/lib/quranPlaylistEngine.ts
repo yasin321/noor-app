@@ -30,6 +30,8 @@ interface NativeMediaPlugin {
     playbackRate: number;
     playToken?: number;
     startPositionMs?: number;
+    queueJson?: string;
+    gapSeconds?: number;
   }) => Promise<{ started?: boolean }>;
   startNativeWebKeepAlive?: (opts: {
     title: string;
@@ -103,7 +105,11 @@ let snapshot: PlaylistEngineSnapshot = { ...INITIAL_SNAPSHOT };
 const listeners = new Set<() => void>();
 
 let webAudioEl: HTMLAudioElement | null = null;
+const isHttpUrl = (u: string): boolean => u.startsWith('http://') || u.startsWith('https://');
 let gapTimer: ReturnType<typeof setInterval> | null = null;
+let gapDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingGapWakeup: { token: number; deadlineMs: number; trackIndex: number; repeatIndex: number } | null = null;
+let visibilityCatchupBound = false;
 let stallTimer: ReturnType<typeof setTimeout> | null = null;
 let webClockTimer: ReturnType<typeof setTimeout> | null = null;
 let nativeWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
@@ -198,8 +204,14 @@ function clearWebTimers(): void {
   if (webClockTimer) { clearTimeout(webClockTimer); webClockTimer = null; }
 }
 
-function clearTimers(): void {
+function clearGapTimers(): void {
   if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
+  if (gapDeadlineTimer) { clearTimeout(gapDeadlineTimer); gapDeadlineTimer = null; }
+  pendingGapWakeup = null;
+}
+
+function clearTimers(): void {
+  clearGapTimers();
   clearWebTimers();
   clearNativeWatchdogs();
   if (sleepTimer) { clearInterval(sleepTimer); sleepTimer = null; }
@@ -325,24 +337,52 @@ function handleTrackCompleted(myToken: number): void {
     stopPlaylistEngine('✨ پخش کل پلی‌لیست با موفقیت تمام شد و خودکار قطع گردید.');
     return;
   }
-  const gap = latest.gapSeconds;
+  const gap = Math.max(0, Number(latest.gapSeconds) || 0);
   if (gap > 0) {
-    let left = gap;
-    emitSnapshot({ gapCountdown: left, isBuffering: false });
-    gapTimer = setInterval(() => {
+    clearGapTimers();
+    const deadlineMs = Date.now() + gap * 1000;
+    pendingGapWakeup = { token: myToken, deadlineMs, trackIndex: step.trackIndex, repeatIndex: step.repeatIndex };
+    emitSnapshot({ gapCountdown: gap, isBuffering: false });
+
+    const fireGapNow = () => {
       if (myToken !== sessionToken) {
-        if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
+        clearGapTimers();
         return;
       }
-      left -= 1;
-      if (left <= 0) {
-        if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
-        emitSnapshot({ gapCountdown: 0 });
-        playPlaylistTrack(latest, step.trackIndex, step.repeatIndex, 0);
-      } else {
-        emitSnapshot({ gapCountdown: left });
+      const nextLatest = getLatestPlaylist(latest) || latest;
+      clearGapTimers();
+      emitSnapshot({ gapCountdown: 0 });
+      playPlaylistTrack(nextLatest, step.trackIndex, step.repeatIndex, 0);
+    };
+
+    gapDeadlineTimer = setTimeout(fireGapNow, gap * 1000);
+    gapTimer = setInterval(() => {
+      if (myToken !== sessionToken) {
+        clearGapTimers();
+        return;
       }
-    }, 1000);
+      const remSec = Math.ceil((deadlineMs - Date.now()) / 1000);
+      if (remSec <= 0) {
+        fireGapNow();
+      } else {
+        emitSnapshot({ gapCountdown: remSec });
+      }
+    }, 500);
+
+    if (!visibilityCatchupBound && typeof document !== 'undefined') {
+      visibilityCatchupBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && pendingGapWakeup) {
+          const p = pendingGapWakeup;
+          if (p.token === sessionToken && Date.now() >= p.deadlineMs) {
+            const cur = getLatestPlaylist();
+            clearGapTimers();
+            emitSnapshot({ gapCountdown: 0 });
+            if (cur) playPlaylistTrack(cur, p.trackIndex, p.repeatIndex, 0);
+          }
+        }
+      });
+    }
   } else {
     playPlaylistTrack(latest, step.trackIndex, step.repeatIndex, 0);
   }
@@ -538,6 +578,65 @@ function bindNativeMediaListenerOnce(): void {
         if (!snapshot.isPlaying) return;
         clearNativeWatchdogs();
         handleTrackCompleted(sessionToken);
+      } else if (ev === 'queue_advanced') {
+        if (!snapshot.isPlaying) return;
+        clearNativeWatchdogs();
+        const parts = String(data?.reason || '').split(':');
+        const nextIdx = Number.parseInt(parts[0] || '0', 10);
+        const nextRep = Math.max(1, Number.parseInt(parts[1] || '1', 10) || 1);
+        const latest = getLatestPlaylist();
+        if (latest && latest.surahNumbers.length > 0) {
+          const safeNextIdx = Math.max(0, Math.min(latest.surahNumbers.length - 1, Number.isFinite(nextIdx) ? nextIdx : 0));
+          const nextTrackId = latest.surahNumbers[safeNextIdx];
+          const nextInfo = getPlaylistTrackLabel(nextTrackId);
+          const nextReciter = nextInfo.isOffline
+            ? nextInfo.subtitleFa
+            : QURAN_RECITERS.find((r) => r.id === latest.reciterId)?.nameFa || 'تلاوت قرآن';
+          const { urls: nextRaw } = resolveLocalFirstTrackUrls(latest.reciterId, nextTrackId);
+          const nextOff = getOfflinePlaylistTrack(nextTrackId);
+          const nextAssetId = nextOff
+            ? nextOff.adhanId
+            : nextTrackId >= 1 && nextTrackId <= 114
+            ? getSurahVaultAssetId(nextTrackId, latest.reciterId)
+            : '';
+          const nextExtra = nextOff
+            ? [nextOff.audioUrl, nextOff.fallbackUrl || ''].filter((u) => isHttpUrl(u))
+            : [];
+          const nextRemote = prioritizeIranFastDownloadUrls(
+            [...nextRaw, ...nextExtra].filter((u) => isHttpUrl(u) && !u.includes('_capacitor_file_'))
+          );
+          const nextLocalFs = nextAssetId ? getOfflineAudioPath(nextAssetId) : null;
+          const isDevOff = typeof navigator !== 'undefined' && navigator.onLine === false;
+          currentUrlsList = nextLocalFs
+            ? [normalizeFileUrl(nextLocalFs), ...nextRemote]
+            : nextOff && nextOff.audioUrl && !isHttpUrl(nextOff.audioUrl)
+            ? [nextOff.audioUrl, ...nextRemote]
+            : nextRemote.length > 0
+            ? nextRemote
+            : nextRaw;
+          currentWebFallbackUrls = buildWebViewPlayableUrls(nextLocalFs, nextOff, nextRaw, nextRemote, isDevOff);
+          currentUrlAttempt = 0;
+          currentStartPositionMs = 0;
+          consecutiveFailedTracks = 0;
+          emitSnapshot({
+            trackIndex: safeNextIdx,
+            repeatIndex: nextRep,
+            trackId: nextTrackId,
+            trackTitleFa: nextInfo.titleFa,
+            trackSubtitleFa: nextReciter,
+            currentTimeSec: 0,
+            durationSec: 0,
+            isPlaying: true,
+            isPaused: false,
+            isBuffering: true,
+            gapCountdown: 0,
+            statusMessage: null,
+          });
+        }
+      } else if (ev === 'queue_finished') {
+        if (!snapshot.isPlaying) return;
+        clearNativeWatchdogs();
+        stopPlaylistEngine('✨ پخش کل پلی‌لیست با موفقیت تمام شد و خودکار قطع گردید.');
       } else if (ev === 'need_reload') {
         reloadCurrentTrackFromTimestamp();
       } else if (ev === 'error') {
@@ -727,7 +826,7 @@ export function playPlaylistTrack(
   sessionToken += 1;
   const myToken = sessionToken;
 
-  if (gapTimer) { clearInterval(gapTimer); gapTimer = null; }
+  clearGapTimers();
   clearNativeWatchdogs();
   stopWebAudioSilently();
   claimGlobalAudioChannel('quran_playlist', () => stopPlaylistEngine());
@@ -782,6 +881,65 @@ export function playPlaylistTrack(
       }
     }, watchdogMs);
 
+    const nativeQueueItems: Array<{
+      trackIndex: number;
+      repeatIndex: number;
+      trackId: number;
+      title: string;
+      subtitle: string;
+      audioUrl: string;
+      assetId: string;
+      fallbackUrl: string;
+    }> = [];
+    if (urlAttempt === 0) {
+      let curStepIdx = safeIdx;
+      let curStepRep = repeatIdx;
+      for (let qStep = 0; qStep < 64; qStep++) {
+        const qTrackId = playlist.surahNumbers[curStepIdx];
+        const qInfo = getPlaylistTrackLabel(qTrackId);
+        const qReciter = qInfo.isOffline
+          ? qInfo.subtitleFa
+          : QURAN_RECITERS.find((r) => r.id === playlist.reciterId)?.nameFa || 'تلاوت قرآن';
+        const { urls: qRaw } = resolveLocalFirstTrackUrls(playlist.reciterId, qTrackId);
+        const qOff = getOfflinePlaylistTrack(qTrackId);
+        const qAsset = qOff
+          ? qOff.adhanId
+          : qTrackId >= 1 && qTrackId <= 114
+          ? getSurahVaultAssetId(qTrackId, playlist.reciterId)
+          : '';
+        const qExtra = qOff
+          ? [qOff.audioUrl, qOff.fallbackUrl || ''].filter((u) => isHttpUrl(u))
+          : [];
+        const qRemotes = prioritizeIranFastDownloadUrls(
+          [...qRaw, ...qExtra].filter((u) => isHttpUrl(u) && !u.includes('_capacitor_file_'))
+        );
+        const qLocal = qAsset ? getOfflineAudioPath(qAsset) : null;
+        const qUrls = qLocal
+          ? [normalizeFileUrl(qLocal), ...qRemotes]
+          : qOff && qOff.audioUrl && !isHttpUrl(qOff.audioUrl)
+          ? [qOff.audioUrl, ...qRemotes]
+          : qRemotes.length > 0
+          ? qRemotes
+          : qRaw;
+        const qPrimary = qUrls[0] || '';
+        const qFallback = qUrls[1] && isHttpUrl(qUrls[1]) ? qUrls[1] : '';
+        nativeQueueItems.push({
+          trackIndex: curStepIdx,
+          repeatIndex: curStepRep,
+          trackId: qTrackId,
+          title: qInfo.titleFa,
+          subtitle: `${qReciter} · ${toFaDigits(playlist.speed)}x`,
+          audioUrl: qPrimary,
+          assetId: qAsset,
+          fallbackUrl: qFallback,
+        });
+        const nextStep = computeNextPlaybackStep({ trackIndex: curStepIdx, repeatIndex: curStepRep }, playlist);
+        if (nextStep.action === 'stop') break;
+        curStepIdx = nextStep.trackIndex;
+        curStepRep = nextStep.repeatIndex;
+      }
+    }
+
     void NoorMediaNative.playNativePlaylistTrack?.({
       title: trackInfo.titleFa,
       subtitle: `${reciterName} · ${toFaDigits(playlist.speed)}x`,
@@ -789,6 +947,8 @@ export function playPlaylistTrack(
       audioUrl: targetUrl,
       assetId: nativeAssetId,
       fallbackUrl,
+      queueJson: nativeQueueItems.length > 1 ? JSON.stringify(nativeQueueItems) : '',
+      gapSeconds: Math.max(0, Number(playlist.gapSeconds) || 0),
       playbackRate: playlist.speed,
       playToken: myToken,
       startPositionMs: currentStartPositionMs,
